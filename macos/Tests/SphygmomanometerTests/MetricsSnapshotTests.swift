@@ -28,6 +28,33 @@ final class MetricsSnapshotTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
         let size = try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber
         XCTAssertGreaterThan(size?.intValue ?? 0, 1000)
+        XCTAssertGreaterThan(inkPixels(in: image, x: 0, width: 320), 400, "metric browser rendered without readable labels")
+        XCTAssertGreaterThan(inkPixels(in: image, x: 320, width: 960), 800, "chart pane rendered without traces or labels")
+    }
+
+    private func inkPixels(in image: CGImage, x: Int, width: Int) -> Int {
+        let sampleWidth = min(width, image.width - x)
+        let sampleHeight = image.height
+        guard sampleWidth > 0, sampleHeight > 0 else { return 0 }
+        var pixels = [UInt8](repeating: 0, count: sampleWidth * sampleHeight * 4)
+        guard let context = CGContext(
+            data: &pixels,
+            width: sampleWidth,
+            height: sampleHeight,
+            bitsPerComponent: 8,
+            bytesPerRow: sampleWidth * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return 0 }
+        context.draw(image, in: CGRect(x: -x, y: 0, width: image.width, height: image.height))
+        var count = 0
+        for index in stride(from: 0, to: pixels.count, by: 16) {
+            let red = Int(pixels[index])
+            let green = Int(pixels[index + 1])
+            let blue = Int(pixels[index + 2])
+            if red + green + blue > 280 { count += 1 }
+        }
+        return count
     }
 
     private func renderBitmap<Content: View>(_ view: Content, size: CGSize) -> CGImage? {
