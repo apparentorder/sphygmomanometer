@@ -11,8 +11,8 @@ if ! command -v blood >/dev/null; then
   export PATH="${HOME}/.blood/bin:${PATH}"
 fi
 
-# blood-aws v0.1.0 CRT package is Linux-oriented; for macOS linking use main's CRT build
-# while keeping the project's locked aws runtime at v0.1.0 for protocol compatibility.
+# v0.1.0 CRT build scripts are Linux-oriented; build the native archives from blood-aws main.
+# Protocol sources stay at the vendored v0.1.0 copies under backend/aws and backend/aws_crt.
 BLOOD_AWS_REF=${BLOOD_AWS_REF:-main}
 if [ ! -d "$OUT/blood-aws" ]; then
   git clone --depth 1 --branch "$BLOOD_AWS_REF" https://github.com/guizmaii-opensource/blood-aws.git "$OUT/blood-aws"
@@ -21,14 +21,6 @@ fi
 
 cd "$ROOT/backend"
 blood pkg fetch
-
-# If the locked aws.crt lacks a macos Link stanza, overlay main's package.blood for the fetch cache.
-CRT_PKG=$(find "$ROOT/backend/.blood" -path '*/aws/crt/package.blood' 2>/dev/null | head -1 || true)
-if [ -n "$CRT_PKG" ] && ! grep -q 'macos:' "$CRT_PKG"; then
-  echo "overlaying macos Link stanza onto fetched aws.crt package.blood"
-  cp "$OUT/blood-aws/aws/crt/package.blood" "$CRT_PKG"
-fi
-
 blood check
 blood test
 

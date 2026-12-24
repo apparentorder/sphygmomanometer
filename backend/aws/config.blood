@@ -1,0 +1,69 @@
+namespace aws
+
+/// Client settings shared by every service.
+pub struct Config {
+    /// For example `eu-west-1`.
+    pub region_name: str
+    /// Replaces the computed endpoint, e.g. `http://127.0.0.1:5000` for a local emulator.
+    pub endpoint_url: str = ""
+    /// Appended to the `user-agent` header.
+    pub app_id: str = ""
+    /// Call the FIPS 140 endpoints. A service that has none in the region refuses the call
+    /// before anything is sent.
+    pub use_fips: bool = false
+    /// Call the endpoints that answer over IPv6 as well as IPv4.
+    pub use_dual_stack: bool = false
+}
+
+/// Whether the environment variable `name` says `true`, in any case.
+priv fn env_flag(name: str) -> bool needs { std.sys.Env } {
+    std.text.ascii_lower_str(std.sys.Env.var_non_empty(name) ?? "") == "true"
+}
+
+/// `AWS_REGION`, else `AWS_DEFAULT_REGION`, plus the optional `AWS_ENDPOINT_URL`,
+/// `AWS_USE_FIPS_ENDPOINT` and `AWS_USE_DUALSTACK_ENDPOINT`: the variables of the AWS SDKs.
+pub fn Config.from_env() -> Config needs { std.sys.Env } fails { Error } {
+    let name = std.sys.Env.var_non_empty("AWS_REGION") ?? (std.sys.Env.var_non_empty("AWS_DEFAULT_REGION") ?? "")
+    if name.is_empty() {
+        fail Error { kind: .Config, code: "NoRegion", message: "set AWS_REGION or AWS_DEFAULT_REGION" }
+    }
+    Config {
+        region_name: name,
+        endpoint_url: std.sys.Env.var_non_empty("AWS_ENDPOINT_URL") ?? "",
+        use_fips: env_flag("AWS_USE_FIPS_ENDPOINT"),
+        use_dual_stack: env_flag("AWS_USE_DUALSTACK_ENDPOINT"),
+    }
+}
+
+/// The DNS suffix of the partition a region belongs to.
+pub fn dns_suffix(region_name: str) -> str {
+    aws.rules.partition_of(region_name).dns_suffix
+}
+
+/// Whether `name` can be written into a host name.
+pub fn region_ok(name: str) -> bool {
+    if name.is_empty() || name.len() > 32 { return false }
+    for i in 0..name.len() {
+        let c = name.byte(i)
+        let ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'
+        if !ok { return false }
+    }
+    true
+}
+
+/// Where a service with `endpoint_prefix` lives when nothing more is known about it:
+/// `endpoint_url` when set, else the regional endpoint `https://{prefix}.{region}.{suffix}`.
+///
+/// This is the regional pattern only, for an `aws.Api` written by hand. A generated client
+/// carries the endpoint rule set of its model (`Api.endpoint_rules`), and `Config.target`
+/// evaluates that instead: global services, FIPS and dual-stack endpoints, hosts that follow
+/// no pattern.
+pub fn Config.endpoint(config: Config, endpoint_prefix: str) -> str fails { Error } {
+    if !config.endpoint_url.is_empty() {
+        return std.text.trim_matches(config.endpoint_url, "/")
+    }
+    if !region_ok(config.region_name) {
+        fail Error { kind: .Config, code: "InvalidRegion", message: "`${config.region_name}` is not a region name" }
+    }
+    "https://${endpoint_prefix}.${config.region_name}.${dns_suffix(config.region_name)}"
+}

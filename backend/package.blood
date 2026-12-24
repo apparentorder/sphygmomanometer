@@ -6,20 +6,12 @@ Package {
     deps: [
         Dep {
             name: "aws"
-            source: .Git {
-                url: "https://github.com/guizmaii-opensource/blood-aws.git"
-                tag: "v0.1.0"
-                path: "aws"
-            }
+            source: .Path { path: "aws" }
             caps: [.Clock, .Env, .Random]
         }
         Dep {
             name: "aws.crt"
-            source: .Git {
-                url: "https://github.com/guizmaii-opensource/blood-aws.git"
-                tag: "v0.1.0"
-                path: "aws/crt"
-            }
+            source: .Path { path: "aws_crt" }
             caps: [.Clock, .Env, .Random]
             allow_ffi: true
         }
