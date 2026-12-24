@@ -73,7 +73,9 @@ jobs:
         if: always()
         with:
           name: ui-snapshots
-          path: ${{ runner.temp }}/sphygmo-macos/snapshots/metrics-populated.png
+          path: |
+            ${{ runner.temp }}/sphygmo-macos/snapshots/metrics-populated.png
+            ${{ runner.temp }}/sphygmo-macos/snapshots/alb-dashboard.png
           if-no-files-found: error
 
       - name: Upload Sphygmomanometer.app

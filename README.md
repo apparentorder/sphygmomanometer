@@ -26,6 +26,11 @@ scripts/        install, Linux gate, macOS build helpers
 - **SwiftUI:** profile + region pickers, metric browser with multi-select, query bar
   (statistic / period / time range), Swift Charts multi-series graph. Previews and
   tests use `MockCloudWatchClient` (no live AWS).
+- **Dashboards:** fixed multi-panel views for ALB, EC2, Lambda, RDS, and a short
+  service overview. No dashboard editor.
+- **Cost:** the query bar shows a GetMetricData list-price estimate
+  ($0.01 per 1,000 metrics requested) for the last refresh and for the session.
+  GetMetricData is always billed.
 
 ## Requirements
 
@@ -94,7 +99,7 @@ backend/
   aws/                      vendored blood-aws v0.1.0 protocol package
   aws_crt/                  vendored aws.crt (v0.1.0 + macOS Link)
 macos/
-  Sources/SphygmomanometerCore/   models, protocol, mock, view-model
+  Sources/SphygmomanometerCore/   models, protocol, mock, view-model, dashboards, cost
   Sources/SphygmomanometerApp/    SwiftUI
-  Tests/                          unit + ImageRenderer PNG snapshot
+  Tests/                          unit + NSHostingView PNG snapshots
 ```

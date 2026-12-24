@@ -29,6 +29,11 @@ public final class MetricsViewModel {
     public var chartState: MetricsLoadState = .idle
     public var credentialMessage: String?
     public var chartEpoch: Int = 0
+    public var selectedDashboardID: String?
+    public var dashboardPanels: [DashboardPanelResult] = []
+    public var dashboardState: MetricsLoadState = .idle
+    public var lastMetricRequests: Int = 0
+    public var sessionMetricRequests: Int = 0
 
     public let client: any CloudWatchClient
     public let clock: any Clock
@@ -57,6 +62,18 @@ public final class MetricsViewModel {
     public var selectedMetrics: [MetricDescriptor] {
         metrics.filter { selectedMetricIDs.contains($0.id) }
             .sorted { $0.id < $1.id }
+    }
+
+    public var selectedDashboard: DashboardDefinition? {
+        selectedDashboardID.flatMap(DashboardCatalog.dashboard(id:))
+    }
+
+    public var lastCostSummary: String {
+        GetMetricDataPricing.summary(metricRequests: lastMetricRequests)
+    }
+
+    public var sessionCostSummary: String {
+        GetMetricDataPricing.summary(metricRequests: sessionMetricRequests)
     }
 
     public var namespaces: [String] {
@@ -101,6 +118,9 @@ public final class MetricsViewModel {
         chartState = .idle
         syncSession()
         await reloadMetrics()
+        if selectedDashboardID != nil {
+            await refreshDashboard()
+        }
     }
 
     public func selectRegion(_ id: String) async {
@@ -110,6 +130,20 @@ public final class MetricsViewModel {
         chartState = .idle
         syncSession()
         await reloadMetrics()
+        if selectedDashboardID != nil {
+            await refreshDashboard()
+        }
+    }
+
+    public func showMetrics() {
+        selectedDashboardID = nil
+        dashboardPanels = []
+        dashboardState = .idle
+    }
+
+    public func openDashboard(_ id: String) async {
+        selectedDashboardID = id
+        await refreshDashboard()
     }
 
     private func syncSession() {
@@ -163,7 +197,9 @@ public final class MetricsViewModel {
         chartState = .loading
         credentialMessage = nil
         do {
-            let response = try await client.getMetricData(query: makeQuery())
+            let query = makeQuery()
+            recordMetricRequests(query.queries.count)
+            let response = try await client.getMetricData(query: query)
             series = response.series
             chartState = series.allSatisfy(\.datapoints.isEmpty) ? .empty : .loaded
             chartEpoch += 1
@@ -178,7 +214,9 @@ public final class MetricsViewModel {
             try await client.refreshCredentials()
             credentialMessage = nil
             await reloadMetrics()
-            if !selectedMetricIDs.isEmpty {
+            if selectedDashboardID != nil {
+                await refreshDashboard()
+            } else if !selectedMetricIDs.isEmpty {
                 await refreshChart()
             }
         } catch {
@@ -200,6 +238,76 @@ public final class MetricsViewModel {
         await refreshChart()
     }
 
+    public func refreshDashboard() async {
+        guard let dashboard = selectedDashboard else { return }
+        dashboardState = .loading
+        credentialMessage = nil
+        lastMetricRequests = 0
+        var panels: [DashboardPanelResult] = []
+        var issued = 0
+        do {
+            for panel in dashboard.panels {
+                let matched = DashboardCatalog.metrics(for: panel, in: metrics)
+                guard !matched.isEmpty else {
+                    panels.append(DashboardPanelResult(
+                        id: panel.id,
+                        title: panel.title,
+                        statistic: panel.statistic,
+                        state: .empty
+                    ))
+                    continue
+                }
+                var series: [MetricSeries] = []
+                var panelRequests = 0
+                for chunk in matched.chunked(into: 500) {
+                    let query = QueryBuilder.makeRequest(
+                        metrics: chunk,
+                        statistic: panel.statistic,
+                        period: period,
+                        range: timeRange,
+                        now: clock.now
+                    )
+                    panelRequests += query.queries.count
+                    let response = try await client.getMetricData(query: query)
+                    series.append(contentsOf: response.series)
+                }
+                issued += panelRequests
+                let empty = series.allSatisfy(\.datapoints.isEmpty)
+                panels.append(DashboardPanelResult(
+                    id: panel.id,
+                    title: panel.title,
+                    statistic: panel.statistic,
+                    series: series,
+                    state: empty ? .empty : .loaded,
+                    metricRequests: panelRequests
+                ))
+            }
+            dashboardPanels = panels
+            lastMetricRequests = issued
+            sessionMetricRequests += issued
+            dashboardState = panels.contains { $0.state == .loaded } ? .loaded : .empty
+            chartEpoch += 1
+        } catch {
+            dashboardPanels = panels
+            lastMetricRequests = issued
+            sessionMetricRequests += issued
+            handle(error, catalog: false)
+            dashboardState = .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+        }
+    }
+
+    public func prepareDashboardSnapshot() async {
+        await bootstrap()
+        period = .s60
+        timeRange = .last1h
+        await openDashboard("alb")
+    }
+
+    private func recordMetricRequests(_ count: Int) {
+        lastMetricRequests = count
+        sessionMetricRequests += count
+    }
+
     private func handle(_ error: Error, catalog: Bool) {
         if let clientError = error as? CloudWatchClientError, case .credentialsExpired = clientError {
             credentialMessage = clientError.localizedDescription
@@ -209,6 +317,15 @@ public final class MetricsViewModel {
             catalogState = .failed(message)
         } else {
             chartState = .failed(message)
+        }
+    }
+}
+
+private extension Array {
+    func chunked(into size: Int) -> [[Element]] {
+        guard size > 0, !isEmpty else { return isEmpty ? [] : [self] }
+        return stride(from: 0, to: count, by: size).map {
+            Array(self[$0..<Swift.min($0 + size, count)])
         }
     }
 }

@@ -226,5 +226,105 @@
         "value": "triage-1"
       }
     ]
+  },
+  {
+    "namespace": "AWS/ApplicationELB",
+    "name": "HTTPCode_ELB_5XX_Count",
+    "dimensions": [
+      {
+        "name": "LoadBalancer",
+        "value": "app/ward-alb/50dc6c495c0c9188"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApplicationELB",
+    "name": "HTTPCode_Target_4XX_Count",
+    "dimensions": [
+      {
+        "name": "LoadBalancer",
+        "value": "app/ward-alb/50dc6c495c0c9188"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApplicationELB",
+    "name": "HealthyHostCount",
+    "dimensions": [
+      {
+        "name": "LoadBalancer",
+        "value": "app/ward-alb/50dc6c495c0c9188"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApplicationELB",
+    "name": "UnHealthyHostCount",
+    "dimensions": [
+      {
+        "name": "LoadBalancer",
+        "value": "app/ward-alb/50dc6c495c0c9188"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/EC2",
+    "name": "NetworkOut",
+    "dimensions": [
+      {
+        "name": "InstanceId",
+        "value": "i-0a1b2c3d4e5f"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/EC2",
+    "name": "NetworkOut",
+    "dimensions": [
+      {
+        "name": "InstanceId",
+        "value": "i-0f9e8d7c6b5a"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/Lambda",
+    "name": "Throttles",
+    "dimensions": [
+      {
+        "name": "FunctionName",
+        "value": "ingest-vitals"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/Lambda",
+    "name": "ConcurrentExecutions",
+    "dimensions": [
+      {
+        "name": "FunctionName",
+        "value": "ingest-vitals"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/Lambda",
+    "name": "Throttles",
+    "dimensions": [
+      {
+        "name": "FunctionName",
+        "value": "notify-oncall"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/Lambda",
+    "name": "ConcurrentExecutions",
+    "dimensions": [
+      {
+        "name": "FunctionName",
+        "value": "notify-oncall"
+      }
+    ]
   }
 ]

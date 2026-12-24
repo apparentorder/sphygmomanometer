@@ -48,7 +48,11 @@ public struct MetricsRootView: View {
         } detail: {
             VStack(spacing: 0) {
                 CredentialBanner(model: model)
-                ChartPaneView(model: model, animateChart: animateChart)
+                if model.selectedDashboardID != nil {
+                    DashboardView(model: model)
+                } else {
+                    ChartPaneView(model: model, animateChart: animateChart)
+                }
             }
         }
         .navigationTitle("Sphygmomanometer")
@@ -60,7 +64,11 @@ public struct MetricsRootView: View {
                 .frame(width: 320)
             VStack(spacing: 0) {
                 CredentialBanner(model: model)
-                ChartPaneView(model: model, animateChart: false, snapshotLayout: true)
+                if model.selectedDashboardID != nil {
+                    DashboardView(model: model, snapshotLayout: true)
+                } else {
+                    ChartPaneView(model: model, animateChart: false, snapshotLayout: true)
+                }
             }
         }
         .frame(width: 1280, height: 800)
@@ -90,6 +98,18 @@ public enum AppClients {
             session: session
         )
         await model.prepareSnapshotSelection()
+        return model
+    }
+
+    public static func dashboardSnapshotModel() async -> MetricsViewModel {
+        let session = ClientSession()
+        let client = MockCloudWatchClient(session: session, expireSSO: false)
+        let model = MetricsViewModel(
+            client: client,
+            clock: FixedClock(now: FixtureAnchor.date),
+            session: session
+        )
+        await model.prepareDashboardSnapshot()
         return model
     }
 }

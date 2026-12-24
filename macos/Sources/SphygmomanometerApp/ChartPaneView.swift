@@ -61,6 +61,7 @@ struct ChartPaneView: View {
             }
 
             Spacer()
+            CostBadge(model: model)
 
             if snapshotLayout {
                 Text("Refresh")

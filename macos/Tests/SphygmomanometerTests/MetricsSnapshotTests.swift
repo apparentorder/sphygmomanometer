@@ -32,6 +32,29 @@ final class MetricsSnapshotTests: XCTestCase {
         XCTAssertGreaterThan(inkPixels(in: image, x: 320, width: 960), 800, "chart pane rendered without traces or labels")
     }
 
+    func testWritesALBDashboardSnapshot() async throws {
+        let model = await AppClients.dashboardSnapshotModel()
+        XCTAssertEqual(model.selectedDashboardID, "alb")
+        XCTAssertEqual(model.dashboardState, .loaded)
+        XCTAssertEqual(model.lastMetricRequests, 7)
+
+        let view = MetricsRootView(model: model, snapshotLayout: true, animateChart: false)
+            .frame(width: 1280, height: 800)
+
+        guard let image = renderBitmap(view, size: CGSize(width: 1280, height: 800)) else {
+            XCTFail("NSHostingView produced no bitmap")
+            return
+        }
+
+        let directory = snapshotDirectory()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appendingPathComponent("alb-dashboard.png")
+        try writePNG(image, to: url)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertGreaterThan(inkPixels(in: image, x: 0, width: 320), 400, "dashboard list rendered without labels")
+        XCTAssertGreaterThan(inkPixels(in: image, x: 320, width: 960), 800, "dashboard panels rendered without traces or labels")
+    }
+
     private func inkPixels(in image: CGImage, x: Int, width: Int) -> Int {
         let sampleWidth = min(width, image.width - x)
         let sampleHeight = image.height

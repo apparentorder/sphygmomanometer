@@ -14,6 +14,7 @@ struct MetricBrowserView: View {
                 .padding(.top, 12)
 
             profilePickers
+            dashboardList
             searchField
             catalog
         }
@@ -61,6 +62,37 @@ struct MetricBrowserView: View {
 
     private func profileLabel(_ profile: AwsProfile) -> String {
         profile.isSSO ? "\(profile.name) · SSO" : profile.name
+    }
+
+    private var dashboardList: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Dashboards")
+                .font(InstrumentTheme.caption)
+                .foregroundStyle(InstrumentTheme.tealBright)
+            dashboardButton(title: "Metrics", selected: model.selectedDashboardID == nil) {
+                model.showMetrics()
+            }
+            ForEach(DashboardCatalog.all) { dashboard in
+                dashboardButton(title: dashboard.title, selected: model.selectedDashboardID == dashboard.id) {
+                    Task { await model.openDashboard(dashboard.id) }
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+    }
+
+    private func dashboardButton(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(InstrumentTheme.body)
+                .foregroundStyle(selected ? InstrumentTheme.tealBright : InstrumentTheme.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(selected ? InstrumentTheme.teal.opacity(0.18) : Color.clear)
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+        }
+        .buttonStyle(.plain)
     }
 
     private var searchField: some View {
