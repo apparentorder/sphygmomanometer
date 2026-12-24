@@ -85,7 +85,7 @@ public final class MetricsViewModel {
                 selectedRegionId = selectedProfile?.region ?? regions.first?.id
             }
             syncSession()
-            try await reloadMetrics()
+            await reloadMetrics()
         } catch {
             handle(error, catalog: true)
         }
@@ -177,7 +177,7 @@ public final class MetricsViewModel {
         do {
             try await client.refreshCredentials()
             credentialMessage = nil
-            try await reloadMetrics()
+            await reloadMetrics()
             if !selectedMetricIDs.isEmpty {
                 await refreshChart()
             }

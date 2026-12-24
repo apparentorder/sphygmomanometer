@@ -53,25 +53,29 @@ public final class MockCloudWatchClient: CloudWatchClient, @unchecked Sendable {
     }
 
     public func refreshCredentials() async throws {
-        lock.lock()
-        expiredSSOProfiles.removeAll()
-        lock.unlock()
+        clearExpiredProfiles()
     }
 
     public func expire(profile: String) {
-        lock.lock()
-        expiredSSOProfiles.insert(profile)
-        lock.unlock()
+        withExpiredProfiles { $0.insert(profile) }
+    }
+
+    private func clearExpiredProfiles() {
+        withExpiredProfiles { $0.removeAll() }
     }
 
     private func checkCredentials() throws {
-        lock.lock()
-        let expired = expiredSSOProfiles
-        lock.unlock()
+        let expired = withExpiredProfiles { $0 }
         let profile = session.profileName
         if expired.contains(profile) {
             throw CloudWatchClientError.credentialsExpired(profile: profile)
         }
+    }
+
+    private func withExpiredProfiles<T>(_ body: (inout Set<String>) -> T) -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        return body(&expiredSSOProfiles)
     }
 
     private func resample(

@@ -23,9 +23,6 @@ public enum FixtureStore {
             if FileManager.default.fileExists(atPath: url.path) { return url }
         }
 
-        if let bundled = Bundle.module.url(forResource: name, subdirectory: "Fixtures") {
-            return bundled
-        }
         if let bundled = Bundle.module.url(forResource: (name as NSString).deletingPathExtension,
                                            withExtension: (name as NSString).pathExtension,
                                            subdirectory: "Fixtures") {
