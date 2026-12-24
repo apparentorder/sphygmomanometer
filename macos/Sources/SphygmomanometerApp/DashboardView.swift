@@ -53,6 +53,7 @@ struct DashboardView: View {
 
             Spacer()
             CostBadge(model: model)
+            RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
 
             if snapshotLayout {
                 Text("Refresh")
@@ -89,6 +90,8 @@ struct DashboardView: View {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                     ForEach(model.dashboardPanels) { panel in
                         panelCard(panel)
+                            .onAppear { model.setPanelVisible(panel.id, visible: true) }
+                            .onDisappear { model.setPanelVisible(panel.id, visible: false) }
                     }
                 }
             }

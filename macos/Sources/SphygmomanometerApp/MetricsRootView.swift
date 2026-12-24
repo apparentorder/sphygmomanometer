@@ -3,6 +3,7 @@ import SphygmomanometerCore
 
 public struct MetricsRootView: View {
     @State private var model: MetricsViewModel
+    @Environment(\.scenePhase) private var scenePhase
     private let snapshotLayout: Bool
     private let animateChart: Bool
 
@@ -37,6 +38,22 @@ public struct MetricsRootView: View {
         .task {
             if model.catalogState == .idle {
                 await model.bootstrap()
+            }
+        }
+        .task(id: snapshotLayout ? RefreshInterval.off : model.autoRefreshInterval) {
+            guard !snapshotLayout, let seconds = model.autoRefreshInterval.seconds else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(seconds))
+                guard !Task.isCancelled else { return }
+                await model.refreshIfWindowActive()
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            let active = phase == .active
+            let becameActive = active && !model.windowIsActive
+            model.windowIsActive = active
+            if becameActive && !snapshotLayout {
+                Task { await model.refreshIfWindowActive() }
             }
         }
     }

@@ -63,4 +63,55 @@ final class DashboardAndCostTests: XCTestCase {
         XCTAssertEqual(model.lastMetricRequests, 2)
         XCTAssertEqual(model.sessionMetricRequests, 2)
     }
+
+    func testAutoRefreshRequestsOnlyVisibleDashboardPanels() async {
+        let session = ClientSession()
+        let client = MockCloudWatchClient(session: session, expireSSO: false)
+        let model = MetricsViewModel(
+            client: client,
+            clock: FixedClock(now: FixtureAnchor.date),
+            session: session
+        )
+        await model.bootstrap()
+        await model.openDashboard("alb")
+        XCTAssertEqual(model.lastMetricRequests, 7)
+
+        let requestPanel = DashboardCatalog.alb.panels[0]
+        let visibleCount = DashboardCatalog.metrics(for: requestPanel, in: model.metrics).count
+        XCTAssertGreaterThan(visibleCount, 0)
+        for panel in DashboardCatalog.alb.panels {
+            model.setPanelVisible(panel.id, visible: panel.id == requestPanel.id)
+        }
+
+        await model.refreshIfWindowActive()
+        XCTAssertEqual(model.lastMetricRequests, visibleCount)
+        XCTAssertEqual(model.sessionMetricRequests, 7 + visibleCount)
+        XCTAssertEqual(model.dashboardPanels.count, DashboardCatalog.alb.panels.count)
+        XCTAssertTrue(model.dashboardPanels.allSatisfy { !$0.series.isEmpty })
+    }
+
+    func testInactiveWindowSkipsAutoRefresh() async {
+        let session = ClientSession()
+        let client = MockCloudWatchClient(session: session, expireSSO: false)
+        let model = MetricsViewModel(
+            client: client,
+            clock: FixedClock(now: FixtureAnchor.date),
+            session: session
+        )
+        await model.bootstrap()
+        await model.openDashboard("alb")
+        let afterOpen = model.sessionMetricRequests
+
+        model.windowIsActive = false
+        await model.refreshIfWindowActive()
+        XCTAssertEqual(model.sessionMetricRequests, afterOpen)
+
+        let cpu = model.metrics.filter { $0.namespace == "AWS/EC2" && $0.name == "CPUUtilization" }
+        model.showMetrics()
+        model.toggleMetric(cpu[0])
+        await model.refreshChart()
+        let afterChart = model.sessionMetricRequests
+        await model.refreshIfWindowActive()
+        XCTAssertEqual(model.sessionMetricRequests, afterChart)
+    }
 }

@@ -62,6 +62,7 @@ struct ChartPaneView: View {
 
             Spacer()
             CostBadge(model: model)
+            RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
 
             if snapshotLayout {
                 Text("Refresh")

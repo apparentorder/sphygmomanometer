@@ -30,7 +30,9 @@ scripts/        install, Linux gate, macOS build helpers
   service overview. No dashboard editor.
 - **Cost:** the query bar shows a GetMetricData list-price estimate
   ($0.01 per 1,000 metrics requested) for the last refresh and for the session.
-  GetMetricData is always billed.
+  GetMetricData is always billed. Auto-refresh defaults to every 5 minutes
+  (Off, 5 min, or 15 min), requests only the metrics on screen, and pauses
+  while the window is inactive. A manual Refresh still reloads the full view.
 
 ## Requirements
 

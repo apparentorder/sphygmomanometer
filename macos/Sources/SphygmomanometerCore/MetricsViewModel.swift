@@ -9,6 +9,28 @@ public enum MetricsLoadState: Equatable, Sendable {
     case failed(String)
 }
 
+public enum RefreshInterval: String, CaseIterable, Hashable, Sendable {
+    case off
+    case fiveMinutes
+    case fifteenMinutes
+
+    public var title: String {
+        switch self {
+        case .off: "Off"
+        case .fiveMinutes: "5 min"
+        case .fifteenMinutes: "15 min"
+        }
+    }
+
+    public var seconds: Int? {
+        switch self {
+        case .off: nil
+        case .fiveMinutes: 5 * 60
+        case .fifteenMinutes: 15 * 60
+        }
+    }
+}
+
 @MainActor
 @Observable
 public final class MetricsViewModel {
@@ -34,6 +56,9 @@ public final class MetricsViewModel {
     public var dashboardState: MetricsLoadState = .idle
     public var lastMetricRequests: Int = 0
     public var sessionMetricRequests: Int = 0
+    public var autoRefreshInterval: RefreshInterval = .fiveMinutes
+    public var windowIsActive: Bool = true
+    public var visibleDashboardPanelIDs: Set<String> = []
 
     public let client: any CloudWatchClient
     public let clock: any Clock
@@ -139,10 +164,29 @@ public final class MetricsViewModel {
         selectedDashboardID = nil
         dashboardPanels = []
         dashboardState = .idle
+        visibleDashboardPanelIDs = []
+    }
+
+    public func setPanelVisible(_ id: String, visible: Bool) {
+        if visible {
+            visibleDashboardPanelIDs.insert(id)
+        } else {
+            visibleDashboardPanelIDs.remove(id)
+        }
+    }
+
+    public func refreshIfWindowActive() async {
+        guard windowIsActive else { return }
+        if selectedDashboardID != nil {
+            await refreshDashboard(visibleOnly: true)
+        } else if !selectedMetricIDs.isEmpty {
+            await refreshChart()
+        }
     }
 
     public func openDashboard(_ id: String) async {
         selectedDashboardID = id
+        visibleDashboardPanelIDs = []
         await refreshDashboard()
     }
 
@@ -238,23 +282,32 @@ public final class MetricsViewModel {
         await refreshChart()
     }
 
-    public func refreshDashboard() async {
+    public func refreshDashboard(visibleOnly: Bool = false) async {
         guard let dashboard = selectedDashboard else { return }
-        dashboardState = .loading
+        let refreshingVisible = visibleOnly && !visibleDashboardPanelIDs.isEmpty && !dashboardPanels.isEmpty
+        if !refreshingVisible {
+            dashboardState = .loading
+        }
         credentialMessage = nil
         lastMetricRequests = 0
-        var panels: [DashboardPanelResult] = []
+        var panels: [DashboardPanelResult] = refreshingVisible ? dashboardPanels : []
         var issued = 0
         do {
             for panel in dashboard.panels {
+                if refreshingVisible && !visibleDashboardPanelIDs.contains(panel.id) {
+                    continue
+                }
                 let matched = DashboardCatalog.metrics(for: panel, in: metrics)
                 guard !matched.isEmpty else {
-                    panels.append(DashboardPanelResult(
-                        id: panel.id,
-                        title: panel.title,
-                        statistic: panel.statistic,
-                        state: .empty
-                    ))
+                    store(
+                        DashboardPanelResult(
+                            id: panel.id,
+                            title: panel.title,
+                            statistic: panel.statistic,
+                            state: .empty
+                        ),
+                        in: &panels
+                    )
                     continue
                 }
                 var series: [MetricSeries] = []
@@ -273,14 +326,21 @@ public final class MetricsViewModel {
                 }
                 issued += panelRequests
                 let empty = series.allSatisfy(\.datapoints.isEmpty)
-                panels.append(DashboardPanelResult(
+                let result = DashboardPanelResult(
                     id: panel.id,
                     title: panel.title,
                     statistic: panel.statistic,
                     series: series,
                     state: empty ? .empty : .loaded,
                     metricRequests: panelRequests
-                ))
+                )
+                store(result, in: &panels)
+            }
+            if !refreshingVisible {
+                // Keep the definition order when a full refresh rebuilds the panel list.
+                panels = dashboard.panels.compactMap { definition in
+                    panels.first { $0.id == definition.id }
+                }
             }
             dashboardPanels = panels
             lastMetricRequests = issued
@@ -301,6 +361,14 @@ public final class MetricsViewModel {
         period = .s60
         timeRange = .last1h
         await openDashboard("alb")
+    }
+
+    private func store(_ result: DashboardPanelResult, in panels: inout [DashboardPanelResult]) {
+        if let index = panels.firstIndex(where: { $0.id == result.id }) {
+            panels[index] = result
+        } else {
+            panels.append(result)
+        }
     }
 
     private func recordMetricRequests(_ count: Int) {
