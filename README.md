@@ -39,7 +39,7 @@ scripts/        install, Linux gate, macOS build helpers
 | Piece | Notes |
 |---|---|
 | Blood | `0.0.19` (matches blood-aws v0.1.0) |
-| blood-aws CRT | `scripts/build-crt.sh` + `install-crt.sh` from blood-aws |
+| blood-aws CRT | `scripts/ensure-crt.sh` builds once and reuses `~/.cache/sphygmo-crt`; CI restores that cache |
 | macOS app | macOS 15+, Apple Silicon, Xcode / Swift 6 |
 | AWS CLI | for SSO `export-credentials` on live sessions |
 
@@ -51,9 +51,7 @@ curl -fsSLO https://github.com/anomalyco/blood/raw/v0.0.19/tools/install/install
 sh install.sh --version 0.0.19
 export PATH="$HOME/.blood/bin:$PATH"
 
-git clone --depth 1 --branch v0.1.0 https://github.com/guizmaii-opensource/blood-aws.git
-(cd blood-aws && scripts/build-crt.sh && sudo scripts/install-crt.sh)
-
+./scripts/ensure-crt.sh
 ./scripts/linux-backend.sh
 # or:
 cd backend && blood check && blood test

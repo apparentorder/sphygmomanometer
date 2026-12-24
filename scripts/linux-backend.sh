@@ -9,12 +9,8 @@ if ! command -v blood >/dev/null; then
   export PATH="${HOME}/.blood/bin:${PATH}"
 fi
 
-# CRT must be installed for aws.crt (cdylib link).
-if [ ! -f /usr/local/lib/blood-aws-crt/libaws-c-auth.a ]; then
-  echo "CRT missing under /usr/local/lib/blood-aws-crt" >&2
-  echo "Clone blood-aws v0.1.0, run scripts/build-crt.sh && sudo scripts/install-crt.sh" >&2
-  exit 1
-fi
+# CRT must be installed for aws.crt (cdylib link). Reuse the install when present.
+"$ROOT/scripts/ensure-crt.sh"
 
 cd "$ROOT/backend"
 blood check

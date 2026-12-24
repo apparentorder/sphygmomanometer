@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-public enum MetricsLoadState: Equatable, Sendable {
+public enum MetricsLoadState: Equatable, Hashable, Sendable {
     case idle
     case loading
     case loaded

@@ -11,13 +11,8 @@ if ! command -v blood >/dev/null; then
   export PATH="${HOME}/.blood/bin:${PATH}"
 fi
 
-# v0.1.0 CRT build scripts are Linux-oriented; build the native archives from blood-aws main.
-# Protocol sources stay at the vendored v0.1.0 copies under backend/aws and backend/aws_crt.
-BLOOD_AWS_REF=${BLOOD_AWS_REF:-main}
-if [ ! -d "$OUT/blood-aws" ]; then
-  git clone --depth 1 --branch "$BLOOD_AWS_REF" https://github.com/guizmaii-opensource/blood-aws.git "$OUT/blood-aws"
-fi
-(cd "$OUT/blood-aws" && scripts/build-crt.sh && sudo scripts/install-crt.sh)
+# Reuse an existing CRT install or the CI cache. Protocol sources stay vendored.
+"$ROOT/scripts/ensure-crt.sh"
 
 cd "$ROOT/backend"
 blood check

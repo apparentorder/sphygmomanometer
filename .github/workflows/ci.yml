@@ -40,10 +40,11 @@ jobs:
         env:
           BLOOD_VERSION: ${{ env.BLOOD_VERSION }}
 
-      - name: Build and install blood-aws CRT
-        run: |
-          git clone --depth 1 --branch v0.1.0 https://github.com/guizmaii-opensource/blood-aws.git "$RUNNER_TEMP/blood-aws"
-          (cd "$RUNNER_TEMP/blood-aws" && scripts/build-crt.sh && sudo scripts/install-crt.sh)
+      - name: Cache blood-aws CRT
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/sphygmo-crt
+          key: crt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ensure-crt.sh', 'scripts/crt-pin') }}
 
       - name: blood check, blood test, binding validation
         run: |
@@ -62,6 +63,12 @@ jobs:
         run: ./scripts/install-blood.sh
         env:
           BLOOD_VERSION: ${{ env.BLOOD_VERSION }}
+
+      - name: Cache blood-aws CRT
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/sphygmo-crt
+          key: crt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ensure-crt.sh', 'scripts/crt-pin') }}
 
       - name: Build Blood FFI, Swift tests, and .app
         run: |
