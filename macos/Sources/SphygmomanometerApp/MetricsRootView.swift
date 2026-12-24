@@ -60,7 +60,7 @@ public struct MetricsRootView: View {
                 .frame(width: 320)
             VStack(spacing: 0) {
                 CredentialBanner(model: model)
-                ChartPaneView(model: model, animateChart: false)
+                ChartPaneView(model: model, animateChart: false, snapshotLayout: true)
             }
         }
         .frame(width: 1280, height: 800)

@@ -5,6 +5,7 @@ import SphygmomanometerCore
 struct ChartPaneView: View {
     @Bindable var model: MetricsViewModel
     var animateChart: Bool = true
+    var snapshotLayout: Bool = false
     @State private var hoverDate: Date?
     @State private var chartVisible = false
 
@@ -20,6 +21,11 @@ struct ChartPaneView: View {
 
     private var queryBar: some View {
         HStack(spacing: 12) {
+            if snapshotLayout {
+                snapshotControl("Statistic", model.statistic.title)
+                snapshotControl("Period", model.period.title)
+                snapshotControl("Range", model.timeRange.presetTitle)
+            } else {
             Picker("Statistic", selection: $model.statistic) {
                 ForEach(Statistic.allCases, id: \.self) { stat in
                     Text(stat.title).tag(stat)
@@ -41,6 +47,7 @@ struct ChartPaneView: View {
                 Text("Custom").tag(TimeRange.custom(start: model.customStart, end: model.customEnd))
             }
             .frame(width: 120)
+            }
 
             if case .custom = model.timeRange {
                 DatePicker("Start", selection: $model.customStart, displayedComponents: [.date, .hourAndMinute])
@@ -55,12 +62,22 @@ struct ChartPaneView: View {
 
             Spacer()
 
+            if snapshotLayout {
+                Text("Refresh")
+                    .font(InstrumentTheme.body)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(InstrumentTheme.teal)
+                    .foregroundStyle(InstrumentTheme.slate)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+            } else {
             Button("Refresh") {
                 Task { await model.refreshChart() }
             }
             .keyboardShortcut("r", modifiers: [.command])
             .buttonStyle(.borderedProminent)
             .tint(InstrumentTheme.teal)
+            }
         }
         .font(InstrumentTheme.body)
         .foregroundStyle(InstrumentTheme.ink)
@@ -247,6 +264,19 @@ struct ChartPaneView: View {
         if magnitude >= 10 { return String(format: "%.1f", value) }
         if magnitude >= 1 { return String(format: "%.2f", value) }
         return String(format: "%.3f", value)
+    }
+
+    private func snapshotControl(_ label: String, _ value: String) -> some View {
+        HStack(spacing: 6) {
+            Text(label)
+                .foregroundStyle(InstrumentTheme.inkMuted)
+            Text(value)
+                .foregroundStyle(InstrumentTheme.ink)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(InstrumentTheme.slate)
+                .overlay(RoundedRectangle(cornerRadius: 4).stroke(InstrumentTheme.hairline, lineWidth: 1))
+        }
     }
 
     private var rangeBinding: Binding<TimeRange> {

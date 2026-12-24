@@ -16,12 +16,8 @@ final class MetricsSnapshotTests: XCTestCase {
         let view = MetricsRootView(model: model, snapshotLayout: true, animateChart: false)
             .frame(width: 1280, height: 800)
 
-        let renderer = ImageRenderer(content: view)
-        renderer.scale = 2
-        renderer.proposedSize = ProposedViewSize(width: 1280, height: 800)
-
-        guard let image = renderer.cgImage else {
-            XCTFail("ImageRenderer produced no CGImage")
+        guard let image = renderBitmap(view, size: CGSize(width: 1280, height: 800)) else {
+            XCTFail("NSHostingView produced no bitmap")
             return
         }
 
@@ -32,6 +28,29 @@ final class MetricsSnapshotTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
         let size = try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber
         XCTAssertGreaterThan(size?.intValue ?? 0, 1000)
+    }
+
+    private func renderBitmap<Content: View>(_ view: Content, size: CGSize) -> CGImage? {
+        let hosting = NSHostingView(rootView: view)
+        hosting.frame = CGRect(origin: .zero, size: size)
+        let window = NSWindow(
+            contentRect: hosting.frame,
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = hosting
+        window.orderFrontRegardless()
+        hosting.layoutSubtreeIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        guard let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else {
+            window.close()
+            return nil
+        }
+        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        window.close()
+        return rep.cgImage
     }
 
     private func snapshotDirectory() -> URL {

@@ -22,6 +22,10 @@ struct MetricBrowserView: View {
 
     private var profilePickers: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if plainCatalog {
+                snapshotPicker(label: "Profile", value: model.selectedProfile.map { profileLabel($0) } ?? "—")
+                snapshotPicker(label: "Region", value: model.selectedRegionId ?? "—")
+            } else {
             Picker("Profile", selection: profileBinding) {
                 ForEach(model.profiles) { profile in
                     Text(profile.isSSO ? "\(profile.name) · SSO" : profile.name)
@@ -34,20 +38,45 @@ struct MetricBrowserView: View {
                         .tag(Optional(region.id))
                 }
             }
+            }
         }
         .pickerStyle(.menu)
         .padding(.horizontal, 14)
         .font(InstrumentTheme.body)
     }
 
+    private func snapshotPicker(label: String, value: String) -> some View {
+        HStack {
+            Text(label)
+                .foregroundStyle(InstrumentTheme.inkMuted)
+            Spacer()
+            Text(value)
+                .foregroundStyle(InstrumentTheme.ink)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(InstrumentTheme.slate)
+        .overlay(RoundedRectangle(cornerRadius: 4).stroke(InstrumentTheme.hairline, lineWidth: 1))
+    }
+
+    private func profileLabel(_ profile: AwsProfile) -> String {
+        profile.isSSO ? "\(profile.name) · SSO" : profile.name
+    }
+
     private var searchField: some View {
         HStack {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(InstrumentTheme.inkMuted)
-            TextField("Filter namespace, metric, dimension", text: $model.searchText)
-                .textFieldStyle(.plain)
-                .font(InstrumentTheme.body)
-                .foregroundStyle(InstrumentTheme.ink)
+            if plainCatalog {
+                Text(model.searchText.isEmpty ? "Filter namespace, metric, dimension" : model.searchText)
+                    .font(InstrumentTheme.body)
+                    .foregroundStyle(model.searchText.isEmpty ? InstrumentTheme.inkMuted : InstrumentTheme.ink)
+            } else {
+                TextField("Filter namespace, metric, dimension", text: $model.searchText)
+                    .textFieldStyle(.plain)
+                    .font(InstrumentTheme.body)
+                    .foregroundStyle(InstrumentTheme.ink)
+            }
         }
         .padding(8)
         .background(InstrumentTheme.slate)

@@ -57,7 +57,7 @@ public final class MockCloudWatchClient: CloudWatchClient, @unchecked Sendable {
     }
 
     public func expire(profile: String) {
-        withExpiredProfiles { $0.insert(profile) }
+        _ = withExpiredProfiles { $0.insert(profile) }
     }
 
     private func clearExpiredProfiles() {
