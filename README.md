@@ -48,7 +48,7 @@ git clone --depth 1 --branch v0.1.0 https://github.com/guizmaii-opensource/blood
 
 ./scripts/linux-backend.sh
 # or:
-cd backend && blood check && blood test
+cd backend && blood pkg fetch && blood check && blood test
 ```
 
 ## macOS app

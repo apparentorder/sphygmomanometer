@@ -17,6 +17,7 @@ if [ ! -f /usr/local/lib/blood-aws-crt/libaws-c-auth.a ]; then
 fi
 
 cd "$ROOT/backend"
+blood pkg fetch
 blood check
 blood test
 
