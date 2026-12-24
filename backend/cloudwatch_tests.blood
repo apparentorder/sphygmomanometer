@@ -1,0 +1,219 @@
+namespace sphygmomanometer.cloudwatch
+
+priv shareable service Sent {
+    fn requests() -> Vec<aws.Request>
+}
+
+priv struct Script {
+    answers: Vec<Result<aws.HttpResponse, aws.Error>>
+    requests: Vec<aws.Request>
+}
+
+priv fn new_script(answers: Vec<Result<aws.HttpResponse, aws.Error>>) -> std.sync.Mutex<Script> {
+    std.sync.Mutex.new(Script { answers: answers.clone(), requests: [] })
+}
+
+priv fn next_answer(mut script: Script, req: aws.Request) -> Result<aws.HttpResponse, aws.Error> {
+    let at = script.requests.len()
+    script.requests.push(req.clone())
+    let last = script.answers.len() - 1
+    script.answers[if at < last { at } else { last }].clone()
+}
+
+priv layer Scripted(answers: Vec<Result<aws.HttpResponse, aws.Error>>): aws.Call, Sent {
+    let script: std.sync.Mutex<Script> = new_script(answers)
+
+    fn send(req: aws.Request) -> aws.HttpResponse fails { aws.Error } {
+        let answer = script.with { mut s => next_answer(mut s, req) }
+        match answer {
+            .Ok(response) => response,
+            .Err(e) => fail e,
+        }
+    }
+
+    fn token() -> str fails { aws.Error } {
+        "token-1"
+    }
+
+    fn requests() -> Vec<aws.Request> {
+        script.with { mut s => s.requests.clone() }
+    }
+}
+
+priv fn ok(body: str) -> Result<aws.HttpResponse, aws.Error> {
+    .Ok(aws.HttpResponse { status: 200, body: std.bytes.of_str(body) })
+}
+
+priv fn refused(status: u16, code: str) -> Result<aws.HttpResponse, aws.Error> {
+    .Err(aws.Error {
+        kind: .Service,
+        code: code.clone(),
+        message: "refused by the test",
+        status,
+        request_id: "req-1",
+        retryable: status == 429 || status >= 500,
+    })
+}
+
+priv const LIST_METRICS_XML: str = """
+<ListMetricsResponse xmlns="http://monitoring.amazonaws.com/doc/2010-08-01/">
+  <ListMetricsResult>
+    <Metrics>
+      <member>
+        <Namespace>AWS/EC2</Namespace>
+        <MetricName>CPUUtilization</MetricName>
+        <Dimensions>
+          <member>
+            <Name>InstanceId</Name>
+            <Value>i-abc</Value>
+          </member>
+        </Dimensions>
+      </member>
+      <member>
+        <Namespace>AWS/Lambda</Namespace>
+        <MetricName>Invocations</MetricName>
+      </member>
+    </Metrics>
+    <NextToken>page-2</NextToken>
+  </ListMetricsResult>
+</ListMetricsResponse>
+"""
+
+priv const LIST_METRICS_PAGE2_XML: str = """
+<ListMetricsResponse xmlns="http://monitoring.amazonaws.com/doc/2010-08-01/">
+  <ListMetricsResult>
+    <Metrics>
+      <member>
+        <Namespace>AWS/S3</Namespace>
+        <MetricName>BucketSizeBytes</MetricName>
+      </member>
+    </Metrics>
+  </ListMetricsResult>
+</ListMetricsResponse>
+"""
+
+priv const GET_METRIC_DATA_XML: str = """
+<GetMetricDataResponse xmlns="http://monitoring.amazonaws.com/doc/2010-08-01/">
+  <GetMetricDataResult>
+    <MetricDataResults>
+      <member>
+        <Id>m1</Id>
+        <Label>CPU</Label>
+        <Timestamps>
+          <member>2024-01-01T00:00:00Z</member>
+          <member>2024-01-01T00:05:00Z</member>
+        </Timestamps>
+        <Values>
+          <member>1.5</member>
+          <member>2.25</member>
+        </Values>
+        <StatusCode>Complete</StatusCode>
+      </member>
+      <member>
+        <Id>m2</Id>
+        <Label>Mem</Label>
+        <Timestamps>
+          <member>2024-01-01T00:00:00Z</member>
+        </Timestamps>
+        <Values>
+          <member>40.0</member>
+        </Values>
+        <StatusCode>Complete</StatusCode>
+      </member>
+    </MetricDataResults>
+  </GetMetricDataResult>
+</GetMetricDataResponse>
+"""
+
+test "ListMetrics encodes Action Version Namespace and decodes Metrics" {
+    provide { Scripted([ok(LIST_METRICS_XML)]), CloudWatch.Live } {
+        let out = CloudWatch.list_metrics(ListMetricsRequest {
+            r#namespace: .Some("AWS/EC2"),
+            metric_name: .Some("CPUUtilization"),
+        })?
+        let metrics = out.metrics ?? []
+        assert metrics.len() == 2
+        assert metrics[0].r#namespace == .Some("AWS/EC2")
+        assert metrics[0].metric_name == .Some("CPUUtilization")
+        let dims = metrics[0].dimensions ?? []
+        assert dims.len() == 1
+        assert dims[0].name == "InstanceId"
+        assert dims[0].value == "i-abc"
+        assert out.next_token == .Some("page-2")
+
+        let sent = Sent.requests()
+        assert sent.len() == 1
+        assert sent[0].operation == "ListMetrics"
+        assert sent[0].method == "POST"
+        assert sent[0].path == "/"
+        let body = std.text.from_utf8_lossy(sent[0].body)
+        assert body.starts_with("Action=ListMetrics&Version=2010-08-01")
+        assert body.contains("Namespace=AWS%2FEC2")
+        assert body.contains("MetricName=CPUUtilization")
+    }
+}
+
+test "list_metrics_all follows NextToken pages" {
+    provide {
+        Scripted([ok(LIST_METRICS_XML), ok(LIST_METRICS_PAGE2_XML)]),
+        CloudWatch.Live,
+    } {
+        let all = list_metrics_all(ListMetricsRequest {})?
+        assert all.len() == 3
+        assert all[2].r#namespace == .Some("AWS/S3")
+        assert Sent.requests().len() == 2
+        let second = std.text.from_utf8_lossy(Sent.requests()[1].body)
+        assert second.contains("NextToken=page-2")
+    }
+}
+
+test "GetMetricData encodes nested MetricStat and decodes multi-series results" {
+    provide { Scripted([ok(GET_METRIC_DATA_XML)]), CloudWatch.Live } {
+        let req = GetMetricDataRequest {
+            metric_data_queries: [
+                MetricDataQuery {
+                    id: "m1",
+                    metric_stat: .Some(MetricStat {
+                        metric: Metric {
+                            r#namespace: .Some("AWS/EC2"),
+                            metric_name: .Some("CPUUtilization"),
+                            dimensions: .Some([
+                                Dimension { name: "InstanceId", value: "i-abc" },
+                            ]),
+                        },
+                        period: 300,
+                        stat: "Average",
+                    }),
+                    return_data: .Some(true),
+                },
+            ],
+            start_time: aws.Timestamp.from_epoch_seconds(1_704_067_200),
+            end_time: aws.Timestamp.from_epoch_seconds(1_704_070_800),
+            scan_by: .Some("TimestampAscending"),
+        }
+        let out = CloudWatch.get_metric_data(req)?
+        let series = out.metric_data_results ?? []
+        assert series.len() == 2
+        assert series[0].id == .Some("m1")
+        assert series[0].label == .Some("CPU")
+        assert (series[0].values ?? []).len() == 2
+        assert (series[0].timestamps ?? []).len() == 2
+        assert series[1].id == .Some("m2")
+
+        let body = std.text.from_utf8_lossy(Sent.requests()[0].body)
+        assert body.starts_with("Action=GetMetricData&Version=2010-08-01")
+        assert body.contains("MetricDataQueries.member.1.Id=m1")
+        assert body.contains("MetricDataQueries.member.1.MetricStat.Metric.Namespace=AWS%2FEC2")
+        assert body.contains("MetricDataQueries.member.1.MetricStat.Metric.Dimensions.member.1.Name=InstanceId")
+        assert body.contains("MetricDataQueries.member.1.MetricStat.Period=300")
+        assert body.contains("MetricDataQueries.member.1.MetricStat.Stat=Average")
+        assert body.contains("ScanBy=TimestampAscending")
+    }
+}
+
+test "CloudWatch service errors surface code and status" {
+    provide { Scripted([refused(403, "AccessDenied")]), CloudWatch.Live } {
+        let outcome = try CloudWatch.list_metrics(ListMetricsRequest {})
+        assert outcome is .Err(e) && e.code == "AccessDenied" && e.status == 403
+    }
+}

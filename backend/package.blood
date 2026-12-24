@@ -1,0 +1,27 @@
+Package {
+    name: "sphygmomanometer"
+    version: "0.1.0"
+    entry: "sphygmomanometer.main"
+    ffi: Ffi { symbols: ["sph_*"] }
+    deps: [
+        Dep {
+            name: "aws"
+            source: .Git {
+                url: "https://github.com/guizmaii-opensource/blood-aws.git"
+                tag: "v0.1.0"
+                path: "aws"
+            }
+            caps: [.Clock, .Env, .Random]
+        }
+        Dep {
+            name: "aws.crt"
+            source: .Git {
+                url: "https://github.com/guizmaii-opensource/blood-aws.git"
+                tag: "v0.1.0"
+                path: "aws/crt"
+            }
+            caps: [.Clock, .Env, .Random]
+            allow_ffi: true
+        }
+    ]
+}

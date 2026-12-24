@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_name != github.event.repository.default_branch }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  BLOOD_VERSION: "0.0.19"
+
+jobs:
+  linux:
+    name: Linux (Blood)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            clang cmake ninja-build git curl ca-certificates
+
+      - name: Install Blood
+        run: ./scripts/install-blood.sh
+        env:
+          BLOOD_VERSION: ${{ env.BLOOD_VERSION }}
+
+      - name: Build and install blood-aws CRT
+        run: |
+          git clone --depth 1 --branch v0.1.0 https://github.com/guizmaii-opensource/blood-aws.git "$RUNNER_TEMP/blood-aws"
+          (cd "$RUNNER_TEMP/blood-aws" && scripts/build-crt.sh && sudo scripts/install-crt.sh)
+
+      - name: blood check, blood test, binding validation
+        run: |
+          export PATH="$HOME/.blood/bin:$PATH"
+          ./scripts/linux-backend.sh
+
+  macos:
+    name: macOS 15 (Swift + Blood)
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Blood
+        run: ./scripts/install-blood.sh
+        env:
+          BLOOD_VERSION: ${{ env.BLOOD_VERSION }}
+
+      - name: Build Blood FFI, Swift tests, and .app
+        run: |
+          export PATH="$HOME/.blood/bin:$PATH"
+          ./scripts/macos-build.sh
+
+      - name: Upload UI snapshots
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-snapshots
+          path: |
+            ${{ runner.temp }}/sphygmo-macos/snapshots/
+            /tmp/sphygmomanometer-snapshots/
+          if-no-files-found: warn
+
+      - name: Upload Sphygmomanometer.app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sphygmomanometer-app
+          path: ${{ runner.temp }}/sphygmo-macos/Sphygmomanometer.app
+          if-no-files-found: error

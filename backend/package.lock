@@ -1,0 +1,26 @@
+Lock {
+  deps: [
+    LockedDep {
+      name: "aws"
+      url: "https://github.com/guizmaii-opensource/blood-aws.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.1.0"
+      commit: "279d15573ac2660a238c9b87633cbbc81be457e8"
+      hash: "blake3:88d42ff26efcf3c6e69b9879a8a027cab78dfd2328a17705c8bb575ac16d0a27"
+      path: "aws"
+      caps: [.Clock, .Env, .Random]
+    }
+    LockedDep {
+      name: "aws.crt"
+      url: "https://github.com/guizmaii-opensource/blood-aws.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.1.0"
+      commit: "279d15573ac2660a238c9b87633cbbc81be457e8"
+      hash: "blake3:88d0174c1259923b6e88fc2d1c7a37273187625e65d04c037a45bd38dded2de8"
+      path: "aws/crt"
+      deps: ["aws"]
+      caps: [.Clock, .Env, .Random]
+      allow_ffi: true
+    }
+  ]
+}

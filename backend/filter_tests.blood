@@ -1,0 +1,37 @@
+namespace sphygmomanometer.filter
+
+priv fn metric(ns: str, name: str, dim_name: str, dim_value: str) -> sphygmomanometer.cloudwatch.Metric {
+    sphygmomanometer.cloudwatch.Metric {
+        r#namespace: .Some(ns.clone()),
+        metric_name: .Some(name.clone()),
+        dimensions: .Some([
+            sphygmomanometer.cloudwatch.Dimension {
+                name: dim_name.clone(),
+                value: dim_value.clone(),
+            },
+        ]),
+    }
+}
+
+priv fn sample() -> Vec<sphygmomanometer.cloudwatch.Metric> {
+    [
+        metric("AWS/EC2", "CPUUtilization", "InstanceId", "i-abc"),
+        metric("AWS/Lambda", "Invocations", "FunctionName", "api"),
+        metric("CWAgent", "mem_used_percent", "InstanceId", "i-xyz"),
+    ]
+}
+
+test "filter_metrics matches namespace metric name and dimensions case-insensitively" {
+    assert filter_metrics(sample(), MetricFilter { query: "cpu" }).len() == 1
+    assert filter_metrics(sample(), MetricFilter { query: "lambda" }).len() == 1
+    assert filter_metrics(sample(), MetricFilter { query: "i-xyz" }).len() == 1
+    assert filter_metrics(sample(), MetricFilter {
+        r#namespace: .Some("AWS/EC2"),
+        query: "",
+    }).len() == 1
+    assert filter_metrics(sample(), MetricFilter {
+        metric_name: .Some("Invocations"),
+        query: "",
+    }).len() == 1
+    assert filter_metrics(sample(), MetricFilter { query: "nope" }).len() == 0
+}

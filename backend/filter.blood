@@ -1,0 +1,62 @@
+/// Fast client-side filtering of CloudWatch metric descriptors.
+namespace sphygmomanometer.filter
+
+@derive(Default)
+pub struct MetricFilter {
+    pub query: str = ""
+    pub r#namespace: Option<str> = .None
+    pub metric_name: Option<str> = .None
+}
+
+priv fn ascii_lower(s: str) -> str {
+    std.text.ascii_lower_str(s)
+}
+
+priv fn contains_ci(hay: str, needle: str) -> bool {
+    if needle.is_empty() { return true }
+    ascii_lower(hay).contains(ascii_lower(needle))
+}
+
+priv fn dimension_haystack(dims: Vec<sphygmomanometer.cloudwatch.Dimension>) -> str {
+    let s = ""
+    for d in dims {
+        s.push("${d.name}=${d.value} ")
+    }
+    s
+}
+
+priv fn matches_one(m: sphygmomanometer.cloudwatch.Metric, f: MetricFilter) -> bool {
+    match f.r#namespace {
+        .Some(ns) => {
+            let got = m.r#namespace ?? ""
+            if got != ns { return false }
+        },
+        .None => {},
+    }
+    match f.metric_name {
+        .Some(name) => {
+            let got = m.metric_name ?? ""
+            if got != name { return false }
+        },
+        .None => {},
+    }
+    let q = f.query.trim()
+    if q.is_empty() { return true }
+    let ns = m.r#namespace ?? ""
+    let name = m.metric_name ?? ""
+    let dims = dimension_haystack(m.dimensions ?? [])
+    contains_ci(ns, q) || contains_ci(name, q) || contains_ci(dims, q)
+}
+
+pub fn filter_metrics(
+    metrics: Vec<sphygmomanometer.cloudwatch.Metric>,
+    f: MetricFilter,
+) -> Vec<sphygmomanometer.cloudwatch.Metric> {
+    let out: Vec<sphygmomanometer.cloudwatch.Metric> = []
+    for m in metrics {
+        if matches_one(m, f) {
+            out.push(m.clone())
+        }
+    }
+    out
+}

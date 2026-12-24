@@ -1,0 +1,158 @@
+/// Shared AWS config (`~/.aws/config`) profile discovery for the UI pickers.
+namespace sphygmomanometer.profiles
+
+@derive(std.Json, Eq, Default)
+pub struct AwsProfile {
+    @std.Json(rename: "name")
+    pub name: str
+    @std.Json(rename: "region", omit_empty: true)
+    pub r#region: Option<str> = .None
+    @std.Json(rename: "sso")
+    pub sso: bool = false
+    @std.Json(rename: "credentialProcess", omit_empty: true)
+    pub credential_process: Option<str> = .None
+}
+
+@derive(std.Json, Eq, Default)
+pub struct AwsRegion {
+    @std.Json(rename: "id")
+    pub id: str
+    @std.Json(rename: "partition")
+    pub partition: str
+    @std.Json(rename: "label")
+    pub label: str
+}
+
+priv fn trim_ascii(s: str) -> str {
+    s.trim()
+}
+
+/// `[profile name]` or `[default]` → profile name, else `.None` for unrelated sections.
+priv fn profile_name_of(header: str) -> Option<str> {
+    let h = trim_ascii(header)
+    if !h.starts_with("[") || !h.ends_with("]") { return .None }
+    let inner = trim_ascii(h[1..h.len() - 1])
+    if inner == "default" { return .Some("default") }
+    if inner.starts_with("profile ") {
+        let name = trim_ascii(inner["profile ".len()..])
+        if name.is_empty() { return .None }
+        return .Some(name)
+    }
+    .None
+}
+
+priv fn parse_pair(line: str) -> Option<(str, str)> {
+    let at = match (try line.find("=")) {
+        .Ok(v) => v,
+        .Err(_) => return .None,
+    }
+    let key = trim_ascii(line[0..at])
+    let value = trim_ascii(line[at + 1..])
+    if key.is_empty() { return .None }
+    .Some((key, value))
+}
+
+priv fn is_sso_profile(pairs: Map<str, str>) -> bool {
+    pairs.contains("sso_start_url")
+        || pairs.contains("sso_session")
+        || pairs.contains("sso_account_id")
+        || pairs.contains("sso_role_name")
+}
+
+priv fn push_profile(mut profiles: Vec<AwsProfile>, name: str, pairs: Map<str, str>) {
+    profiles.push(AwsProfile {
+        name: name.clone(),
+        r#region: pairs.lookup("region"),
+        sso: is_sso_profile(pairs),
+        credential_process: pairs.lookup("credential_process"),
+    })
+}
+
+/// Parses an AWS shared config document into profiles.
+pub fn parse_config(text: str) -> Vec<AwsProfile> {
+    let profiles: Vec<AwsProfile> = []
+    let current: Option<str> = .None
+    let pairs: Map<str, str> = Map.new()
+
+    for raw in text.lines() {
+        let line = trim_ascii(raw)
+        if line.is_empty() || line.starts_with("#") || line.starts_with(";") { continue }
+        if line.starts_with("[") {
+            if current is .Some(name) {
+                push_profile(mut profiles, name, pairs)
+                pairs = Map.new()
+            }
+            current = profile_name_of(line)
+            continue
+        }
+        if current is .None { continue }
+        match parse_pair(line) {
+            .Some(pair) => {
+                let (k, v) = move pair
+                pairs.insert(k, v)
+            },
+            .None => {},
+        }
+    }
+    if current is .Some(name) {
+        push_profile(mut profiles, name, pairs)
+    }
+    profiles
+}
+
+/// Resolves the shared config path: `AWS_CONFIG_FILE`, else `$HOME/.aws/config`.
+pub fn config_path() -> str needs { std.sys.Env } fails { aws.Error } {
+    match std.sys.Env.var_non_empty("AWS_CONFIG_FILE") {
+        .Some(p) => return p,
+        .None => {},
+    }
+    let home = std.sys.Env.var_non_empty("HOME") ?? ""
+    if home.is_empty() {
+        fail aws.Error {
+            kind: .Config,
+            code: "NoHome",
+            message: "HOME is not set and AWS_CONFIG_FILE is empty",
+        }
+    }
+    "${home}/.aws/config"
+}
+
+pub fn load_profiles() -> Vec<AwsProfile> needs { std.sys.Env, std.sys.Fs } fails { aws.Error } {
+    let path = config_path()?
+    let text = try { std.sys.Fs.read_text(path)? } catch {
+        std.sys.IoError { .. } => return [],
+        _ => return [],
+    }
+    parse_config(text)
+}
+
+/// Commercial + EUSC regions the region picker offers.
+pub fn known_regions() -> Vec<AwsRegion> {
+    let ids: [str; 28] = [
+        "us-east-1", "us-east-2", "us-west-1", "us-west-2",
+        "eu-west-1", "eu-west-2", "eu-west-3", "eu-central-1", "eu-central-2", "eu-north-1", "eu-south-1", "eu-south-2",
+        "ap-northeast-1", "ap-northeast-2", "ap-northeast-3", "ap-southeast-1", "ap-southeast-2", "ap-southeast-3",
+        "ap-south-1", "ap-east-1",
+        "ca-central-1", "sa-east-1", "me-south-1", "af-south-1", "il-central-1", "mx-central-1",
+        "eusc-de-east-1",
+        "us-gov-west-1",
+    ]
+    let out: Vec<AwsRegion> = []
+    for id in ids {
+        let part = aws.rules.partition_of(id)
+        out.push(AwsRegion {
+            id: id.clone(),
+            partition: part.name.clone(),
+            label: id.clone(),
+        })
+    }
+    out
+}
+
+pub fn profiles_json(profiles: Vec<AwsProfile>) -> str {
+    std.json.encode(profiles)
+}
+
+pub fn regions_json(regions: Vec<AwsRegion>) -> str {
+    std.json.encode(regions)
+}

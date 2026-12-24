@@ -1,0 +1,102 @@
+import XCTest
+@testable import SphygmomanometerCore
+
+@MainActor
+final class ViewModelTests: XCTestCase {
+    func makeModel(expireSSO: Bool = false) -> (MetricsViewModel, MockCloudWatchClient, ClientSession) {
+        let session = ClientSession()
+        let client = MockCloudWatchClient(session: session, expireSSO: expireSSO)
+        let model = MetricsViewModel(
+            client: client,
+            clock: FixedClock(now: FixtureAnchor.date),
+            session: session
+        )
+        return (model, client, session)
+    }
+
+    func testBootstrapLoadsCatalog() async {
+        let (model, _, _) = makeModel()
+        await model.bootstrap()
+        XCTAssertEqual(model.selectedProfileName, "clinic-ops")
+        XCTAssertEqual(model.selectedRegionId, "us-east-1")
+        XCTAssertEqual(model.catalogState, .loaded)
+        XCTAssertFalse(model.metrics.isEmpty)
+        XCTAssertTrue(model.regions.contains { $0.id.hasPrefix("eusc-") })
+    }
+
+    func testSearchFiltersInstantly() async {
+        let (model, _, _) = makeModel()
+        await model.bootstrap()
+        model.searchText = "cuff"
+        XCTAssertTrue(model.filteredMetrics.allSatisfy { $0.matches("cuff") })
+        XCTAssertFalse(model.filteredMetrics.isEmpty)
+        model.searchText = "no-such-metric"
+        XCTAssertTrue(model.filteredMetrics.isEmpty)
+    }
+
+    func testMultiSelectBuildsQueryAndLoadsSeries() async {
+        let (model, _, _) = makeModel()
+        await model.bootstrap()
+        let cpu = model.metrics.filter { $0.name == "CPUUtilization" && $0.namespace == "AWS/EC2" }
+        XCTAssertEqual(cpu.count, 2)
+        model.toggleMetric(cpu[0])
+        model.toggleMetric(cpu[1])
+        model.statistic = .maximum
+        model.period = .s60
+        model.timeRange = .last1h
+
+        let query = model.makeQuery()
+        XCTAssertEqual(query.queries.count, 2)
+        XCTAssertEqual(query.queries[0].stat, "Maximum")
+
+        await model.refreshChart()
+        XCTAssertEqual(model.chartState, .loaded)
+        XCTAssertEqual(model.series.count, 2)
+        XCTAssertFalse(model.series[0].datapoints.isEmpty)
+    }
+
+    func testSSOProfileSurfacesCredentialErrorUntilRefresh() async {
+        let (model, _, session) = makeModel(expireSSO: true)
+        await model.bootstrap()
+        await model.selectProfile("lab-sso")
+        XCTAssertEqual(session.profileName, "lab-sso")
+        XCTAssertNotNil(model.credentialMessage)
+        if case .failed = model.catalogState {
+            // expected
+        } else {
+            XCTFail("SSO expiry should fail catalog load")
+        }
+
+        await model.refreshCredentials()
+        XCTAssertNil(model.credentialMessage)
+        XCTAssertEqual(model.catalogState, .loaded)
+    }
+
+    func testMockReturnsMultiSeriesForChart() async throws {
+        let session = ClientSession()
+        let client = MockCloudWatchClient(session: session, expireSSO: false)
+        let metrics = try await client.listMetrics(filter: MetricFilter(namespace: "Sphygmo/Monitor"))
+        XCTAssertGreaterThanOrEqual(metrics.count, 3)
+        let request = QueryBuilder.makeRequest(
+            metrics: Array(metrics.prefix(3)),
+            statistic: .average,
+            period: .s60,
+            range: .last1h,
+            now: FixtureAnchor.date
+        )
+        let response = try await client.getMetricData(query: request)
+        XCTAssertEqual(response.series.count, 3)
+        XCTAssertGreaterThan(response.series[0].datapoints.count, 10)
+    }
+
+    func testBloodStubDecodesFixtureJSON() async throws {
+        let fixtures = FixtureStore.locate("profiles.json")!.deletingLastPathComponent()
+        let client = BloodCloudWatchClient(stubDirectory: fixtures)
+        let profiles = try await client.listProfiles()
+        XCTAssertEqual(profiles.first?.name, "clinic-ops")
+        let request = try FixtureStore.decode(MetricDataQueryRequest.self, named: "get-metric-data-request.json")
+        let response = try await client.getMetricData(query: request)
+        XCTAssertEqual(response.series.map(\.id), ["q0", "q1"])
+        XCTAssertFalse(response.series[0].datapoints.isEmpty)
+    }
+}

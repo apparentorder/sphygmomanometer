@@ -1,0 +1,165 @@
+import Foundation
+
+public final class MockCloudWatchClient: CloudWatchClient, @unchecked Sendable {
+    public var expiredSSOProfiles: Set<String>
+    public let session: ClientSession
+    private let catalog: MetricCatalog
+    private let lock = NSLock()
+
+    public init(session: ClientSession = ClientSession(), expireSSO: Bool = true) {
+        self.session = session
+        self.catalog = (try? MetricCatalog.load()) ?? MetricCatalog(profiles: [], metrics: [], series: [:], anchor: FixtureAnchor.date)
+        self.expiredSSOProfiles = expireSSO ? Set(catalog.profiles.filter(\.isSSO).map(\.name)) : []
+    }
+
+    public func listProfiles() async throws -> [AwsProfile] {
+        catalog.profiles
+    }
+
+    public func listRegions() -> [AwsRegion] {
+        RegionCatalog.all
+    }
+
+    public func listMetrics(filter: MetricFilter) async throws -> [MetricDescriptor] {
+        try checkCredentials()
+        return catalog.metrics.filter { metric in
+            if let namespace = filter.namespace, metric.namespace != namespace { return false }
+            if let search = filter.search?.trimmingCharacters(in: .whitespacesAndNewlines), !search.isEmpty {
+                return metric.matches(search)
+            }
+            return true
+        }
+    }
+
+    public func getMetricData(query: MetricDataQueryRequest) async throws -> MetricDataResponse {
+        try checkCredentials()
+        let series = query.queries.compactMap { item -> MetricSeries? in
+            let descriptor = MetricDescriptor(
+                namespace: item.namespace,
+                name: item.metricName,
+                dimensions: item.dimensions
+            )
+            guard let template = catalog.series[descriptor.id] else { return nil }
+            let points = resample(
+                template.datapoints,
+                start: query.startTime,
+                end: query.endTime,
+                period: item.period,
+                statistic: item.stat
+            )
+            return MetricSeries(id: item.id, label: template.label, datapoints: points)
+        }
+        return MetricDataResponse(series: series)
+    }
+
+    public func refreshCredentials() async throws {
+        lock.lock()
+        expiredSSOProfiles.removeAll()
+        lock.unlock()
+    }
+
+    public func expire(profile: String) {
+        lock.lock()
+        expiredSSOProfiles.insert(profile)
+        lock.unlock()
+    }
+
+    private func checkCredentials() throws {
+        lock.lock()
+        let expired = expiredSSOProfiles
+        lock.unlock()
+        let profile = session.profileName
+        if expired.contains(profile) {
+            throw CloudWatchClientError.credentialsExpired(profile: profile)
+        }
+    }
+
+    private func resample(
+        _ points: [Datapoint],
+        start: Date,
+        end: Date,
+        period: Int,
+        statistic: String
+    ) -> [Datapoint] {
+        guard !points.isEmpty, period > 0, end > start else { return [] }
+        let span = catalog.anchor.timeIntervalSince(points[0].timestamp)
+        var output: [Datapoint] = []
+        var cursor = start
+        while cursor <= end {
+            let offset = catalog.anchor.timeIntervalSince(cursor)
+            let wrapped = span > 0 ? offset.truncatingRemainder(dividingBy: span) : 0
+            let sampleTime = catalog.anchor.addingTimeInterval(-(wrapped < 0 ? wrapped + span : wrapped))
+            let value = interpolate(points, at: sampleTime)
+            output.append(Datapoint(timestamp: cursor, value: apply(statistic, value: value, period: period)))
+            cursor = cursor.addingTimeInterval(TimeInterval(period))
+        }
+        return output
+    }
+
+    private func interpolate(_ points: [Datapoint], at time: Date) -> Double {
+        if time <= points[0].timestamp { return points[0].value }
+        if time >= points[points.count - 1].timestamp { return points[points.count - 1].value }
+        var low = 0
+        var high = points.count - 1
+        while low + 1 < high {
+            let mid = (low + high) / 2
+            if points[mid].timestamp <= time { low = mid } else { high = mid }
+        }
+        let a = points[low]
+        let b = points[high]
+        let span = b.timestamp.timeIntervalSince(a.timestamp)
+        if span == 0 { return a.value }
+        let t = time.timeIntervalSince(a.timestamp) / span
+        return a.value + (b.value - a.value) * t
+    }
+
+    private func apply(_ statistic: String, value: Double, period: Int) -> Double {
+        switch statistic {
+        case "Sum": value * Double(max(period, 60)) / 60.0
+        case "Maximum": value * 1.08
+        case "p95": value * 1.04
+        default: value
+        }
+    }
+}
+
+extension MetricDescriptor {
+    func matches(_ search: String) -> Bool {
+        let needle = search.lowercased()
+        if namespace.lowercased().contains(needle) { return true }
+        if name.lowercased().contains(needle) { return true }
+        return dimensions.contains {
+            $0.name.lowercased().contains(needle) || $0.value.lowercased().contains(needle)
+        }
+    }
+}
+
+struct FixtureMetricSeries: Codable, Sendable {
+    var id: String
+    var label: String
+    var namespace: String
+    var name: String
+    var dimensions: [MetricDimension]
+    var datapoints: [Datapoint]
+}
+
+struct FixtureMetricDataFile: Codable, Sendable {
+    var anchor: Date
+    var period: Int
+    var series: [FixtureMetricSeries]
+}
+
+struct MetricCatalog: Sendable {
+    var profiles: [AwsProfile]
+    var metrics: [MetricDescriptor]
+    var series: [String: FixtureMetricSeries]
+    var anchor: Date
+
+    static func load() throws -> MetricCatalog {
+        let profiles = try FixtureStore.decode([AwsProfile].self, named: "profiles.json")
+        let metrics = try FixtureStore.decode([MetricDescriptor].self, named: "metrics.json")
+        let data = try FixtureStore.decode(FixtureMetricDataFile.self, named: "metric-data.json")
+        let series = Dictionary(uniqueKeysWithValues: data.series.map { ($0.id, $0) })
+        return MetricCatalog(profiles: profiles, metrics: metrics, series: series, anchor: data.anchor)
+    }
+}

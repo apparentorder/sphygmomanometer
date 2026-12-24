@@ -1,0 +1,270 @@
+import Foundation
+
+public struct AwsProfile: Hashable, Identifiable, Codable, Sendable {
+    public var name: String
+    public var region: String?
+    public var isSSO: Bool
+
+    public var id: String { name }
+
+    public init(name: String, region: String? = nil, isSSO: Bool = false) {
+        self.name = name
+        self.region = region
+        self.isSSO = isSSO
+    }
+}
+
+public enum AwsPartition: String, Codable, Sendable, CaseIterable, Hashable {
+    case commercial
+    case eusc
+    case china
+    case usGov = "us-gov"
+}
+
+public struct AwsRegion: Hashable, Identifiable, Codable, Sendable {
+    public var id: String
+    public var partition: AwsPartition
+    public var displayName: String
+
+    public init(id: String, partition: AwsPartition, displayName: String) {
+        self.id = id
+        self.partition = partition
+        self.displayName = displayName
+    }
+}
+
+public struct MetricDimension: Hashable, Codable, Sendable {
+    public var name: String
+    public var value: String
+
+    public init(name: String, value: String) {
+        self.name = name
+        self.value = value
+    }
+}
+
+public struct MetricDescriptor: Hashable, Identifiable, Codable, Sendable {
+    public var namespace: String
+    public var name: String
+    public var dimensions: [MetricDimension]
+
+    public var id: String {
+        let dims = dimensions
+            .sorted { $0.name < $1.name }
+            .map { "\($0.name)=\($0.value)" }
+            .joined(separator: ",")
+        return "\(namespace)|\(name)|\(dims)"
+    }
+
+    public var dimensionSummary: String {
+        dimensions
+            .sorted { $0.name < $1.name }
+            .map { "\($0.name)=\($0.value)" }
+            .joined(separator: ", ")
+    }
+
+    public init(namespace: String, name: String, dimensions: [MetricDimension] = []) {
+        self.namespace = namespace
+        self.name = name
+        self.dimensions = dimensions
+    }
+}
+
+public enum Statistic: String, Codable, Sendable, CaseIterable, Hashable {
+    case average
+    case sum
+    case p95
+    case maximum
+
+    public var cloudWatchName: String {
+        switch self {
+        case .average: "Average"
+        case .sum: "Sum"
+        case .p95: "p95"
+        case .maximum: "Maximum"
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .average: "Average"
+        case .sum: "Sum"
+        case .p95: "p95"
+        case .maximum: "Maximum"
+        }
+    }
+}
+
+public enum Period: Hashable, Sendable, CaseIterable {
+    case s60
+    case s300
+    case s900
+    case s3600
+    case auto
+
+    public static var allCases: [Period] { [.s60, .s300, .s900, .s3600, .auto] }
+
+    public var seconds: Int? {
+        switch self {
+        case .s60: 60
+        case .s300: 300
+        case .s900: 900
+        case .s3600: 3600
+        case .auto: nil
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .s60: "1 min"
+        case .s300: "5 min"
+        case .s900: "15 min"
+        case .s3600: "1 hour"
+        case .auto: "Auto"
+        }
+    }
+}
+
+public enum TimeRange: Hashable, Sendable {
+    case last15m
+    case last1h
+    case last6h
+    case last24h
+    case custom(start: Date, end: Date)
+
+    public var presetTitle: String {
+        switch self {
+        case .last15m: "15m"
+        case .last1h: "1h"
+        case .last6h: "6h"
+        case .last24h: "24h"
+        case .custom: "Custom"
+        }
+    }
+
+    public static var presets: [TimeRange] { [.last15m, .last1h, .last6h, .last24h] }
+}
+
+public struct MetricFilter: Hashable, Sendable {
+    public var namespace: String?
+    public var search: String?
+
+    public init(namespace: String? = nil, search: String? = nil) {
+        self.namespace = namespace
+        self.search = search
+    }
+}
+
+public struct MetricQuery: Hashable, Codable, Sendable, Identifiable {
+    public var id: String
+    public var namespace: String
+    public var metricName: String
+    public var dimensions: [MetricDimension]
+    public var stat: String
+    public var period: Int
+
+    public init(
+        id: String,
+        namespace: String,
+        metricName: String,
+        dimensions: [MetricDimension],
+        stat: String,
+        period: Int
+    ) {
+        self.id = id
+        self.namespace = namespace
+        self.metricName = metricName
+        self.dimensions = dimensions
+        self.stat = stat
+        self.period = period
+    }
+}
+
+public struct MetricDataQueryRequest: Hashable, Codable, Sendable {
+    public var startTime: Date
+    public var endTime: Date
+    public var queries: [MetricQuery]
+
+    public init(startTime: Date, endTime: Date, queries: [MetricQuery]) {
+        self.startTime = startTime
+        self.endTime = endTime
+        self.queries = queries
+    }
+}
+
+public struct Datapoint: Hashable, Codable, Sendable, Identifiable {
+    public var timestamp: Date
+    public var value: Double
+
+    public var id: Date { timestamp }
+
+    public init(timestamp: Date, value: Double) {
+        self.timestamp = timestamp
+        self.value = value
+    }
+}
+
+public struct MetricSeries: Hashable, Codable, Sendable, Identifiable {
+    public var id: String
+    public var label: String
+    public var datapoints: [Datapoint]
+
+    public init(id: String, label: String, datapoints: [Datapoint]) {
+        self.id = id
+        self.label = label
+        self.datapoints = datapoints
+    }
+}
+
+public struct MetricDataResponse: Hashable, Codable, Sendable {
+    public var series: [MetricSeries]
+
+    public init(series: [MetricSeries]) {
+        self.series = series
+    }
+}
+
+public enum CloudWatchClientError: Error, Equatable, Sendable, LocalizedError {
+    case credentialsExpired(profile: String)
+    case unimplemented(String)
+    case fixtureMissing(String)
+    case decoding(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .credentialsExpired(let profile):
+            "Credentials for \(profile) expired. Refresh SSO to continue."
+        case .unimplemented(let method):
+            "Blood FFI is not linked yet (\(method))."
+        case .fixtureMissing(let name):
+            "Fixture \(name) is missing."
+        case .decoding(let detail):
+            "Could not decode Blood FFI JSON: \(detail)"
+        }
+    }
+}
+
+enum FixtureJSON {
+    static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let container = try decoder.singleValueContainer()
+            let raw = try container.decode(String.self)
+            if let date = try? Date(raw, strategy: Date.ISO8601FormatStyle()) {
+                return date
+            }
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Invalid ISO-8601 date \(raw)")
+        }
+        return decoder
+    }()
+
+    static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .custom { date, encoder in
+            var container = encoder.singleValueContainer()
+            try container.encode(date.formatted(Date.ISO8601FormatStyle()))
+        }
+        encoder.outputFormatting = [.sortedKeys]
+        return encoder
+    }()
+}

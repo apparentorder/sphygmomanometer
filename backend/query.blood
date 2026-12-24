@@ -1,0 +1,148 @@
+/// GetMetricData query helpers: statistics, periods, and time-range presets.
+namespace sphygmomanometer.query
+
+@derive(Copy, Eq, Default)
+pub enum Statistic {
+    @std.Default(default)
+    Average
+    Sum
+    P95
+    Maximum
+}
+
+pub fn Statistic.wire(s: Statistic) -> str {
+    match s {
+        .Average => "Average",
+        .Sum => "Sum",
+        .P95 => "p95",
+        .Maximum => "Maximum",
+    }
+}
+
+pub fn Statistic.parse(text: str) -> Option<Statistic> {
+    match text {
+        "Average" | "average" => .Some(.Average),
+        "Sum" | "sum" => .Some(.Sum),
+        "p95" | "P95" => .Some(.P95),
+        "Maximum" | "maximum" => .Some(.Maximum),
+        _ => .None,
+    }
+}
+
+@derive(Copy, Eq, Default)
+pub enum PeriodChoice {
+    Seconds60
+    Seconds300
+    Seconds900
+    Seconds3600
+    @std.Default(default)
+    Auto
+}
+
+pub fn PeriodChoice.seconds(p: PeriodChoice, range_seconds: i64) -> i32 {
+    match p {
+        .Seconds60 => 60,
+        .Seconds300 => 300,
+        .Seconds900 => 900,
+        .Seconds3600 => 3600,
+        .Auto => {
+            if range_seconds <= 15 * 60 { 60 }
+            else if range_seconds <= 6 * 3600 { 300 }
+            else if range_seconds <= 24 * 3600 { 900 }
+            else { 3600 }
+        },
+    }
+}
+
+pub fn PeriodChoice.parse(text: str) -> Option<PeriodChoice> {
+    match text {
+        "60" | "60s" => .Some(.Seconds60),
+        "300" | "300s" | "5m" => .Some(.Seconds300),
+        "900" | "900s" | "15m" => .Some(.Seconds900),
+        "3600" | "3600s" | "1h" => .Some(.Seconds3600),
+        "auto" | "Auto" => .Some(.Auto),
+        _ => .None,
+    }
+}
+
+@derive(Copy, Eq, Default)
+pub enum TimePreset {
+    Minutes15
+    @std.Default(default)
+    Hours1
+    Hours6
+    Hours24
+    Custom
+}
+
+pub fn TimePreset.parse(text: str) -> Option<TimePreset> {
+    match text {
+        "15m" => .Some(.Minutes15),
+        "1h" => .Some(.Hours1),
+        "6h" => .Some(.Hours6),
+        "24h" => .Some(.Hours24),
+        "custom" | "Custom" => .Some(.Custom),
+        _ => .None,
+    }
+}
+
+pub fn TimePreset.range_seconds(p: TimePreset) -> i64 {
+    match p {
+        .Minutes15 => 15 * 60,
+        .Hours1 => 3600,
+        .Hours6 => 6 * 3600,
+        .Hours24 => 24 * 3600,
+        .Custom => 3600,
+    }
+}
+
+pub fn window_for_preset(preset: TimePreset, now: aws.Timestamp) -> (aws.Timestamp, aws.Timestamp) {
+    let secs = TimePreset.range_seconds(preset)
+    let end = now
+    let start = aws.Timestamp { ns: now.ns - secs * 1_000_000_000 }
+    (start, end)
+}
+
+@derive(Default)
+pub struct SelectedMetric {
+    pub id: str
+    pub r#namespace: str
+    pub metric_name: str
+    pub dimensions: Vec<sphygmomanometer.cloudwatch.Dimension> = []
+    pub label: Option<str> = .None
+}
+
+pub fn build_get_metric_data(
+    selected: Vec<SelectedMetric>,
+    stat: Statistic,
+    period: PeriodChoice,
+    start: aws.Timestamp,
+    end: aws.Timestamp,
+) -> sphygmomanometer.cloudwatch.GetMetricDataRequest {
+    let range_secs = (end.ns - start.ns) / 1_000_000_000
+    if range_secs < 0 { range_secs = -range_secs }
+    let period_secs = PeriodChoice.seconds(period, range_secs)
+    let queries: Vec<sphygmomanometer.cloudwatch.MetricDataQuery> = []
+    for m in selected {
+        queries.push(sphygmomanometer.cloudwatch.MetricDataQuery {
+            id: m.id.clone(),
+            metric_stat: .Some(sphygmomanometer.cloudwatch.MetricStat {
+                metric: sphygmomanometer.cloudwatch.Metric {
+                    r#namespace: .Some(m.r#namespace.clone()),
+                    metric_name: .Some(m.metric_name.clone()),
+                    dimensions: .Some(m.dimensions.clone()),
+                },
+                period: period_secs,
+                stat: Statistic.wire(stat),
+            }),
+            label: m.label.clone(),
+            return_data: .Some(true),
+        })
+    }
+    sphygmomanometer.cloudwatch.GetMetricDataRequest {
+        metric_data_queries: queries,
+        start_time: start,
+        end_time: end,
+        scan_by: .Some("TimestampAscending"),
+    }
+}

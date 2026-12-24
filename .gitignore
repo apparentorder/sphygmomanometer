@@ -1,0 +1,13 @@
+.blood/
+**/target/
+**/.build/
+**/DerivedData/
+*.app/
+*.xcframework/
+*.o
+*.a
+*.so
+*.dylib
+.DS_Store
+/tmp/
+*.log

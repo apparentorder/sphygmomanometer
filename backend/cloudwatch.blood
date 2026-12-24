@@ -1,0 +1,163 @@
+/// Handwritten CloudWatch Metrics client (monitoring 2010-08-01) over awsQuery.
+/// blood-aws v0.1.0 has no generated aws/cloudwatch package; this declares the two
+/// operations the PoC needs and lets `@derive(aws.Client)` write `CloudWatch.Live`.
+namespace sphygmomanometer.cloudwatch
+
+@derive(aws.Query, aws.Xml, Default)
+pub struct Dimension {
+    @aws.Query(name: "Name")
+    @aws.Xml(name: "Name")
+    pub name: str
+    @aws.Query(name: "Value")
+    @aws.Xml(name: "Value")
+    pub value: str
+}
+
+@derive(aws.Query, Default)
+pub struct DimensionFilter {
+    @aws.Query(name: "Name")
+    pub name: str
+    @aws.Query(name: "Value")
+    pub value: Option<str> = .None
+}
+
+@derive(aws.Query, aws.Xml, Default)
+pub struct Metric {
+    @aws.Query(name: "Namespace")
+    @aws.Xml(name: "Namespace")
+    pub r#namespace: Option<str> = .None
+    @aws.Query(name: "MetricName")
+    @aws.Xml(name: "MetricName")
+    pub metric_name: Option<str> = .None
+    @aws.Query(name: "Dimensions")
+    @aws.Xml(name: "Dimensions", list: "member")
+    pub dimensions: Option<Vec<Dimension>> = .None
+}
+
+@derive(aws.Query, Default)
+pub struct ListMetricsRequest {
+    @aws.Query(name: "Namespace")
+    pub r#namespace: Option<str> = .None
+    @aws.Query(name: "MetricName")
+    pub metric_name: Option<str> = .None
+    @aws.Query(name: "Dimensions")
+    pub dimensions: Option<Vec<DimensionFilter>> = .None
+    @aws.Query(name: "NextToken")
+    pub next_token: Option<str> = .None
+    @aws.Query(name: "RecentlyActive")
+    pub recently_active: Option<str> = .None
+}
+
+@derive(aws.Xml, Default)
+pub struct ListMetricsResponse {
+    @aws.Xml(name: "Metrics", list: "member")
+    pub metrics: Option<Vec<Metric>> = .None
+    @aws.Xml(name: "NextToken")
+    pub next_token: Option<str> = .None
+}
+
+@derive(aws.Query, Default)
+pub struct MetricStat {
+    @aws.Query(name: "Metric")
+    pub metric: Metric
+    @aws.Query(name: "Period")
+    pub period: i32
+    @aws.Query(name: "Stat")
+    pub stat: str
+    @aws.Query(name: "Unit")
+    pub unit: Option<str> = .None
+}
+
+@derive(aws.Query, Default)
+pub struct MetricDataQuery {
+    @aws.Query(name: "Id")
+    pub id: str
+    @aws.Query(name: "MetricStat")
+    pub metric_stat: Option<MetricStat> = .None
+    @aws.Query(name: "Expression")
+    pub expression: Option<str> = .None
+    @aws.Query(name: "Label")
+    pub label: Option<str> = .None
+    @aws.Query(name: "ReturnData")
+    pub return_data: Option<bool> = .None
+}
+
+@derive(aws.Query, Default)
+pub struct GetMetricDataRequest {
+    @aws.Query(name: "MetricDataQueries")
+    pub metric_data_queries: Vec<MetricDataQuery>
+    @aws.Query(name: "StartTime")
+    pub start_time: aws.Timestamp
+    @aws.Query(name: "EndTime")
+    pub end_time: aws.Timestamp
+    @aws.Query(name: "NextToken")
+    pub next_token: Option<str> = .None
+    @aws.Query(name: "ScanBy")
+    pub scan_by: Option<str> = .None
+    @aws.Query(name: "MaxDatapoints")
+    pub max_datapoints: Option<i32> = .None
+}
+
+@derive(aws.Xml, Default)
+pub struct MetricDataResult {
+    @aws.Xml(name: "Id")
+    pub id: Option<str> = .None
+    @aws.Xml(name: "Label")
+    pub label: Option<str> = .None
+    @aws.Xml(name: "Timestamps", list: "member")
+    pub timestamps: Option<Vec<aws.Timestamp>> = .None
+    @aws.Xml(name: "Values", list: "member")
+    pub values: Option<Vec<f64>> = .None
+    @aws.Xml(name: "StatusCode")
+    pub status_code: Option<str> = .None
+}
+
+@derive(aws.Xml, Default)
+pub struct GetMetricDataResponse {
+    @aws.Xml(name: "MetricDataResults", list: "member")
+    pub metric_data_results: Option<Vec<MetricDataResult>> = .None
+    @aws.Xml(name: "NextToken")
+    pub next_token: Option<str> = .None
+}
+
+@derive(aws.Client)
+@aws.api(
+    sdk_id: "CloudWatch",
+    endpoint_prefix: "monitoring",
+    signing_name: "monitoring",
+    protocol: "awsQuery",
+    version: "2010-08-01",
+)
+pub shareable service CloudWatch {
+    @aws.op(name: "ListMetrics")
+    fn list_metrics(input: ListMetricsRequest) -> ListMetricsResponse fails { aws.Error }
+
+    @aws.op(name: "GetMetricData")
+    fn get_metric_data(input: GetMetricDataRequest) -> GetMetricDataResponse fails { aws.Error }
+}
+
+/// Follows `NextToken` until exhausted and concatenates every `Metrics` page.
+pub fn list_metrics_all(input: ListMetricsRequest) -> Vec<Metric> needs { CloudWatch } fails { aws.Error } {
+    let out: Vec<Metric> = []
+    let token: Option<str> = input.next_token.clone()
+    loop {
+        let page = CloudWatch.list_metrics(ListMetricsRequest {
+            r#namespace: input.r#namespace.clone(),
+            metric_name: input.metric_name.clone(),
+            dimensions: input.dimensions.clone(),
+            next_token: token.clone(),
+            recently_active: input.recently_active.clone(),
+        })?
+        for m in page.metrics ?? [] {
+            out.push(m.clone())
+        }
+        match page.next_token {
+            .Some(t) => {
+                if t.is_empty() { break }
+                token = .Some(t.clone())
+            },
+            .None => break,
+        }
+    }
+    out
+}

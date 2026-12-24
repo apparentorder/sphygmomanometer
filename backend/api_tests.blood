@@ -1,0 +1,152 @@
+namespace sphygmomanometer.api
+
+priv shareable service Sent {
+    fn requests() -> Vec<aws.Request>
+}
+
+priv struct Script {
+    answers: Vec<Result<aws.HttpResponse, aws.Error>>
+    requests: Vec<aws.Request>
+}
+
+priv fn new_script(answers: Vec<Result<aws.HttpResponse, aws.Error>>) -> std.sync.Mutex<Script> {
+    std.sync.Mutex.new(Script { answers: answers.clone(), requests: [] })
+}
+
+priv fn next_answer(mut script: Script, req: aws.Request) -> Result<aws.HttpResponse, aws.Error> {
+    let at = script.requests.len()
+    script.requests.push(req.clone())
+    let last = script.answers.len() - 1
+    script.answers[if at < last { at } else { last }].clone()
+}
+
+priv layer Scripted(answers: Vec<Result<aws.HttpResponse, aws.Error>>): aws.Call, Sent {
+    let script: std.sync.Mutex<Script> = new_script(answers)
+
+    fn send(req: aws.Request) -> aws.HttpResponse fails { aws.Error } {
+        let answer = script.with { mut s => next_answer(mut s, req) }
+        match answer {
+            .Ok(response) => response,
+            .Err(e) => fail e,
+        }
+    }
+
+    fn token() -> str fails { aws.Error } {
+        "token-1"
+    }
+
+    fn requests() -> Vec<aws.Request> {
+        script.with { mut s => s.requests.clone() }
+    }
+}
+
+priv fn ok(body: str) -> Result<aws.HttpResponse, aws.Error> {
+    .Ok(aws.HttpResponse { status: 200, body: std.bytes.of_str(body) })
+}
+
+priv const LIST_XML: str = """
+<ListMetricsResponse>
+  <ListMetricsResult>
+    <Metrics>
+      <member>
+        <Namespace>AWS/EC2</Namespace>
+        <MetricName>CPUUtilization</MetricName>
+      </member>
+      <member>
+        <Namespace>AWS/Lambda</Namespace>
+        <MetricName>Errors</MetricName>
+      </member>
+    </Metrics>
+  </ListMetricsResult>
+</ListMetricsResponse>
+"""
+
+priv const GMD_XML: str = """
+<GetMetricDataResponse>
+  <GetMetricDataResult>
+    <MetricDataResults>
+      <member>
+        <Id>m1</Id>
+        <Label>CPU</Label>
+        <Timestamps><member>2024-01-01T00:00:00Z</member></Timestamps>
+        <Values><member>3.5</member></Values>
+        <StatusCode>Complete</StatusCode>
+      </member>
+    </MetricDataResults>
+  </GetMetricDataResult>
+</GetMetricDataResponse>
+"""
+
+test "list_metrics_json applies client-side query filter" {
+    provide {
+        Scripted([ok(LIST_XML)]),
+        sphygmomanometer.cloudwatch.CloudWatch.Live,
+    } {
+        let out = list_metrics_json(ListMetricsJsonRequest { query: .Some("lambda") })?
+        assert out.metrics.len() == 1
+        assert out.metrics[0].r#namespace == "AWS/Lambda"
+        assert out.metrics[0].metric_name == "Errors"
+    }
+}
+
+test "get_metric_data_json builds request from preset and returns series JSON shape" {
+    provide {
+        Scripted([ok(GMD_XML)]),
+        sphygmomanometer.cloudwatch.CloudWatch.Live,
+    } {
+        let now = aws.Timestamp.from_epoch_seconds(1_704_070_800)
+        let out = get_metric_data_json(GetMetricDataJsonRequest {
+            metrics: [
+                JsonSelectedMetric {
+                    id: "m1",
+                    r#namespace: "AWS/EC2",
+                    metric_name: "CPUUtilization",
+                },
+            ],
+            statistic: "Average",
+            period: "300",
+            preset: .Some("1h"),
+        }, now)?
+        assert out.series.len() == 1
+        assert out.series[0].id == "m1"
+        assert out.series[0].values.len() == 1
+        assert out.series[0].timestamps.len() == 1
+
+        let body = std.text.from_utf8_lossy(Sent.requests()[0].body)
+        assert body.contains("MetricDataQueries.member.1.Id=m1")
+        assert body.contains("MetricDataQueries.member.1.MetricStat.Period=300")
+    }
+}
+
+test "build_request_from_json accepts custom RFC3339 window" {
+    let req = build_request_from_json(GetMetricDataJsonRequest {
+        metrics: [
+            JsonSelectedMetric {
+                id: "m1",
+                r#namespace: "AWS/EC2",
+                metric_name: "CPUUtilization",
+            },
+        ],
+        statistic: "Sum",
+        period: "60",
+        start_time: .Some("2024-01-01T00:00:00Z"),
+        end_time: .Some("2024-01-01T01:00:00Z"),
+    }, aws.Timestamp.from_epoch_seconds(0))?
+    assert req.metric_data_queries[0].id == "m1"
+    match req.metric_data_queries[0].metric_stat {
+        .Some(ms) => assert ms.stat == "Sum" && ms.period == 60,
+        .None => assert false,
+    }
+}
+
+test "ApiError.from_aws preserves code and kind" {
+    let e = ApiError.from_aws(aws.Error {
+        kind: .Credentials,
+        code: "ExportFailed",
+        message: "SSO expired",
+        retryable: false,
+    })
+    assert e.code == "ExportFailed"
+    assert e.kind == .Some("credentials")
+    assert std.json.encode(e).contains("ExportFailed")
+}

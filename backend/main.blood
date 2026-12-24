@@ -1,0 +1,9 @@
+namespace sphygmomanometer
+
+pub fn greet() -> str {
+    "sphygmomanometer v0.1 — CloudWatch Metrics for macOS\n"
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out(greet())?
+}

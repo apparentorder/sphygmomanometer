@@ -1,0 +1,58 @@
+namespace sphygmomanometer.query
+
+test "Statistic and PeriodChoice parsing" {
+    assert Statistic.parse("p95") == .Some(.P95)
+    assert Statistic.wire(.P95) == "p95"
+    assert PeriodChoice.parse("300s") == .Some(.Seconds300)
+    assert PeriodChoice.seconds(.Auto, 10 * 60) == 60
+    assert PeriodChoice.seconds(.Auto, 2 * 3600) == 300
+    assert PeriodChoice.seconds(.Auto, 12 * 3600) == 900
+    assert PeriodChoice.seconds(.Auto, 48 * 3600) == 3600
+}
+
+test "window_for_preset subtracts the right duration" {
+    let now = aws.Timestamp.from_epoch_seconds(1_700_000_000)
+    let window = window_for_preset(.Hours1, now)
+    let start = window.0
+    let end = window.1
+    assert end.ns == now.ns
+    assert start.ns == now.ns - 3600 * 1_000_000_000
+}
+
+test "build_get_metric_data fills MetricStat fields" {
+    let start = aws.Timestamp.from_epoch_seconds(1000)
+    let end = aws.Timestamp.from_epoch_seconds(1000 + 3600)
+    let req = build_get_metric_data(
+        [
+            SelectedMetric {
+                id: "m1",
+                r#namespace: "AWS/EC2",
+                metric_name: "CPUUtilization",
+                dimensions: [
+                    sphygmomanometer.cloudwatch.Dimension {
+                        name: "InstanceId",
+                        value: "i-1",
+                    },
+                ],
+                label: .Some("cpu"),
+            },
+        ],
+        .Average,
+        .Seconds300,
+        start,
+        end,
+    )
+    assert req.metric_data_queries.len() == 1
+    let q = req.metric_data_queries[0]
+    assert q.id == "m1"
+    assert q.label == .Some("cpu")
+    match q.metric_stat {
+        .Some(ms) => {
+            assert ms.period == 300
+            assert ms.stat == "Average"
+            assert ms.metric.r#namespace == .Some("AWS/EC2")
+        },
+        .None => assert false,
+    }
+    assert req.scan_by == .Some("TimestampAscending")
+}

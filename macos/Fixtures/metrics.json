@@ -1,0 +1,230 @@
+[
+  {
+    "namespace": "AWS/EC2",
+    "name": "CPUUtilization",
+    "dimensions": [
+      {
+        "name": "InstanceId",
+        "value": "i-0a1b2c3d4e5f"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/EC2",
+    "name": "NetworkIn",
+    "dimensions": [
+      {
+        "name": "InstanceId",
+        "value": "i-0a1b2c3d4e5f"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/EC2",
+    "name": "StatusCheckFailed",
+    "dimensions": [
+      {
+        "name": "InstanceId",
+        "value": "i-0a1b2c3d4e5f"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/EC2",
+    "name": "CPUUtilization",
+    "dimensions": [
+      {
+        "name": "InstanceId",
+        "value": "i-0f9e8d7c6b5a"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/EC2",
+    "name": "NetworkIn",
+    "dimensions": [
+      {
+        "name": "InstanceId",
+        "value": "i-0f9e8d7c6b5a"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/EC2",
+    "name": "StatusCheckFailed",
+    "dimensions": [
+      {
+        "name": "InstanceId",
+        "value": "i-0f9e8d7c6b5a"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApplicationELB",
+    "name": "RequestCount",
+    "dimensions": [
+      {
+        "name": "LoadBalancer",
+        "value": "app/ward-alb/50dc6c495c0c9188"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApplicationELB",
+    "name": "TargetResponseTime",
+    "dimensions": [
+      {
+        "name": "LoadBalancer",
+        "value": "app/ward-alb/50dc6c495c0c9188"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApplicationELB",
+    "name": "HTTPCode_Target_5XX_Count",
+    "dimensions": [
+      {
+        "name": "LoadBalancer",
+        "value": "app/ward-alb/50dc6c495c0c9188"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/RDS",
+    "name": "CPUUtilization",
+    "dimensions": [
+      {
+        "name": "DBInstanceIdentifier",
+        "value": "chart-primary"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/RDS",
+    "name": "DatabaseConnections",
+    "dimensions": [
+      {
+        "name": "DBInstanceIdentifier",
+        "value": "chart-primary"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/RDS",
+    "name": "FreeStorageSpace",
+    "dimensions": [
+      {
+        "name": "DBInstanceIdentifier",
+        "value": "chart-primary"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/Lambda",
+    "name": "Invocations",
+    "dimensions": [
+      {
+        "name": "FunctionName",
+        "value": "ingest-vitals"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/Lambda",
+    "name": "Duration",
+    "dimensions": [
+      {
+        "name": "FunctionName",
+        "value": "ingest-vitals"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/Lambda",
+    "name": "Errors",
+    "dimensions": [
+      {
+        "name": "FunctionName",
+        "value": "ingest-vitals"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/Lambda",
+    "name": "Invocations",
+    "dimensions": [
+      {
+        "name": "FunctionName",
+        "value": "notify-oncall"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/Lambda",
+    "name": "Duration",
+    "dimensions": [
+      {
+        "name": "FunctionName",
+        "value": "notify-oncall"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/Lambda",
+    "name": "Errors",
+    "dimensions": [
+      {
+        "name": "FunctionName",
+        "value": "notify-oncall"
+      }
+    ]
+  },
+  {
+    "namespace": "Sphygmo/Monitor",
+    "name": "CuffPressure",
+    "dimensions": [
+      {
+        "name": "Station",
+        "value": "triage-1"
+      },
+      {
+        "name": "Channel",
+        "value": "systolic"
+      }
+    ]
+  },
+  {
+    "namespace": "Sphygmo/Monitor",
+    "name": "CuffPressure",
+    "dimensions": [
+      {
+        "name": "Station",
+        "value": "triage-1"
+      },
+      {
+        "name": "Channel",
+        "value": "diastolic"
+      }
+    ]
+  },
+  {
+    "namespace": "Sphygmo/Monitor",
+    "name": "PulseRate",
+    "dimensions": [
+      {
+        "name": "Station",
+        "value": "triage-1"
+      }
+    ]
+  },
+  {
+    "namespace": "Sphygmo/Monitor",
+    "name": "SpO2",
+    "dimensions": [
+      {
+        "name": "Station",
+        "value": "triage-1"
+      }
+    ]
+  }
+]

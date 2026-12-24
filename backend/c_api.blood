@@ -1,0 +1,245 @@
+/// C ABI for blood-swift: JSON request/response strings across FFI.
+namespace sphygmomanometer.c_api
+
+priv fn write_err(mut err: [u8], msg: str) {
+    let bytes = std.bytes.of_str(msg)
+    let n = if err.len() == 0 { 0 } else { std.num.min(bytes.len(), err.len() - 1) }
+    let i: u64 = 0
+    while i < n {
+        err[i] = bytes[i]
+        i += 1
+    }
+    if err.len() > 0 { err[n] = 0 }
+}
+
+priv fn write_out(src: [u8], mut out: [u8], mut written: u64) {
+    written = src.len()
+    let n = std.num.min(src.len(), out.len())
+    let i: u64 = 0
+    while i < n {
+        out[i] = src[i]
+        i += 1
+    }
+}
+
+priv fn write_str(text: str, mut out: [u8], mut written: u64) {
+    write_out(std.bytes.of_str(text).view_of(), mut out, mut written)
+}
+
+priv fn utf8_in(ptr: [u8]) -> Result<str, str> {
+    try { .Ok(std.text.from_utf8(std.slice.to_vec(ptr))?) } catch {
+        std.Malformed { .. } => .Err("input was not valid UTF-8"),
+    }
+}
+
+priv fn session_config(state: Session) -> aws.Config {
+    aws.Config {
+        region_name: state.r#region.clone(),
+        use_dual_stack: true,
+    }
+}
+
+priv fn session_creds(state: Session) -> aws.Credentials needs { std.sys.Process } fails { aws.Error } {
+    sphygmomanometer.credentials_export.export_credentials(state.profile.clone())?
+}
+
+/// Lists profiles from `~/.aws/config` as a JSON array.
+@export("sph_list_profiles")
+pub fn sph_list_profiles(mut out: [u8], mut written: u64, mut err: [u8]) -> i32 {
+    written = 0
+    provide { std.sys.Host } {
+        let profiles = try { sphygmomanometer.profiles.load_profiles()? } catch {
+            e => {
+                write_err(mut err, e.describe())
+                return 1
+            },
+        }
+        write_str(sphygmomanometer.profiles.profiles_json(profiles), mut out, mut written)
+        0
+    }
+}
+
+/// Lists known commercial + EUSC regions as a JSON array.
+@export("sph_list_regions")
+pub fn sph_list_regions(mut out: [u8], mut written: u64, mut err: [u8]) -> i32 {
+    written = 0
+    let _ = err
+    write_str(sphygmomanometer.profiles.regions_json(sphygmomanometer.profiles.known_regions()), mut out, mut written)
+    0
+}
+
+priv struct Session {
+    profile: str
+    r#region: str
+}
+
+/// Opens a session handle for a profile + region.
+/// Credentials are resolved via `aws configure export-credentials` (SSO, process, static).
+@export("sph_session_open")
+pub fn sph_session_open(
+    profile_ptr: [u8],
+    region_ptr: [u8],
+    mut out_handle: u64,
+    mut err: [u8],
+) -> i32 {
+    out_handle = 0
+    let profile = match utf8_in(profile_ptr) {
+        .Ok(s) => s,
+        .Err(m) => { write_err(mut err, m); return 1 },
+    }
+    let region_name = match utf8_in(region_ptr) {
+        .Ok(s) => s,
+        .Err(m) => { write_err(mut err, m); return 1 },
+    }
+    if profile.is_empty() || region_name.is_empty() {
+        write_err(mut err, "profile and region are required")
+        return 1
+    }
+    provide { std.sys.Host } {
+        let _ = try {
+            let _creds = sphygmomanometer.credentials_export.export_credentials(profile.clone())?
+            ()
+        } catch {
+            e => {
+                write_err(mut err, e.describe())
+                return 2
+            },
+        }
+        match std.hot.try_box_new_shared<Session>(Session {
+            profile: profile.clone(),
+            r#region: region_name.clone(),
+        }) {
+            .Ok(h) => { out_handle = h; 0 },
+            .Err(_) => { write_err(mut err, "session table full"); 1 },
+        }
+    }
+}
+
+@export("sph_session_close")
+pub fn sph_session_close(handle: u64) {
+    let _ = std.hot.try_box_into_inner<Session>(handle)
+}
+
+/// Refresh credentials for a session (re-runs export-credentials).
+@export("sph_session_refresh")
+pub fn sph_session_refresh(handle: u64, mut err: [u8]) -> i32 {
+    provide { std.sys.Host } {
+        match std.hot.try_with_box<Session, str>(handle, |s: Session| -> str { s.profile.clone() }) {
+            .Some(profile) => {
+                try {
+                    let _ = sphygmomanometer.credentials_export.export_credentials(profile)?
+                    0
+                } catch {
+                    e => { write_err(mut err, e.describe()); 2 },
+                }
+            },
+            .None => { write_err(mut err, "bad session handle"); 1 },
+        }
+    }
+}
+
+priv fn clone_session(s: Session) -> Session {
+    Session { profile: s.profile.clone(), r#region: s.r#region.clone() }
+}
+
+@export("sph_list_metrics")
+pub fn sph_list_metrics(
+    handle: u64,
+    req_ptr: [u8],
+    mut out: [u8],
+    mut written: u64,
+    mut err: [u8],
+) -> i32 {
+    written = 0
+    let req_text = match utf8_in(req_ptr) {
+        .Ok(s) => s,
+        .Err(m) => { write_err(mut err, m); return 1 },
+    }
+    let req = try { std.json.decode<sphygmomanometer.api.ListMetricsJsonRequest>(req_text)? } catch {
+        std.json.Bad { .. } => {
+            write_err(mut err, "list_metrics request JSON was malformed")
+            return 1
+        },
+    }
+    provide { std.sys.Host } {
+        match std.hot.try_with_box<Session, Session>(handle, |s: Session| -> Session { clone_session(s) }) {
+            .Some(state) => {
+                let result = try {
+                    let creds = session_creds(state)?
+                    let config = session_config(state)
+                    provide {
+                        aws.crt.Native,
+                        aws.CredentialsProvider.Static(creds),
+                        aws.crt.Live.WithProvider(aws.crt.Options.from_env()),
+                        aws.Call.Live(config),
+                        sphygmomanometer.cloudwatch.CloudWatch.Live,
+                    } {
+                        sphygmomanometer.api.list_metrics_json(req)?
+                    }
+                } catch {
+                    e => {
+                        write_err(mut err, e.describe())
+                        return if e.kind == .Credentials { 2 } else { 1 }
+                    },
+                }
+                write_str(std.json.encode(result), mut out, mut written)
+                0
+            },
+            .None => { write_err(mut err, "bad session handle"); 1 },
+        }
+    }
+}
+
+@export("sph_get_metric_data")
+pub fn sph_get_metric_data(
+    handle: u64,
+    req_ptr: [u8],
+    mut out: [u8],
+    mut written: u64,
+    mut err: [u8],
+) -> i32 {
+    written = 0
+    let req_text = match utf8_in(req_ptr) {
+        .Ok(s) => s,
+        .Err(m) => { write_err(mut err, m); return 1 },
+    }
+    let req = try { std.json.decode<sphygmomanometer.api.GetMetricDataJsonRequest>(req_text)? } catch {
+        std.json.Bad { .. } => {
+            write_err(mut err, "get_metric_data request JSON was malformed")
+            return 1
+        },
+    }
+    provide { std.sys.Host } {
+        match std.hot.try_with_box<Session, Session>(handle, |s: Session| -> Session { clone_session(s) }) {
+            .Some(state) => {
+                let now = aws.Timestamp.from_time(std.sys.Clock.wall())
+                let result = try {
+                    let creds = session_creds(state)?
+                    let config = session_config(state)
+                    provide {
+                        aws.crt.Native,
+                        aws.CredentialsProvider.Static(creds),
+                        aws.crt.Live.WithProvider(aws.crt.Options.from_env()),
+                        aws.Call.Live(config),
+                        sphygmomanometer.cloudwatch.CloudWatch.Live,
+                    } {
+                        sphygmomanometer.api.get_metric_data_json(req, now)?
+                    }
+                } catch {
+                    e => {
+                        write_err(mut err, e.describe())
+                        return if e.kind == .Credentials { 2 } else { 1 }
+                    },
+                }
+                write_str(std.json.encode(result), mut out, mut written)
+                0
+            },
+            .None => { write_err(mut err, "bad session handle"); 1 },
+        }
+    }
+}
+
+/// Build-root symbol for `blood build … --staticlib --emit-header`.
+pub fn c_entry() {
+    ()
+}
