@@ -20,7 +20,6 @@ fi
 (cd "$OUT/blood-aws" && scripts/build-crt.sh && sudo scripts/install-crt.sh)
 
 cd "$ROOT/backend"
-blood pkg fetch
 blood check
 blood test
 
