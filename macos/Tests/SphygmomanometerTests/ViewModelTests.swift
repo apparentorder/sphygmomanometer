@@ -39,8 +39,31 @@ final class ViewModelTests: XCTestCase {
         model.searchText = "cuff"
         XCTAssertTrue(model.filteredMetrics.allSatisfy { $0.matches("cuff") })
         XCTAssertFalse(model.filteredMetrics.isEmpty)
+        model.searchText = "cpu 0a1b"
+        XCTAssertFalse(model.filteredMetrics.isEmpty)
+        XCTAssertTrue(model.filteredMetrics.allSatisfy {
+            $0.name.localizedCaseInsensitiveContains("cpu")
+                && $0.dimensionSummary.localizedCaseInsensitiveContains("0a1b")
+        })
         model.searchText = "no-such-metric"
         XCTAssertTrue(model.filteredMetrics.isEmpty)
+    }
+
+    func testSearchANDsWordsAcrossNameAndDimensions() {
+        let proddb = MetricDescriptor(
+            namespace: "AWS/RDS",
+            name: "ServerlessCapacity",
+            dimensions: [MetricDimension(name: "DBClusterIdentifier", value: "proddb")]
+        )
+        let staging = MetricDescriptor(
+            namespace: "AWS/RDS",
+            name: "ServerlessCapacity",
+            dimensions: [MetricDimension(name: "DBClusterIdentifier", value: "staging")]
+        )
+        XCTAssertTrue(proddb.matches("serverless proddb"))
+        XCTAssertTrue(proddb.matches("proddb serverless"))
+        XCTAssertFalse(proddb.matches("serverless staging"))
+        XCTAssertFalse(staging.matches("serverless proddb"))
     }
 
     func testMultiSelectBuildsQueryAndLoadsSeries() async {

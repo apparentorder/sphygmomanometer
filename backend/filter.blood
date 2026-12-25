@@ -45,7 +45,12 @@ priv fn matches_one(m: sphygmomanometer.cloudwatch.Metric, f: MetricFilter) -> b
     let ns = m.r#namespace ?? ""
     let name = m.metric_name ?? ""
     let dims = dimension_haystack(m.dimensions ?? [])
-    contains_ci(ns, q) || contains_ci(name, q) || contains_ci(dims, q)
+    for term in std.text.split_whitespace(q) {
+        if !(contains_ci(ns, term) || contains_ci(name, term) || contains_ci(dims, term)) {
+            return false
+        }
+    }
+    true
 }
 
 pub fn filter_metrics(

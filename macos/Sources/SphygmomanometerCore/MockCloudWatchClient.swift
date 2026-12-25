@@ -142,11 +142,14 @@ public final class MockCloudWatchClient: CloudWatchClient, @unchecked Sendable {
 
 extension MetricDescriptor {
     func matches(_ search: String) -> Bool {
-        let needle = search.lowercased()
-        if namespace.lowercased().contains(needle) { return true }
-        if name.lowercased().contains(needle) { return true }
-        return dimensions.contains {
-            $0.name.lowercased().contains(needle) || $0.value.lowercased().contains(needle)
+        let terms = search.split { $0.isWhitespace }.map { $0.lowercased() }
+        guard !terms.isEmpty else { return true }
+        return terms.allSatisfy { term in
+            namespace.lowercased().contains(term)
+                || name.lowercased().contains(term)
+                || dimensions.contains {
+                    $0.name.lowercased().contains(term) || $0.value.lowercased().contains(term)
+                }
         }
     }
 }

@@ -18,6 +18,8 @@ priv fn sample() -> Vec<sphygmomanometer.cloudwatch.Metric> {
         metric("AWS/EC2", "CPUUtilization", "InstanceId", "i-abc"),
         metric("AWS/Lambda", "Invocations", "FunctionName", "api"),
         metric("CWAgent", "mem_used_percent", "InstanceId", "i-xyz"),
+        metric("AWS/RDS", "ServerlessCapacity", "DBClusterIdentifier", "proddb"),
+        metric("AWS/RDS", "ServerlessCapacity", "DBClusterIdentifier", "staging"),
     ]
 }
 
@@ -34,4 +36,16 @@ test "filter_metrics matches namespace metric name and dimensions case-insensiti
         query: "",
     }).len() == 1
     assert filter_metrics(sample(), MetricFilter { query: "nope" }).len() == 0
+}
+
+test "filter_metrics ANDs whitespace-separated terms across name and dimensions" {
+    let hits = filter_metrics(sample(), MetricFilter { query: "serverless proddb" })
+    assert hits.len() == 1
+    let metric = hits[0]
+    assert (metric.metric_name ?? "") == "ServerlessCapacity"
+    let dims = metric.dimensions ?? []
+    assert dims.len() == 1
+    assert dims[0].value == "proddb"
+    assert filter_metrics(sample(), MetricFilter { query: "proddb serverless" }).len() == 1
+    assert filter_metrics(sample(), MetricFilter { query: "serverless staging api" }).len() == 0
 }
