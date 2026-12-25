@@ -10,7 +10,7 @@ SwiftUI frontend on macOS 15+ (Apple Silicon) with a Blood backend over
 ```
 macos/          SwiftUI app + SwiftPM tests (mockable CloudWatchClient)
 backend/        Blood package: generated CloudWatch client, config/creds, FFI
-scripts/        install, Linux gate, macOS build helpers
+scripts/        install, Linux gate, macOS build, CI app fetch
 ```
 
 - **Blood / blood-aws:** generated CloudWatch client (`aws.cloudwatch`, awsJson1_0,
@@ -86,6 +86,18 @@ Download `Sphygmomanometer-app` from the macOS CI job, unzip it, and open
 `Sphygmomanometer.app`. CI already builds the Blood library into that app.
 SSO profiles need a current `aws sso login`. The app looks for the AWS CLI in
 `/opt/homebrew/bin`, `/usr/local/bin`, and `~/.local/bin` as well as `PATH`.
+
+To fetch the latest successful CI build and replace the local app:
+
+```sh
+./scripts/fetch-ci-app.sh
+```
+
+The script needs `gh` logged in. It replaces an existing
+`Sphygmomanometer.app` in `/Applications`, `~/Applications`, `~/Desktop`, or
+`~/Downloads`, or installs to `~/Applications` when none of those exist.
+Pass a `.app` path to choose the destination. `BRANCH=name` limits the search
+to that branch.
 
 A local rebuild is only needed while changing the app:
 

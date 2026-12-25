@@ -1,6 +1,6 @@
 # macOS smoke test
 
-Download `Sphygmomanometer-app` from the macOS CI job, unzip it, and open `Sphygmomanometer.app`. That bundle already contains `libsphygmo.dylib`.
+Download `Sphygmomanometer-app` from the macOS CI job, unzip it, and open `Sphygmomanometer.app`. That bundle already contains `libsphygmo.dylib`. `./scripts/fetch-ci-app.sh` finds the latest successful CI run, downloads that artifact, and replaces the local app.
 
 SSO profiles need a current `aws sso login`. The app searches `/opt/homebrew/bin`, `/usr/local/bin`, and `~/.local/bin` for the AWS CLI.
 
