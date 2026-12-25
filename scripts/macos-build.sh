@@ -35,6 +35,22 @@ fi
 # Swift tests stay mock-backed by default; live FFI contract tests load libsphygmo via SPHYGMO_LIB.
 cd "$ROOT/macos"
 export SPHYGMO_LIB="$OUT/libsphygmo.dylib"
+STAMP_SRC="$ROOT/macos/Sources/SphygmomanometerApp/BuildStamp.swift"
+BUILT_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+STAMP_BACKUP=$(mktemp)
+cp "$STAMP_SRC" "$STAMP_BACKUP"
+restore_stamp() { cp "$STAMP_BACKUP" "$STAMP_SRC"; rm -f "$STAMP_BACKUP"; }
+trap restore_stamp EXIT
+python3 - "$STAMP_SRC" "$BUILT_AT" <<'PY'
+import pathlib, re, sys
+path = pathlib.Path(sys.argv[1])
+built = sys.argv[2]
+text = path.read_text()
+updated, count = re.subn(r'static let builtAt = "[^"]*"', f'static let builtAt = "{built}"', text, count=1)
+if count != 1:
+    raise SystemExit("macos-build: BuildStamp.swift has no builtAt to stamp")
+path.write_text(updated)
+PY
 swift build
 SNAPSHOT_DIR="$OUT/snapshots" SPHYGMO_LIB="$OUT/libsphygmo.dylib" swift test
 mkdir -p "$OUT/snapshots"
@@ -52,7 +68,7 @@ if command -v install_name_tool >/dev/null; then
   install_name_tool -id "@loader_path/libsphygmo.dylib" "$APP/Contents/MacOS/libsphygmo.dylib"
   install_name_tool -id "@loader_path/../Frameworks/libsphygmo.dylib" "$APP/Contents/Frameworks/libsphygmo.dylib" || true
 fi
-cat > "$APP/Contents/Info.plist" <<'PLIST'
+cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -71,6 +87,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <string>0.1.0</string>
   <key>CFBundleVersion</key>
   <string>0.1.0</string>
+  <key>SphygmoBuildTimestamp</key>
+  <string>${BUILT_AT}</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>NSPrincipalClass</key>

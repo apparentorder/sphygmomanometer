@@ -18,8 +18,21 @@ struct MetricBrowserView: View {
             dashboardList
             searchField
             catalog
+            buildStamp
         }
         .background(InstrumentTheme.slateRaised.opacity(0.92))
+    }
+
+    private var buildStamp: some View {
+        Text(BuildStamp.label)
+            .font(.system(size: 10, weight: .regular, design: .monospaced))
+            .foregroundStyle(InstrumentTheme.inkMuted.opacity(0.7))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.top, 2)
+            .padding(.bottom, 10)
+            .help("Sphygmomanometer \(BuildStamp.version), built \(BuildStamp.builtAt)")
+            .accessibilityLabel("Version \(BuildStamp.version), built \(BuildStamp.builtAt)")
     }
 
     private var profilePickers: some View {

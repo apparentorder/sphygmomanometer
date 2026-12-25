@@ -18,7 +18,7 @@ defaults:
     shell: bash
 
 env:
-  BLOOD_VERSION: "0.0.22"
+  BLOOD_VERSION: "0.0.23"
 
 jobs:
   linux:

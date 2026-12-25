@@ -61,7 +61,7 @@ scripts/        install, Linux gate, macOS build, CI app fetch
 
 | Piece | Notes |
 |---|---|
-| Blood | `0.0.22` (matches blood-aws v0.3.0) |
+| Blood | `0.0.23` |
 | blood-aws CRT | `scripts/ensure-crt.sh` builds once into `backend/aws_crt/vendor` and reuses `~/.cache/sphygmo-crt`; CI restores that cache |
 | macOS app | macOS 15+, Apple Silicon, full Xcode and Swift 6. Command Line Tools alone cannot compile SwiftUI `@State` on the macOS 27 SDK. |
 | AWS CLI | for SSO `export-credentials` on live sessions |
@@ -70,8 +70,8 @@ scripts/        install, Linux gate, macOS build, CI app fetch
 
 ```sh
 # once
-curl -fsSLO https://github.com/anomalyco/blood/raw/v0.0.22/tools/install/install.sh
-sh install.sh --version 0.0.22
+curl -fsSLO https://github.com/anomalyco/blood/raw/v0.0.23/tools/install/install.sh
+sh install.sh --version 0.0.23
 export PATH="$HOME/.blood/bin:$PATH"
 
 ./scripts/ensure-crt.sh
@@ -97,7 +97,8 @@ The script needs `gh` logged in. It replaces an existing
 `Sphygmomanometer.app` in `/Applications`, `~/Applications`, `~/Desktop`, or
 `~/Downloads`, or installs to `~/Applications` when none of those exist.
 Pass a `.app` path to choose the destination. `BRANCH=name` limits the search
-to that branch.
+to that branch. The sidebar footer shows the app version and the ISO 8601 UTC
+build time.
 
 A local rebuild is only needed while changing the app:
 
