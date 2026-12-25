@@ -4,12 +4,13 @@ import SphygmomanometerCore
 
 struct SeriesChartView: View {
     let series: [MetricSeries]
+    var period: Int
     var plotHeight: CGFloat? = nil
     var showsLegend: Bool = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ChartLines(series: series)
+            ChartLines(series: series, period: period)
                 .equatable()
                 .chartOverlay { proxy in
                     ChartHoverLayer(series: series, proxy: proxy)
@@ -82,21 +83,34 @@ struct SeriesChartView: View {
 /// Line marks stay in their own view so pointer movement does not rebuild them.
 private struct ChartLines: View, Equatable {
     let series: [MetricSeries]
+    let period: Int
 
     var body: some View {
         let unit = SeriesChartView.sharedUnit(in: series)
         let byteScale = SeriesChartView.byteScale(in: series, unit: unit)
         Chart {
             ForEach(Array(series.enumerated()), id: \.element.id) { index, item in
-                ForEach(item.datapoints) { point in
-                    LineMark(
-                        x: .value("Time", point.timestamp),
-                        y: .value("Value", point.value),
-                        series: .value("Series", item.id)
-                    )
-                    .foregroundStyle(InstrumentTheme.seriesColor(index))
-                    .interpolationMethod(.monotone)
-                    .lineStyle(StrokeStyle(lineWidth: 2))
+                let segments = ChartGaps.segments(item.datapoints, period: period)
+                ForEach(Array(segments.enumerated()), id: \.offset) { segmentIndex, points in
+                    if points.count == 1, let point = points.first {
+                        PointMark(
+                            x: .value("Time", point.timestamp),
+                            y: .value("Value", point.value)
+                        )
+                        .foregroundStyle(InstrumentTheme.seriesColor(index))
+                        .symbolSize(28)
+                    } else {
+                        ForEach(points) { point in
+                            LineMark(
+                                x: .value("Time", point.timestamp),
+                                y: .value("Value", point.value),
+                                series: .value("Series", "\(item.id)#\(segmentIndex)")
+                            )
+                            .foregroundStyle(InstrumentTheme.seriesColor(index))
+                            .interpolationMethod(.monotone)
+                            .lineStyle(StrokeStyle(lineWidth: 2))
+                        }
+                    }
                 }
             }
         }

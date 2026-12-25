@@ -109,6 +109,10 @@ public final class MetricsViewModel {
         regions.first { $0.id == selectedRegionId }
     }
 
+    public var chartPeriodSeconds: Int {
+        QueryBuilder.resolvedPeriod(period, range: timeRange, now: clock.now)
+    }
+
     public var selectedMetrics: [MetricDescriptor] {
         metrics.filter { selectedMetricIDs.contains($0.id) }
             .sorted { $0.id < $1.id }

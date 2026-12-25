@@ -156,7 +156,7 @@ struct DashboardView: View {
                     .foregroundStyle(InstrumentTheme.inkMuted)
                     .frame(maxWidth: .infinity, minHeight: chartHeight)
             } else {
-                SeriesChartView(series: panel.series, plotHeight: chartHeight)
+                SeriesChartView(series: panel.series, period: model.chartPeriodSeconds, plotHeight: chartHeight)
                 if let note = panel.note {
                     Text(note)
                         .font(InstrumentTheme.caption)

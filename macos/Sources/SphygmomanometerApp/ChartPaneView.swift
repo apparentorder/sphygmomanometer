@@ -127,7 +127,7 @@ struct ChartPaneView: View {
     }
 
     private var chartSurface: some View {
-        SeriesChartView(series: model.series)
+        SeriesChartView(series: model.series, period: model.chartPeriodSeconds)
             .padding(12)
             .background(InstrumentTheme.slateRaised.opacity(0.65))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(InstrumentTheme.hairline, lineWidth: 1))
