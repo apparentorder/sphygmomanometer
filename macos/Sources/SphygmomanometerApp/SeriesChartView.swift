@@ -6,12 +6,15 @@ struct SeriesChartView: View {
     let series: [MetricSeries]
     var plotHeight: CGFloat? = nil
     var showsLegend: Bool = true
-    @State private var hoverDate: Date?
-    @State private var hoverLocation: CGPoint = .zero
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            chart
+            ChartLines(series: series)
+                .equatable()
+                .chartOverlay { proxy in
+                    ChartHoverLayer(series: series, proxy: proxy)
+                }
+                .frame(height: plotHeight)
             if showsLegend, !series.isEmpty {
                 SeriesLegendView(series: series)
             }
@@ -23,7 +26,41 @@ struct SeriesChartView: View {
         )
     }
 
-    private var chart: some View {
+    /// Points are stored oldest first, so the nearest sample is a binary search.
+    nonisolated static func nearestPoint(in series: MetricSeries, to date: Date) -> Datapoint? {
+        let points = series.datapoints
+        guard let first = points.first, let last = points.last else { return nil }
+        if date <= first.timestamp { return first }
+        if date >= last.timestamp { return last }
+        var low = 0
+        var high = points.count - 1
+        while low + 1 < high {
+            let mid = (low + high) / 2
+            if points[mid].timestamp <= date { low = mid } else { high = mid }
+        }
+        let before = points[low]
+        let after = points[high]
+        let beforeGap = abs(before.timestamp.timeIntervalSince(date))
+        let afterGap = abs(after.timestamp.timeIntervalSince(date))
+        return beforeGap <= afterGap ? before : after
+    }
+
+    /// Timestamp of the highlighted datapoint closest to the cursor, across every series.
+    nonisolated static func highlightedTimestamp(in series: [MetricSeries], near date: Date) -> Date? {
+        series.compactMap { nearestPoint(in: $0, to: date) }
+            .min(by: {
+                abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date))
+            })?
+            .timestamp
+    }
+
+}
+
+/// Line marks stay in their own view so pointer movement does not rebuild them.
+private struct ChartLines: View, Equatable {
+    let series: [MetricSeries]
+
+    var body: some View {
         Chart {
             ForEach(Array(series.enumerated()), id: \.element.id) { index, item in
                 ForEach(item.datapoints) { point in
@@ -35,22 +72,6 @@ struct SeriesChartView: View {
                     .foregroundStyle(InstrumentTheme.seriesColor(index))
                     .interpolationMethod(.monotone)
                     .lineStyle(StrokeStyle(lineWidth: 2))
-                }
-            }
-
-            if let hoverDate, let pointDate = highlightedTimestamp(near: hoverDate) {
-                RuleMark(x: .value("Hover", pointDate))
-                    .foregroundStyle(InstrumentTheme.accent.opacity(0.85))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                ForEach(Array(series.enumerated()), id: \.element.id) { index, item in
-                    if let point = nearestPoint(in: item, to: pointDate) {
-                        PointMark(
-                            x: .value("Time", point.timestamp),
-                            y: .value("Value", point.value)
-                        )
-                        .foregroundStyle(InstrumentTheme.seriesColor(index))
-                        .symbolSize(36)
-                    }
                 }
             }
         }
@@ -76,30 +97,67 @@ struct SeriesChartView: View {
                 }
             }
         }
-        .chartOverlay { proxy in
-            GeometryReader { geometry in
-                ZStack(alignment: .topLeading) {
-                    Rectangle()
-                        .fill(.clear)
-                        .contentShape(Rectangle())
-                        .onContinuousHover { phase in
+    }
+}
+
+/// Cursor, highlighted points, and the detail card. Hover state stays here.
+private struct ChartHoverLayer: View {
+    let series: [MetricSeries]
+    let proxy: ChartProxy
+    @State private var hoverLocation: CGPoint?
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .topLeading) {
+                Rectangle()
+                    .fill(.clear)
+                    .contentShape(Rectangle())
+                    .onContinuousHover { phase in
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) {
                             switch phase {
                             case .active(let location):
                                 hoverLocation = location
-                                hoverDate = dateAtHover(location, proxy: proxy, geometry: geometry)
                             case .ended:
-                                hoverDate = nil
+                                hoverLocation = nil
                             }
                         }
-                    if let hoverDate, let pointDate = highlightedTimestamp(near: hoverDate) {
-                        hoverTooltip(at: pointDate)
-                            .offset(tooltipOffset(in: geometry.size))
-                            .allowsHitTesting(false)
                     }
+                if let hoverLocation,
+                   let hoverDate = dateAtHover(hoverLocation, geometry: geometry),
+                   let pointDate = SeriesChartView.highlightedTimestamp(in: series, near: hoverDate) {
+                    hoverMarks(at: pointDate, geometry: geometry)
+                    hoverTooltip(at: pointDate)
+                        .offset(tooltipOffset(hoverLocation, in: geometry.size))
+                        .allowsHitTesting(false)
                 }
             }
         }
-        .frame(height: plotHeight)
+    }
+
+    @ViewBuilder
+    private func hoverMarks(at date: Date, geometry: GeometryProxy) -> some View {
+        if let plotFrame = proxy.plotFrame, let x = proxy.position(forX: date) {
+            let plot = geometry[plotFrame]
+            Path { path in
+                path.move(to: CGPoint(x: plot.minX + x, y: plot.minY))
+                path.addLine(to: CGPoint(x: plot.minX + x, y: plot.maxY))
+            }
+            .stroke(InstrumentTheme.accent.opacity(0.85), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            .allowsHitTesting(false)
+            ForEach(Array(series.enumerated()), id: \.element.id) { index, item in
+                if let point = SeriesChartView.nearestPoint(in: item, to: date),
+                   let px = proxy.position(forX: point.timestamp),
+                   let py = proxy.position(forY: point.value) {
+                    Circle()
+                        .fill(InstrumentTheme.seriesColor(index))
+                        .frame(width: 7, height: 7)
+                        .position(x: plot.minX + px, y: plot.minY + py)
+                        .allowsHitTesting(false)
+                }
+            }
+        }
     }
 
     private func hoverTooltip(at date: Date) -> some View {
@@ -137,53 +195,29 @@ struct SeriesChartView: View {
         .clipShape(RoundedRectangle(cornerRadius: 4))
     }
 
-    private func tooltipOffset(in size: CGSize) -> CGSize {
+    private func tooltipOffset(_ location: CGPoint, in size: CGSize) -> CGSize {
         let width: CGFloat = 260
         let height: CGFloat = 48 + min(CGFloat(series.count) * 16, 112)
-        var x = hoverLocation.x + 12
-        var y = hoverLocation.y + 12
-        if x + width > size.width { x = hoverLocation.x - width - 12 }
+        var x = location.x + 12
+        var y = location.y + 12
+        if x + width > size.width { x = location.x - width - 12 }
         if y + height > size.height { y = max(4, size.height - height - 4) }
         x = min(max(4, x), max(4, size.width - width - 4))
         y = min(max(4, y), max(4, size.height - 24))
         return CGSize(width: x, height: y)
     }
 
-    private func dateAtHover(_ location: CGPoint, proxy: ChartProxy, geometry: GeometryProxy) -> Date? {
+    private func dateAtHover(_ location: CGPoint, geometry: GeometryProxy) -> Date? {
         guard let plotFrame = proxy.plotFrame else { return nil }
         let origin = geometry[plotFrame].origin
-        let x = location.x - origin.x
-        return proxy.value(atX: x)
+        return proxy.value(atX: location.x - origin.x)
     }
 
     private func hoverRows(at date: Date) -> [HoverRow] {
         series.enumerated().compactMap { index, item in
-            guard let point = nearestPoint(in: item, to: date) else { return nil }
+            guard let point = SeriesChartView.nearestPoint(in: item, to: date) else { return nil }
             return HoverRow(id: item.id, label: item.label, value: point.value, colorIndex: index)
         }
-    }
-
-    nonisolated static func nearestPoint(in series: MetricSeries, to date: Date) -> Datapoint? {
-        series.datapoints.min(by: {
-            abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date))
-        })
-    }
-
-    /// Timestamp of the highlighted datapoint closest to the cursor, across every series.
-    nonisolated static func highlightedTimestamp(in series: [MetricSeries], near date: Date) -> Date? {
-        series.compactMap { nearestPoint(in: $0, to: date) }
-            .min(by: {
-                abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date))
-            })?
-            .timestamp
-    }
-
-    private func highlightedTimestamp(near date: Date) -> Date? {
-        Self.highlightedTimestamp(in: series, near: date)
-    }
-
-    private func nearestPoint(in series: MetricSeries, to date: Date) -> Datapoint? {
-        Self.nearestPoint(in: series, to: date)
     }
 }
 
