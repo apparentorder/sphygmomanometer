@@ -27,8 +27,9 @@ scripts/        install, Linux gate, macOS build helpers
   (statistic, single-click period and range presets), Swift Charts multi-series graph.
   Previews and tests use `MockCloudWatchClient` (no live AWS).
 - **Period:** 1 min, 5 min, 15 min, 1 hour, 6h, 1d, and Auto. CloudWatch has no Auto
-  period. This app chooses one from the selected range, and the period row outlines
-  that choice while Auto is selected.
+  period. This app chooses 1 min for ranges up to 1 day, 5 min up to 4 weeks,
+  15 min up to 63 days, and 1 hour after that. The period row outlines that
+  choice while Auto is selected.
 - **Dashboards:** fixed multi-panel views for ALB, EC2, Lambda, RDS, and a short
   service overview. Each dashboard row is clickable across the full line. Click a
   panel to show only that panel; **All panels** returns to the grid. No dashboard editor.

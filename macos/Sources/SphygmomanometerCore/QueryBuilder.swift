@@ -32,8 +32,8 @@ public enum QueryBuilder {
 
     private static func autoPeriod(for duration: TimeInterval) -> Int {
         switch duration {
-        case ..<(3 * 60 * 60): return 60
-        case ...(12 * 60 * 60): return 300
+        case ...(24 * 60 * 60): return 60
+        case ...(28 * 24 * 60 * 60): return 300
         case ...(63 * 24 * 60 * 60): return 900
         default: return 3600
         }
