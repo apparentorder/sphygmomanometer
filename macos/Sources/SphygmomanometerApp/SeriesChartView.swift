@@ -38,12 +38,12 @@ struct SeriesChartView: View {
                 }
             }
 
-            if let hoverDate {
-                RuleMark(x: .value("Hover", hoverDate))
+            if let hoverDate, let pointDate = highlightedTimestamp(near: hoverDate) {
+                RuleMark(x: .value("Hover", pointDate))
                     .foregroundStyle(InstrumentTheme.accent.opacity(0.85))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
                 ForEach(Array(series.enumerated()), id: \.element.id) { index, item in
-                    if let point = nearestPoint(in: item, to: hoverDate) {
+                    if let point = nearestPoint(in: item, to: pointDate) {
                         PointMark(
                             x: .value("Time", point.timestamp),
                             y: .value("Value", point.value)
@@ -91,8 +91,8 @@ struct SeriesChartView: View {
                                 hoverDate = nil
                             }
                         }
-                    if let hoverDate {
-                        hoverTooltip(at: hoverDate)
+                    if let hoverDate, let pointDate = highlightedTimestamp(near: hoverDate) {
+                        hoverTooltip(at: pointDate)
                             .offset(tooltipOffset(in: geometry.size))
                             .allowsHitTesting(false)
                     }
@@ -167,6 +167,19 @@ struct SeriesChartView: View {
         series.datapoints.min(by: {
             abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date))
         })
+    }
+
+    /// Timestamp of the highlighted datapoint closest to the cursor, across every series.
+    nonisolated static func highlightedTimestamp(in series: [MetricSeries], near date: Date) -> Date? {
+        series.compactMap { nearestPoint(in: $0, to: date) }
+            .min(by: {
+                abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date))
+            })?
+            .timestamp
+    }
+
+    private func highlightedTimestamp(near date: Date) -> Date? {
+        Self.highlightedTimestamp(in: series, near: date)
     }
 
     private func nearestPoint(in series: MetricSeries, to date: Date) -> Datapoint? {
