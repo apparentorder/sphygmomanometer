@@ -1,9 +1,12 @@
+import AppKit
 import SwiftUI
 import SphygmomanometerCore
 
 public struct MetricsRootView: View {
     @State private var model: MetricsViewModel
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("sphygmo.metricTableHeight") private var metricTableHeight = 240.0
+    @State private var tableDragStart: Double?
     private let snapshotLayout: Bool
     private let animateChart: Bool
 
@@ -61,7 +64,7 @@ public struct MetricsRootView: View {
     private var splitBody: some View {
         NavigationSplitView {
             MetricBrowserView(model: model)
-                .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 380)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 300)
         } detail: {
             VStack(spacing: 0) {
                 CredentialBanner(model: model)
@@ -69,22 +72,62 @@ public struct MetricsRootView: View {
                     DashboardView(model: model)
                 } else {
                     ChartPaneView(model: model, animateChart: animateChart)
+                    tableResizeHandle
+                    MetricPickerView(model: model)
+                        .frame(height: Self.clampedTableHeight(metricTableHeight))
                 }
             }
         }
         .navigationTitle("Sphygmomanometer")
     }
 
+    private var tableResizeHandle: some View {
+        Rectangle()
+            .fill(InstrumentTheme.hairline)
+            .frame(height: 5)
+            .overlay {
+                Capsule()
+                    .fill(InstrumentTheme.inkMuted.opacity(0.7))
+                    .frame(width: 36, height: 2)
+            }
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 1)
+                    .onChanged { value in
+                        if tableDragStart == nil { tableDragStart = Self.clampedTableHeight(metricTableHeight) }
+                        let next = (tableDragStart ?? metricTableHeight) - value.translation.height
+                        metricTableHeight = Self.clampedTableHeight(next)
+                    }
+                    .onEnded { _ in
+                        tableDragStart = nil
+                    }
+            )
+            .onHover { hovering in
+                if hovering {
+                    NSCursor.resizeUpDown.push()
+                } else {
+                    NSCursor.pop()
+                }
+            }
+            .help("Drag to resize the metric table")
+    }
+
+    private static func clampedTableHeight(_ height: Double) -> Double {
+        min(max(height, 160), 520)
+    }
+
     private var snapshotBody: some View {
         HStack(spacing: 0) {
             MetricBrowserView(model: model, plainCatalog: true)
-                .frame(width: 320)
+                .frame(width: 240)
             VStack(spacing: 0) {
                 CredentialBanner(model: model)
                 if model.selectedDashboardID != nil {
                     DashboardView(model: model, snapshotLayout: true)
                 } else {
                     ChartPaneView(model: model, animateChart: false, snapshotLayout: true)
+                    MetricPickerView(model: model, snapshotLayout: true)
+                        .frame(height: 250)
                 }
             }
         }

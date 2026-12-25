@@ -28,8 +28,8 @@ final class MetricsSnapshotTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
         let size = try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber
         XCTAssertGreaterThan(size?.intValue ?? 0, 1000)
-        XCTAssertGreaterThan(inkPixels(in: image, x: 0, width: 320), 400, "metric browser rendered without readable labels")
-        XCTAssertGreaterThan(inkPixels(in: image, x: 320, width: 960), 800, "chart pane rendered without traces or labels")
+        XCTAssertGreaterThan(inkPixels(in: image, x: 0, width: 240), 200, "sidebar rendered without readable labels")
+        XCTAssertGreaterThan(inkPixels(in: image, x: 240, width: 1040), 800, "chart pane rendered without traces or labels")
     }
 
     func testWritesALBDashboardSnapshot() async throws {
@@ -51,8 +51,8 @@ final class MetricsSnapshotTests: XCTestCase {
         let url = directory.appendingPathComponent("alb-dashboard.png")
         try writePNG(image, to: url)
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
-        XCTAssertGreaterThan(inkPixels(in: image, x: 0, width: 320), 400, "dashboard list rendered without labels")
-        XCTAssertGreaterThan(inkPixels(in: image, x: 320, width: 960), 800, "dashboard panels rendered without traces or labels")
+        XCTAssertGreaterThan(inkPixels(in: image, x: 0, width: 240), 200, "dashboard list rendered without labels")
+        XCTAssertGreaterThan(inkPixels(in: image, x: 240, width: 1040), 800, "dashboard panels rendered without traces or labels")
     }
 
     private func inkPixels(in image: CGImage, x: Int, width: Int) -> Int {

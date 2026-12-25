@@ -33,6 +33,32 @@ final class ViewModelTests: XCTestCase {
         XCTAssertEqual(cpu.metrics.map { cpu.rowLabel(for: $0) }, ["i-0a1b2c3d4e5f", "i-0f9e8d7c6b5a"])
     }
 
+    func testMetricTableUsesDimensionColumnsInsideOneNamespace() {
+        let cluster = MetricDescriptor(
+            namespace: "AWS/AuroraDSQL",
+            name: "BytesRead",
+            dimensions: [MetricDimension(name: "ClusterId", value: "abc")]
+        )
+        let versioned = MetricDescriptor(
+            namespace: "AWS/AuroraDSQL",
+            name: "BytesRead",
+            dimensions: [
+                MetricDimension(name: "ClusterId", value: "abc"),
+                MetricDimension(name: "QLVersion", value: "MVR.2025.1"),
+            ]
+        )
+        let other = MetricDescriptor(
+            namespace: "AWS/EC2",
+            name: "CPUUtilization",
+            dimensions: [MetricDimension(name: "InstanceId", value: "i-abc")]
+        )
+        XCTAssertEqual(MetricTableColumns.dimensionKeys(for: [cluster, versioned]), ["ClusterId", "QLVersion"])
+        XCTAssertEqual(versioned.dimensionValue(named: "QLVersion"), "MVR.2025.1")
+        XCTAssertEqual(cluster.dimensionValue(named: "QLVersion"), "")
+        XCTAssertNil(MetricTableColumns.dimensionKeys(for: [cluster, other]))
+        XCTAssertNil(MetricTableColumns.dimensionKeys(for: []))
+    }
+
     func testSearchFiltersInstantly() async {
         let (model, _, _) = makeModel()
         await model.bootstrap()

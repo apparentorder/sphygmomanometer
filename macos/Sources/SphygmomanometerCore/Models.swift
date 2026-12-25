@@ -63,10 +63,24 @@ public struct MetricDescriptor: Hashable, Identifiable, Codable, Sendable {
             .joined(separator: ", ")
     }
 
+    public func dimensionValue(named name: String) -> String {
+        dimensions.first { $0.name == name }?.value ?? ""
+    }
+
     public init(namespace: String, name: String, dimensions: [MetricDimension] = []) {
         self.namespace = namespace
         self.name = name
         self.dimensions = dimensions
+    }
+}
+
+public enum MetricTableColumns {
+    /// Dimension names when every row shares one namespace. `nil` means the table
+    /// should show a single Dimensions column, because the rows span namespaces.
+    public static func dimensionKeys(for metrics: [MetricDescriptor]) -> [String]? {
+        guard let namespace = metrics.first?.namespace else { return nil }
+        guard metrics.allSatisfy({ $0.namespace == namespace }) else { return nil }
+        return Array(Set(metrics.flatMap { $0.dimensions.map(\.name) })).sorted()
     }
 }
 

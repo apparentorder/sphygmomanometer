@@ -11,7 +11,7 @@ struct WelcomeView: View {
             Text("CloudWatch traces, read like a bedside monitor.")
                 .font(InstrumentTheme.body)
                 .foregroundStyle(InstrumentTheme.inkMuted)
-            Text("Choose a namespace, tick one or more metrics, then Refresh.")
+            Text("Search the table, tick one or more metrics, then Refresh.")
                 .font(InstrumentTheme.caption)
                 .foregroundStyle(InstrumentTheme.accent)
         }
