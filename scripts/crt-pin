@@ -1,5 +1,5 @@
 # blood-aws revision used to build the AWS CRT archives.
-# Protocol sources stay at the vendored v0.2.0 copies under backend/aws and backend/aws_crt.
-# v0.2.0 builds the CRT on Linux and macOS, and patches aws-c-http.
-linux=v0.2.0
-macos=v0.2.0
+# Protocol sources stay at the vendored v0.3.0 copies under backend/aws and backend/aws_crt.
+# v0.3.0 uses the same CRT build as v0.2.0, including the aws-c-http patch.
+linux=v0.3.0
+macos=v0.3.0

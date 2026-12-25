@@ -69,6 +69,10 @@ pub struct Request {
     /// name (`bucket.s3.eu-west-1.amazonaws.com`) or, when it cannot be part of one or
     /// `Config.endpoint_url` is set, in front of the path.
     pub bucket: str = ""
+    /// Asks for the body of the response as it arrives: what `HttpRequest.streamed` asks of a
+    /// transport. The operations whose answer is a stream of bytes or of events set it, when
+    /// `Call.streams` says that the layers beneath hand such a response over.
+    pub streamed: bool = false
 }
 
 /// Sends operation calls: the one service every generated `Live` layer needs.
@@ -77,6 +81,10 @@ pub struct Request {
 /// service at once: `provide { .., aws.Call.Live(config), aws.Call.Retry(policy), aws.Call.Logged }`.
 pub shareable service Call {
     /// The response of a successful call. An error response fails with `kind: .Service`.
+    ///
+    /// The response of a `streamed` request can come back open (`HttpResponse.stream`), with
+    /// its body still on the wire. Whoever takes it reads it with `read` and closes it with
+    /// `close`, as `aws.Body` does: an open response that nobody closes holds a connection.
     fn send(req: Request) -> HttpResponse fails { Error }
 
     /// A fresh idempotency token: the text of a random UUID. A client asks for one when an
@@ -84,6 +92,29 @@ pub shareable service Call {
     /// call, before `send`, so every try of the call carries the same token and the service
     /// can tell a retry from a second call.
     fn token() -> str fails { Error }
+
+    /// Whether a `streamed` request may be sent here: whether the response of one can come
+    /// back open, and `read` and `close` then act on it. The operations that read an answer as
+    /// it arrives ask this before they send, and take the answer whole on a no.
+    ///
+    /// This and the two operations below have bodies here: a layer of `Call` that answers every
+    /// call whole, as a fake in a test does, gives `send` and `token` and nothing else. The
+    /// answer here is no for that reason, and for one more: a layer that wraps another `Call`
+    /// and passes on `send` and `token` alone would hand over an open response that it neither
+    /// reads nor closes. A layer that wraps another one ends in `..`, which passes the rest on.
+    fn streams() -> bool { false }
+
+    /// The next bytes of the open response `stream`, as `Transport.read` gives them.
+    fn read(stream: u64, most: u64) -> Vec<u8> fails { Error } {
+        fail Error {
+            kind: .Config,
+            code: "ResponseClosed",
+            message: "this `aws.Call` hands no response over as it arrives, so it has no open response ${stream} to read from: a layer that wraps `aws.Call` passes `read` and `close` on, which ending in `..` does",
+        }
+    }
+
+    /// Closes the open response `stream`, as `Transport.close` does.
+    fn close(stream: u64) {}
 }
 
 priv fn host_of(url: str) -> str fails { Error } {
@@ -304,7 +335,9 @@ pub layer Call.Live(config: Config): Call needs { Signer, Transport, std.sys.Ran
         }
         headers.push(Header { name: "host", value: host_of(target.url)? })
         headers.push(Header { name: "user-agent", value: user_agent(config) })
-        let http = HttpRequest { method: req.method.clone(), url: target.url.clone(), headers, body: req.body.clone() }
+        // A response is asked for as it arrives only of a transport that reads and closes one.
+        let streamed = req.streamed && Transport.streams()
+        let http = HttpRequest { method: req.method.clone(), url: target.url.clone(), headers, body: req.body.clone(), streamed }
         let signed = if req.api.auth == AUTH_NONE {
             http
         } else if req.api.auth == AUTH_BEARER {
@@ -315,8 +348,14 @@ pub layer Call.Live(config: Config): Call needs { Signer, Transport, std.sys.Ran
         } else {
             fail Error { kind: .Config, code: "UnsupportedAuth", message: "`${req.api.auth}` is no way this client authenticates a request" }
         }
+        // What a signer hands back is a request of its own making: whether the answer is wanted
+        // as it arrives is not its to keep.
+        signed.streamed = streamed
         let resp = Transport.send(signed)?
         if resp.status >= 200 && resp.status < 300 { return resp }
+        // An error comes whole. A transport that hands one over open all the same is not left
+        // holding it: nobody would read the rest.
+        if resp.stream != 0 { Transport.close(resp.stream) }
         fail aws.internal.error_of(req.api.protocol, resp)
     }
 
@@ -325,6 +364,18 @@ pub layer Call.Live(config: Config): Call needs { Signer, Transport, std.sys.Ran
             std.os.Errno { .. } => fail Error { kind: .Config, code: "NoRandomBytes", message: "the system gave no random bytes to make an idempotency token from" },
         }
         id.text()
+    }
+
+    fn streams() -> bool {
+        Transport.streams()
+    }
+
+    fn read(stream: u64, most: u64) -> Vec<u8> fails { Error } {
+        Transport.read(stream, most)?
+    }
+
+    fn close(stream: u64) {
+        Transport.close(stream)
     }
 }
 
@@ -415,6 +466,27 @@ pub layer Call.Logged: Call needs { Call, std.Log, std.sys.Clock } {
         }
     }
     ..
+}
+
+/// A `Call` that reaches no service: every call fails as `Offline`.
+///
+/// It is what a test provides under a fake of a generated client whose answers hold a body or
+/// events. `aws.Body.of_bytes` and `aws.Events.of_events` read from memory, and ask the `Call`
+/// in scope for nothing; reading them still needs one.
+///
+/// ```blood
+/// provide { FakeBedrock, aws.Call.Offline } {
+///     summarize(prompt)?
+/// }
+/// ```
+pub layer Call.Offline: Call {
+    fn send(req: Request) -> HttpResponse fails { Error } {
+        fail Error { kind: .Config, code: "Offline", message: "`aws.Call.Offline` sends nothing, and ${req.api.sdk_id} ${req.operation} was called" }
+    }
+
+    fn token() -> str fails { Error } {
+        fail Error { kind: .Config, code: "Offline", message: "`aws.Call.Offline` sends nothing, and has no token for a call" }
+    }
 }
 
 namespace aws.internal

@@ -1,5 +1,5 @@
 /// Handwritten CloudWatch client (monitoring 2010-08-01) over awsQuery.
-/// blood-aws v0.2.0 has no generated aws/cloudwatch package; this declares the
+/// blood-aws v0.3.0 has no checked-in aws/cloudwatch package; this declares the
 /// operations the PoC needs and lets `@derive(aws.Client)` write `CloudWatch.Live`.
 namespace sphygmomanometer.cloudwatch
 

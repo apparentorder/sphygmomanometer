@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install Blood 0.0.22 (compatible with blood-aws v0.2.0).
+# Install Blood 0.0.22 (compatible with blood-aws v0.3.0).
 # Downloads the release archive, verifies SHA-256 against a pinned digest, then
 # installs via the upstream installer (which also checks SHA256SUMS.txt).
 set -euo pipefail

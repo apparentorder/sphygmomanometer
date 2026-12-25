@@ -3,7 +3,7 @@
 Native macOS AWS CloudWatch Metrics client (v0.1 PoC).
 
 SwiftUI frontend on macOS 15+ (Apple Silicon) with a Blood backend over
-[`blood-aws`](https://github.com/guizmaii-opensource/blood-aws) `v0.2.0`.
+[`blood-aws`](https://github.com/guizmaii-opensource/blood-aws) `v0.3.0`.
 
 ## Architecture
 
@@ -14,10 +14,10 @@ scripts/        install, Linux gate, macOS build helpers
 ```
 
 - **Blood / blood-aws:** handwritten CloudWatch `ListMetrics` + `GetMetricData` on the
-  awsQuery protocol (`monitoring` / `2010-08-01`), because `blood-aws` v0.2.0 has no
-  generated `aws/cloudwatch` package. The `aws` and `aws.crt` sources from that tag
-  are vendored under `backend/aws` and `backend/aws_crt`. Endpoints use `blood-aws`
-  partition rules (commercial + `aws-eusc` / `eusc-*`).
+  awsQuery protocol (`monitoring` / `2010-08-01`), because `blood-aws` v0.3.0 checks in
+  eleven generated clients and CloudWatch is not one of them. The `aws` and `aws.crt`
+  sources from that tag are vendored under `backend/aws` and `backend/aws_crt`.
+  Endpoints use `blood-aws` partition rules (commercial + `aws-eusc` / `eusc-*`).
 - **Profiles:** `~/.aws/config` parsing for the profile picker; SSO / process profiles
   resolve credentials via `aws configure export-credentials --format process`.
 - **FFI:** `backend/schema.binding` + `c_api.blood` expose JSON string APIs for
@@ -58,7 +58,7 @@ scripts/        install, Linux gate, macOS build helpers
 
 | Piece | Notes |
 |---|---|
-| Blood | `0.0.22` (matches blood-aws v0.2.0) |
+| Blood | `0.0.22` (matches blood-aws v0.3.0) |
 | blood-aws CRT | `scripts/ensure-crt.sh` builds once into `backend/aws_crt/vendor` and reuses `~/.cache/sphygmo-crt`; CI restores that cache |
 | macOS app | macOS 15+, Apple Silicon, full Xcode and Swift 6. Command Line Tools alone cannot compile SwiftUI `@State` on the macOS 27 SDK. |
 | AWS CLI | for SSO `export-credentials` on live sessions |
@@ -107,7 +107,7 @@ Full CI-style macOS build (Blood cdylib + Swift + `.app`):
 - CloudWatch Logs is deferred.
 - Blood refuses `--emit staticlib` when a dependency carries `-l`/`-L` flags (`aws.crt`).
   The PoC emits a **cdylib** for FFI. Swift tests stay on the mock client in CI.
-- `blood-aws` v0.2.0 vendors `aws` and `aws.crt` under `backend/aws` and `backend/aws_crt`.
+- `blood-aws` v0.3.0 vendors `aws` and `aws.crt` under `backend/aws` and `backend/aws_crt`.
   The CRT build from that tag patches aws-c-http and installs into
   `backend/aws_crt/vendor`. `scripts/ensure-crt.sh` rebuilds when the pin changes.
 - Live AWS calls need a working AWS CLI profile (`aws sso login` for SSO/EUSC).
@@ -123,8 +123,8 @@ backend/
   filter.blood / query.blood client-side filter + query builder
   api.blood / c_api.blood   JSON DTOs + @export FFI
   schema.binding            blood-swift schema
-  aws/                      vendored blood-aws v0.2.0 protocol package
-  aws_crt/                  vendored aws.crt v0.2.0
+  aws/                      vendored blood-aws v0.3.0 protocol package
+  aws_crt/                  vendored aws.crt v0.3.0
 macos/
   Sources/SphygmomanometerCore/   models, protocol, mock, view-model, dashboards, cost
   Sources/SphygmomanometerApp/    SwiftUI
