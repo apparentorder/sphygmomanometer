@@ -182,11 +182,28 @@ pub shareable service CloudWatch {
     fn get_dashboard(input: GetDashboardRequest) -> GetDashboardResponse fails { aws.Error }
 }
 
-/// Follows `NextToken` until exhausted and concatenates every `Metrics` page.
+/// Cap on ListMetrics / ListDashboards pages so a runaway token cannot loop forever.
+pub const MAX_LIST_PAGES: u64 = 50
+
+/// Cap on GetMetricData pages for the same reason.
+pub const MAX_METRIC_DATA_PAGES: u64 = 20
+
+priv fn page_limit(kind: str) -> aws.Error {
+    aws.Error {
+        kind: .Config,
+        code: "PageLimit",
+        message: "${kind} stopped after ${MAX_LIST_PAGES} pages",
+    }
+}
+
+/// Follows `NextToken` until exhausted (or `MAX_LIST_PAGES`) and concatenates every `Metrics` page.
 pub fn list_metrics_all(input: ListMetricsRequest) -> Vec<Metric> needs { CloudWatch } fails { aws.Error } {
     let out: Vec<Metric> = []
     let token: Option<str> = input.next_token.clone()
+    let pages: u64 = 0
     loop {
+        if pages >= MAX_LIST_PAGES { fail page_limit("ListMetrics") }
+        pages += 1
         let page = CloudWatch.list_metrics(ListMetricsRequest {
             r#namespace: input.r#namespace.clone(),
             metric_name: input.metric_name.clone(),
@@ -208,11 +225,14 @@ pub fn list_metrics_all(input: ListMetricsRequest) -> Vec<Metric> needs { CloudW
     out
 }
 
-/// Follows `NextToken` until exhausted and concatenates every dashboard page.
+/// Follows `NextToken` until exhausted (or `MAX_LIST_PAGES`) and concatenates every dashboard page.
 pub fn list_dashboards_all(input: ListDashboardsRequest) -> Vec<DashboardEntry> needs { CloudWatch } fails { aws.Error } {
     let out: Vec<DashboardEntry> = []
     let token: Option<str> = input.next_token.clone()
+    let pages: u64 = 0
     loop {
+        if pages >= MAX_LIST_PAGES { fail page_limit("ListDashboards") }
+        pages += 1
         let page = CloudWatch.list_dashboards(ListDashboardsRequest {
             dashboard_name_prefix: input.dashboard_name_prefix.clone(),
             next_token: token.clone(),
@@ -228,5 +248,66 @@ pub fn list_dashboards_all(input: ListDashboardsRequest) -> Vec<DashboardEntry> 
             .None => break,
         }
     }
+    out
+}
+
+priv fn merge_metric_data(
+    mut into: GetMetricDataResponse,
+    page: GetMetricDataResponse,
+) {
+    let rows = into.metric_data_results.clone() ?? []
+    for r in page.metric_data_results ?? [] {
+        rows.push(r.clone())
+    }
+    into.metric_data_results = .Some(rows)
+    into.next_token = page.next_token.clone()
+}
+
+/// Follows `NextToken` and concatenates every `MetricDataResults` page.
+pub fn get_metric_data_all(input: GetMetricDataRequest) -> GetMetricDataResponse needs { CloudWatch } fails { aws.Error } {
+    let out = GetMetricDataResponse {}
+    let token: Option<str> = input.next_token.clone()
+    let pages: u64 = 0
+    loop {
+        if pages >= MAX_METRIC_DATA_PAGES {
+            fail aws.Error {
+                kind: .Config,
+                code: "PageLimit",
+                message: "GetMetricData stopped after ${MAX_METRIC_DATA_PAGES} pages",
+            }
+        }
+        pages += 1
+        let page = CloudWatch.get_metric_data(GetMetricDataRequest {
+            metric_data_queries: input.metric_data_queries.clone(),
+            start_time: input.start_time,
+            end_time: input.end_time,
+            next_token: token.clone(),
+            scan_by: input.scan_by.clone(),
+            max_datapoints: input.max_datapoints.clone(),
+        })?
+        for r in page.metric_data_results ?? [] {
+            match r.status_code {
+                .Some(code) => {
+                    if code == "InternalError" {
+                        fail aws.Error {
+                            kind: .Service,
+                            code: "InternalError",
+                            message: "GetMetricData returned InternalError for `${r.id ?? ""}`",
+                        }
+                    }
+                },
+                .None => {},
+            }
+        }
+        merge_metric_data(mut out, page)
+        match out.next_token {
+            .Some(t) => {
+                if t.is_empty() { break }
+                token = .Some(t.clone())
+            },
+            .None => break,
+        }
+    }
+    out.next_token = .None
     out
 }

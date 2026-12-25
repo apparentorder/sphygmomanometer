@@ -210,7 +210,7 @@ pub fn build_request_from_json(
     for m in req.metrics {
         selected.push(selected_from_json(m))
     }
-    sphygmomanometer.query.build_get_metric_data(selected, stat, period, window.0, window.1)
+    sphygmomanometer.query.build_get_metric_data(selected, stat, period, window.0, window.1)?
 }
 
 /// Lists metrics (all pages) then applies client-side filtering.
@@ -290,6 +290,6 @@ pub fn get_metric_data_json(
     now: aws.Timestamp,
 ) -> GetMetricDataJsonResponse needs { sphygmomanometer.cloudwatch.CloudWatch } fails { aws.Error } {
     let built = build_request_from_json(req, now)?
-    let resp = sphygmomanometer.cloudwatch.CloudWatch.get_metric_data(built)?
+    let resp = sphygmomanometer.cloudwatch.get_metric_data_all(built)?
     get_metric_data_to_json(resp)
 }

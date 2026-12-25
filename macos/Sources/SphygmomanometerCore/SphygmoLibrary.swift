@@ -50,6 +50,14 @@ final class SphygmoLibrary: @unchecked Sendable {
     func listProfiles() throws -> Data { try callJSON(listProfilesFn) }
     func listRegions() throws -> Data { try callJSON(listRegionsFn) }
 
+    /// Same as `listRegions`, with a custom initial out-buffer capacity (for truncation tests).
+    func listRegions(initialCapacity: Int) throws -> Data {
+        try enter()
+        return try readBuffer(initialCapacity: initialCapacity) { out, outLen, written, err, errLen in
+            listRegionsFn(out, outLen, written, err, errLen)
+        }
+    }
+
     func sessionOpen(profile: String, region: String) throws -> UInt64 {
         try enter()
         var handle: UInt64 = 0
@@ -109,7 +117,11 @@ final class SphygmoLibrary: @unchecked Sendable {
             candidates.append(override)
         }
         let executable = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL
-        var directory = executable.deletingLastPathComponent()
+        let macOSDir = executable.deletingLastPathComponent()
+        candidates.append(macOSDir.appendingPathComponent("libsphygmo.dylib").path)
+        candidates.append(macOSDir.appendingPathComponent("../Frameworks/libsphygmo.dylib").path)
+        candidates.append(macOSDir.appendingPathComponent("../Resources/libsphygmo.dylib").path)
+        var directory = macOSDir
         for _ in 0..<6 {
             candidates.append(directory.appendingPathComponent("libsphygmo.dylib").path)
             directory.deleteLastPathComponent()
@@ -117,8 +129,13 @@ final class SphygmoLibrary: @unchecked Sendable {
         if let resources = Bundle.main.resourceURL {
             candidates.append(resources.appendingPathComponent("libsphygmo.dylib").path)
         }
-        candidates.append(Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/libsphygmo.dylib").path)
-        return candidates.first { fm.isReadableFile(atPath: $0) }
+        let bundle = Bundle.main.bundleURL
+        candidates.append(bundle.appendingPathComponent("Contents/MacOS/libsphygmo.dylib").path)
+        candidates.append(bundle.appendingPathComponent("Contents/Frameworks/libsphygmo.dylib").path)
+        candidates.append(bundle.appendingPathComponent("Contents/Resources/libsphygmo.dylib").path)
+        return candidates
+            .map { URL(fileURLWithPath: $0).standardizedFileURL.path }
+            .first { fm.isReadableFile(atPath: $0) }
     }
 
     private func callJSON(_ fn: ListJSON) throws -> Data {
@@ -138,7 +155,9 @@ final class SphygmoLibrary: @unchecked Sendable {
         }
     }
 
-    private func readBuffer(
+    /// Grows the out buffer when Blood reports `written > capacity` (truncation).
+    func readBuffer(
+        initialCapacity: Int = 256 * 1024,
         profile: String = "",
         _ body: (
             UnsafeMutablePointer<UInt8>?, Int,
@@ -146,8 +165,11 @@ final class SphygmoLibrary: @unchecked Sendable {
             UnsafeMutablePointer<UInt8>?, Int
         ) -> Int32
     ) throws -> Data {
-        var capacity = 256 * 1024
+        var capacity = max(1, initialCapacity)
+        var attempts = 0
         while true {
+            attempts += 1
+            precondition(attempts <= 8, "FFI out buffer failed to grow")
             var out = [UInt8](repeating: 0, count: capacity)
             var err = [UInt8](repeating: 0, count: 2048)
             var written: UInt64 = 0
@@ -181,7 +203,7 @@ final class SphygmoLibrary: @unchecked Sendable {
         guard code != 0 else { return }
         let message = String(decoding: err.prefix { $0 != 0 }, as: UTF8.self)
         if code == 2 {
-            throw CloudWatchClientError.credentialsExpired(profile: profile)
+            throw CloudWatchClientError.credentialsExpired(profile: profile, message: message)
         }
         throw CloudWatchClientError.backend(message.isEmpty ? "Blood FFI call failed (\(code))" : message)
     }

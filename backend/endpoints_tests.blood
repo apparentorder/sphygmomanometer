@@ -1,0 +1,24 @@
+namespace sphygmomanometer.endpoints
+
+test "commercial dual-stack uses monitoring.api.aws" {
+    assert cloudwatch_url("eu-west-1")? == "https://monitoring.eu-west-1.api.aws"
+    assert cloudwatch_url("us-east-1")? == "https://monitoring.us-east-1.api.aws"
+    let config = cloudwatch_config("eu-central-1")?
+    assert config.endpoint_url == "https://monitoring.eu-central-1.api.aws"
+    assert !config.use_dual_stack
+    assert config.region_name == "eu-central-1"
+}
+
+test "EUSC stays on classic amazonaws.eu" {
+    assert cloudwatch_url("eusc-de-east-1")? == "https://monitoring.eusc-de-east-1.amazonaws.eu"
+    let config = cloudwatch_config("eusc-de-east-1")?
+    assert config.endpoint_url == "https://monitoring.eusc-de-east-1.amazonaws.eu"
+    assert !config.use_dual_stack
+}
+
+test "cloudwatch_url rejects bad regions" {
+    let outcome = try cloudwatch_url("US_EAST_1")
+    assert outcome is .Err(e) && e.code == "InvalidRegion"
+    let empty = try cloudwatch_url("")
+    assert empty is .Err(_)
+}

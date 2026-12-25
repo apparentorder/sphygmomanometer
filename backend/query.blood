@@ -140,18 +140,58 @@ pub struct SelectedMetric {
     pub label: Option<str> = .None
 }
 
+/// CloudWatch GetMetricData accepts at most 500 queries per call.
+pub const MAX_QUERIES: u64 = 500
+
+/// CloudWatch metric query ids: letter, then letters/digits/`_`, at most 255 chars.
+pub fn metric_id_ok(id: str) -> bool {
+    if id.is_empty() || id.len() > 255 { return false }
+    let first = id.byte(0)
+    if !((first >= 'a' && first <= 'z') || (first >= 'A' && first <= 'Z')) { return false }
+    for i in 1..id.len() {
+        let c = id.byte(i)
+        let ok = (c >= 'a' && c <= 'z')
+            || (c >= 'A' && c <= 'Z')
+            || (c >= '0' && c <= '9')
+            || c == '_'
+        if !ok { return false }
+    }
+    true
+}
+
 pub fn build_get_metric_data(
     selected: Vec<SelectedMetric>,
     stat: Statistic,
     period: PeriodChoice,
     start: aws.Timestamp,
     end: aws.Timestamp,
-) -> sphygmomanometer.cloudwatch.GetMetricDataRequest {
+) -> sphygmomanometer.cloudwatch.GetMetricDataRequest fails { aws.Error } {
+    if selected.len() > MAX_QUERIES {
+        fail aws.Error {
+            kind: .Config,
+            code: "TooManyQueries",
+            message: "GetMetricData accepts at most ${MAX_QUERIES} queries",
+        }
+    }
     let range_secs = (end.ns - start.ns) / 1_000_000_000
     if range_secs < 0 { range_secs = -range_secs }
     let period_secs = PeriodChoice.seconds(period, range_secs)
+    if period_secs <= 0 {
+        fail aws.Error {
+            kind: .Config,
+            code: "BadPeriod",
+            message: "period must be a positive number of seconds",
+        }
+    }
     let queries: Vec<sphygmomanometer.cloudwatch.MetricDataQuery> = []
     for m in selected {
+        if !metric_id_ok(m.id) {
+            fail aws.Error {
+                kind: .Config,
+                code: "BadMetricId",
+                message: "metric id `${m.id}` must start with a letter and use only letters, digits, and `_`",
+            }
+        }
         queries.push(sphygmomanometer.cloudwatch.MetricDataQuery {
             id: m.id.clone(),
             metric_stat: .Some(sphygmomanometer.cloudwatch.MetricStat {

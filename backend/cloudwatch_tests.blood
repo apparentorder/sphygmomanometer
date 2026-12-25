@@ -288,3 +288,128 @@ test "CloudWatch service errors surface code and status" {
         assert outcome is .Err(e) && e.code == "AccessDenied" && e.status == 403
     }
 }
+
+priv const GET_METRIC_DATA_INTERNAL_XML: str = """
+<GetMetricDataResponse xmlns="http://monitoring.amazonaws.com/doc/2010-08-01/">
+  <GetMetricDataResult>
+    <MetricDataResults>
+      <member>
+        <Id>m1</Id>
+        <Label>CPU</Label>
+        <StatusCode>InternalError</StatusCode>
+      </member>
+    </MetricDataResults>
+  </GetMetricDataResult>
+</GetMetricDataResponse>
+"""
+
+priv const GET_METRIC_DATA_PARTIAL_XML: str = """
+<GetMetricDataResponse xmlns="http://monitoring.amazonaws.com/doc/2010-08-01/">
+  <GetMetricDataResult>
+    <MetricDataResults>
+      <member>
+        <Id>m1</Id>
+        <Label>CPU</Label>
+        <Timestamps>
+          <member>2024-01-01T00:00:00Z</member>
+        </Timestamps>
+        <Values>
+          <member>1.0</member>
+        </Values>
+        <StatusCode>PartialData</StatusCode>
+      </member>
+    </MetricDataResults>
+  </GetMetricDataResult>
+</GetMetricDataResponse>
+"""
+
+priv const GET_METRIC_DATA_PAGE2_XML: str = """
+<GetMetricDataResponse xmlns="http://monitoring.amazonaws.com/doc/2010-08-01/">
+  <GetMetricDataResult>
+    <MetricDataResults>
+      <member>
+        <Id>m1</Id>
+        <Label>CPU</Label>
+        <Timestamps>
+          <member>2024-01-01T00:10:00Z</member>
+        </Timestamps>
+        <Values>
+          <member>3.0</member>
+        </Values>
+        <StatusCode>Complete</StatusCode>
+      </member>
+    </MetricDataResults>
+    <NextToken>gmd-2</NextToken>
+  </GetMetricDataResult>
+</GetMetricDataResponse>
+"""
+
+priv const GET_METRIC_DATA_PAGE3_XML: str = """
+<GetMetricDataResponse xmlns="http://monitoring.amazonaws.com/doc/2010-08-01/">
+  <GetMetricDataResult>
+    <MetricDataResults>
+      <member>
+        <Id>m1</Id>
+        <Label>CPU</Label>
+        <Timestamps>
+          <member>2024-01-01T00:15:00Z</member>
+        </Timestamps>
+        <Values>
+          <member>4.0</member>
+        </Values>
+        <StatusCode>Complete</StatusCode>
+      </member>
+    </MetricDataResults>
+  </GetMetricDataResult>
+</GetMetricDataResponse>
+"""
+
+test "get_metric_data_all fails on InternalError status" {
+    provide { Scripted([ok(GET_METRIC_DATA_INTERNAL_XML)]), CloudWatch.Live } {
+        let outcome = try get_metric_data_all(GetMetricDataRequest {
+            metric_data_queries: [
+                MetricDataQuery { id: "m1", return_data: .Some(true) },
+            ],
+            start_time: aws.Timestamp.from_epoch_seconds(1_704_067_200),
+            end_time: aws.Timestamp.from_epoch_seconds(1_704_070_800),
+        })
+        assert outcome is .Err(e) && e.code == "InternalError"
+    }
+}
+
+test "get_metric_data_all surfaces PartialData status codes" {
+    provide { Scripted([ok(GET_METRIC_DATA_PARTIAL_XML)]), CloudWatch.Live } {
+        let out = get_metric_data_all(GetMetricDataRequest {
+            metric_data_queries: [
+                MetricDataQuery { id: "m1", return_data: .Some(true) },
+            ],
+            start_time: aws.Timestamp.from_epoch_seconds(1_704_067_200),
+            end_time: aws.Timestamp.from_epoch_seconds(1_704_070_800),
+        })?
+        let series = out.metric_data_results ?? []
+        assert series.len() == 1
+        assert series[0].status_code == .Some("PartialData")
+        assert (series[0].values ?? []).len() == 1
+    }
+}
+
+test "get_metric_data_all follows NextToken pages" {
+    provide {
+        Scripted([ok(GET_METRIC_DATA_PAGE2_XML), ok(GET_METRIC_DATA_PAGE3_XML)]),
+        CloudWatch.Live,
+    } {
+        let out = get_metric_data_all(GetMetricDataRequest {
+            metric_data_queries: [
+                MetricDataQuery { id: "m1", return_data: .Some(true) },
+            ],
+            start_time: aws.Timestamp.from_epoch_seconds(1_704_067_200),
+            end_time: aws.Timestamp.from_epoch_seconds(1_704_070_800),
+        })?
+        let series = out.metric_data_results ?? []
+        assert series.len() == 2
+        assert out.next_token is .None
+        assert Sent.requests().len() == 2
+        let second = std.text.from_utf8_lossy(Sent.requests()[1].body)
+        assert second.contains("NextToken=gmd-2")
+    }
+}

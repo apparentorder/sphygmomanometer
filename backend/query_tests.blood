@@ -60,7 +60,7 @@ test "build_get_metric_data fills MetricStat fields" {
         .Seconds300,
         start,
         end,
-    )
+    )?
     assert req.metric_data_queries.len() == 1
     let q = req.metric_data_queries[0]
     assert q.id == "m1"
@@ -74,4 +74,38 @@ test "build_get_metric_data fills MetricStat fields" {
         .None => assert false,
     }
     assert req.scan_by == .Some("TimestampAscending")
+}
+
+test "metric_id_ok accepts CloudWatch ids" {
+    assert metric_id_ok("m1")
+    assert metric_id_ok("q_cpu")
+    assert !metric_id_ok("1bad")
+    assert !metric_id_ok("bad-id")
+    assert !metric_id_ok("")
+}
+
+test "build_get_metric_data rejects too many queries and bad ids" {
+    let start = aws.Timestamp.from_epoch_seconds(1000)
+    let end = aws.Timestamp.from_epoch_seconds(1600)
+    let bad = try build_get_metric_data(
+        [SelectedMetric { id: "1x", r#namespace: "AWS/EC2", metric_name: "CPUUtilization" }],
+        .Average,
+        .Seconds60,
+        start,
+        end,
+    )
+    assert bad is .Err(e) && e.code == "BadMetricId"
+
+    let many: Vec<SelectedMetric> = []
+    let i: u64 = 0
+    while i < MAX_QUERIES + 1 {
+        many.push(SelectedMetric {
+            id: "mx",
+            r#namespace: "AWS/EC2",
+            metric_name: "CPUUtilization",
+        })
+        i += 1
+    }
+    let too_many = try build_get_metric_data(many, .Average, .Seconds60, start, end)
+    assert too_many is .Err(e) && e.code == "TooManyQueries"
 }

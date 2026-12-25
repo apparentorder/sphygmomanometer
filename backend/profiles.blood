@@ -1,4 +1,4 @@
-/// Shared AWS config (`~/.aws/config`) profile discovery for the UI pickers.
+/// Shared AWS config (`~/.aws/config`) and credentials (`~/.aws/credentials`) profile discovery.
 namespace sphygmomanometer.profiles
 
 @derive(std.Json, Eq, Default)
@@ -41,6 +41,17 @@ priv fn profile_name_of(header: str) -> Option<str> {
     .None
 }
 
+/// Credentials-file sections are bare `[name]` (and `[default]`), not `[profile name]`.
+priv fn credentials_name_of(header: str) -> Option<str> {
+    let h = trim_ascii(header)
+    if !h.starts_with("[") || !h.ends_with("]") { return .None }
+    let inner = trim_ascii(h[1..h.len() - 1])
+    if inner.is_empty() { return .None }
+    if inner.starts_with("profile ") { return .None }
+    if std.text.contains(inner, " ") { return .None }
+    .Some(inner)
+}
+
 priv fn parse_pair(line: str) -> Option<(str, str)> {
     let at = match (try line.find("=")) {
         .Ok(v) => v,
@@ -68,8 +79,7 @@ priv fn push_profile(mut profiles: Vec<AwsProfile>, name: str, pairs: Map<str, s
     })
 }
 
-/// Parses an AWS shared config document into profiles.
-pub fn parse_config(text: str) -> Vec<AwsProfile> {
+priv fn parse_sections(text: str, credentials_file: bool) -> Vec<AwsProfile> {
     let profiles: Vec<AwsProfile> = []
     let current: Option<str> = .None
     let pairs: Map<str, str> = Map.new()
@@ -82,7 +92,7 @@ pub fn parse_config(text: str) -> Vec<AwsProfile> {
                 push_profile(mut profiles, name, pairs)
                 pairs = Map.new()
             }
-            current = profile_name_of(line)
+            current = if credentials_file { credentials_name_of(line) } else { profile_name_of(line) }
             continue
         }
         if current is .None { continue }
@@ -98,6 +108,31 @@ pub fn parse_config(text: str) -> Vec<AwsProfile> {
         push_profile(mut profiles, name, pairs)
     }
     profiles
+}
+
+/// Parses an AWS shared config document into profiles.
+pub fn parse_config(text: str) -> Vec<AwsProfile> {
+    parse_sections(text, false)
+}
+
+/// Parses an AWS shared credentials document into profiles.
+pub fn parse_credentials(text: str) -> Vec<AwsProfile> {
+    parse_sections(text, true)
+}
+
+priv fn merge_profiles(config: Vec<AwsProfile>, credentials: Vec<AwsProfile>) -> Vec<AwsProfile> {
+    let out: Vec<AwsProfile> = []
+    let seen: Map<str, bool> = Map.new()
+    for p in config {
+        seen.insert(p.name.clone(), true)
+        out.push(p.clone())
+    }
+    for p in credentials {
+        if seen.contains(p.name) { continue }
+        seen.insert(p.name.clone(), true)
+        out.push(p.clone())
+    }
+    out
 }
 
 /// Resolves the shared config path: `AWS_CONFIG_FILE`, else `$HOME/.aws/config`.
@@ -117,13 +152,34 @@ pub fn config_path() -> str needs { std.sys.Env } fails { aws.Error } {
     "${home}/.aws/config"
 }
 
-pub fn load_profiles() -> Vec<AwsProfile> needs { std.sys.Env, std.sys.Fs } fails { aws.Error } {
-    let path = config_path()?
-    let text = try { std.sys.Fs.read_text(path)? } catch {
-        std.sys.IoError { .. } => return [],
-        _ => return [],
+/// Resolves the shared credentials path: `AWS_SHARED_CREDENTIALS_FILE`, else `$HOME/.aws/credentials`.
+pub fn credentials_path() -> str needs { std.sys.Env } fails { aws.Error } {
+    match std.sys.Env.var_non_empty("AWS_SHARED_CREDENTIALS_FILE") {
+        .Some(p) => return p,
+        .None => {},
     }
-    parse_config(text)
+    let home = std.sys.Env.var_non_empty("HOME") ?? ""
+    if home.is_empty() {
+        fail aws.Error {
+            kind: .Config,
+            code: "NoHome",
+            message: "HOME is not set and AWS_SHARED_CREDENTIALS_FILE is empty",
+        }
+    }
+    "${home}/.aws/credentials"
+}
+
+priv fn read_optional(path: str) -> str needs { std.sys.Fs } {
+    try { std.sys.Fs.read_text(path)? } catch {
+        std.sys.IoError { .. } => return "",
+        _ => return "",
+    }
+}
+
+pub fn load_profiles() -> Vec<AwsProfile> needs { std.sys.Env, std.sys.Fs } fails { aws.Error } {
+    let config_text = read_optional(config_path()?)
+    let creds_text = read_optional(credentials_path()?)
+    merge_profiles(parse_config(config_text), parse_credentials(creds_text))
 }
 
 /// Commercial + EUSC regions the region picker offers.

@@ -90,3 +90,14 @@ test "sph_list_profiles export returns a JSON array buffer" {
     assert text.starts_with("[")
     assert text.ends_with("]")
 }
+
+test "write_out reports full length when the out buffer truncates" {
+    let src = std.bytes.of_str("abcdefghij")
+    let tiny: Vec<u8> = Vec.filled(4, 0u8)
+    let written: u64 = 0
+    write_out(src.view_of(), mut tiny.slice_mut(0, tiny.len()), mut written)
+    assert written == src.len()
+    assert written > tiny.len()
+    assert tiny[0] == 'a'
+    assert tiny[3] == 'd'
+}

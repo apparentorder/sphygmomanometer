@@ -27,20 +27,31 @@ blood build sphygmomanometer.c_api.c_entry \
 
 "$ROOT/scripts/validate-binding.sh" "$ROOT/backend/schema.binding" "$OUT/sphygmo.h"
 
-# Swift tests stay mock-backed. The packaged app loads libsphygmo for live CloudWatch.
+# Finder-launched apps resolve deps relative to the executable (@loader_path).
+if command -v install_name_tool >/dev/null; then
+  install_name_tool -id "@loader_path/libsphygmo.dylib" "$OUT/libsphygmo.dylib"
+fi
+
+# Swift tests stay mock-backed by default; live FFI contract tests load libsphygmo via SPHYGMO_LIB.
 cd "$ROOT/macos"
+export SPHYGMO_LIB="$OUT/libsphygmo.dylib"
 swift build
-SNAPSHOT_DIR="$OUT/snapshots" swift test
+SNAPSHOT_DIR="$OUT/snapshots" SPHYGMO_LIB="$OUT/libsphygmo.dylib" swift test
 mkdir -p "$OUT/snapshots"
 
 # Package a minimal .app that launches the SwiftPM executable.
 APP="$OUT/Sphygmomanometer.app"
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Frameworks" "$APP/Contents/Resources"
 BIN=$(swift build --show-bin-path)/Sphygmomanometer
 cp "$BIN" "$APP/Contents/MacOS/Sphygmomanometer"
 cp "$OUT/libsphygmo.dylib" "$APP/Contents/MacOS/libsphygmo.dylib"
+cp "$OUT/libsphygmo.dylib" "$APP/Contents/Frameworks/libsphygmo.dylib"
 chmod +x "$APP/Contents/MacOS/Sphygmomanometer" "$APP/Contents/MacOS/libsphygmo.dylib"
+if command -v install_name_tool >/dev/null; then
+  install_name_tool -id "@loader_path/libsphygmo.dylib" "$APP/Contents/MacOS/libsphygmo.dylib"
+  install_name_tool -id "@loader_path/../Frameworks/libsphygmo.dylib" "$APP/Contents/Frameworks/libsphygmo.dylib" || true
+fi
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -80,6 +91,7 @@ cp -R "$OUT/snapshots" "$OUT/ui-snapshots" 2>/dev/null || true
 # so the .app bundle survives the CI artifact.
 if command -v codesign >/dev/null; then
   codesign --force --sign - "$APP/Contents/MacOS/libsphygmo.dylib"
+  codesign --force --sign - "$APP/Contents/Frameworks/libsphygmo.dylib"
   codesign --force --deep --sign - "$APP"
 fi
 ditto -c -k --keepParent "$APP" "$OUT/Sphygmomanometer.app.zip"

@@ -296,7 +296,7 @@ public struct MetricDataResponse: Hashable, Codable, Sendable {
 }
 
 public enum CloudWatchClientError: Error, Equatable, Sendable, LocalizedError {
-    case credentialsExpired(profile: String)
+    case credentialsExpired(profile: String, message: String = "")
     case unimplemented(String)
     case fixtureMissing(String)
     case decoding(String)
@@ -305,8 +305,12 @@ public enum CloudWatchClientError: Error, Equatable, Sendable, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .credentialsExpired(let profile):
-            "Credentials for \(profile) expired. Refresh SSO to continue."
+        case .credentialsExpired(let profile, let message):
+            if message.isEmpty {
+                "Credentials for \(profile) expired. Refresh SSO to continue."
+            } else {
+                message
+            }
         case .unimplemented(let method):
             "Blood FFI is not linked yet (\(method))."
         case .fixtureMissing(let name):

@@ -67,12 +67,60 @@ test "config_path falls back to HOME/.aws/config" {
     }
 }
 
+test "parse_credentials reads bare profile sections" {
+    let profiles = parse_credentials("""
+[default]
+aws_access_key_id = AKIADFLT
+aws_secret_access_key = secret
+
+[ci-bot]
+aws_access_key_id = AKIACI
+aws_secret_access_key = secret
+region = us-west-2
+""")
+    assert profiles.len() == 2
+    assert profiles[0].name == "default"
+    assert profiles[1].name == "ci-bot"
+    assert profiles[1].r#region == .Some("us-west-2")
+    assert !profiles[1].sso
+}
+
+test "load_profiles merges config and credentials-only profiles" {
+    provide {
+        std.sys.Env.Test,
+        std.sys.MemFs,
+    } {
+        std.sys.Env.Test.unset("AWS_CONFIG_FILE")
+        std.sys.Env.Test.unset("AWS_SHARED_CREDENTIALS_FILE")
+        std.sys.Env.Test.set("HOME", "/home/tester")
+        std.sys.Fs.make_dir_all("/home/tester/.aws")?
+        std.sys.write_text("/home/tester/.aws/config", SAMPLE_CONFIG)?
+        std.sys.write_text(
+            "/home/tester/.aws/credentials",
+            "[default]\naws_access_key_id = AKIADFLT\naws_secret_access_key = secret\n\n[ci-bot]\naws_access_key_id = AKIACI\naws_secret_access_key = secret\n",
+        )?
+        let profiles = load_profiles()?
+        assert profiles.len() == 5
+        assert profiles[1].name == "work"
+        assert profiles[4].name == "ci-bot"
+    }
+}
+
+test "credentials_path prefers AWS_SHARED_CREDENTIALS_FILE" {
+    provide { std.sys.Env.Test } {
+        std.sys.Env.Test.set("HOME", "/home/tester")
+        std.sys.Env.Test.set("AWS_SHARED_CREDENTIALS_FILE", "/tmp/custom-aws-credentials")
+        assert credentials_path()? == "/tmp/custom-aws-credentials"
+    }
+}
+
 test "load_profiles reads through MemFs" {
     provide {
         std.sys.Env.Test,
         std.sys.MemFs,
     } {
         std.sys.Env.Test.unset("AWS_CONFIG_FILE")
+        std.sys.Env.Test.unset("AWS_SHARED_CREDENTIALS_FILE")
         std.sys.Env.Test.set("HOME", "/home/tester")
         std.sys.Fs.make_dir_all("/home/tester/.aws")?
         std.sys.write_text("/home/tester/.aws/config", SAMPLE_CONFIG)?
