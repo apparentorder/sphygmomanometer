@@ -31,8 +31,8 @@ struct MetricBrowserView: View {
             .padding(.horizontal, 14)
             .padding(.top, 2)
             .padding(.bottom, 10)
-            .help("Sphygmomanometer \(BuildStamp.version), built \(BuildStamp.builtAt)")
-            .accessibilityLabel("Version \(BuildStamp.version), built \(BuildStamp.builtAt)")
+            .help("Sphygmomanometer \(BuildStamp.version) \(BuildStamp.commit), built \(BuildStamp.builtAt)")
+            .accessibilityLabel("Version \(BuildStamp.version), commit \(BuildStamp.commit), built \(BuildStamp.builtAt)")
     }
 
     private var profilePickers: some View {

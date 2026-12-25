@@ -97,8 +97,8 @@ The script needs `gh` logged in. It replaces an existing
 `Sphygmomanometer.app` in `/Applications`, `~/Applications`, `~/Desktop`, or
 `~/Downloads`, or installs to `~/Applications` when none of those exist.
 Pass a `.app` path to choose the destination. `BRANCH=name` limits the search
-to that branch. The sidebar footer shows the app version and the ISO 8601 UTC
-build time.
+to that branch. The sidebar footer shows the app version, commit, and the
+ISO 8601 UTC build time.
 
 A local rebuild is only needed while changing the app:
 

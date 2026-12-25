@@ -37,19 +37,23 @@ cd "$ROOT/macos"
 export SPHYGMO_LIB="$OUT/libsphygmo.dylib"
 STAMP_SRC="$ROOT/macos/Sources/SphygmomanometerApp/BuildStamp.swift"
 BUILT_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+COMMIT=$(git -C "$ROOT" rev-parse --short HEAD)
 STAMP_BACKUP=$(mktemp)
 cp "$STAMP_SRC" "$STAMP_BACKUP"
 restore_stamp() { cp "$STAMP_BACKUP" "$STAMP_SRC"; rm -f "$STAMP_BACKUP"; }
 trap restore_stamp EXIT
-python3 - "$STAMP_SRC" "$BUILT_AT" <<'PY'
+python3 - "$STAMP_SRC" "$COMMIT" "$BUILT_AT" <<'PY'
 import pathlib, re, sys
 path = pathlib.Path(sys.argv[1])
-built = sys.argv[2]
+commit, built = sys.argv[2], sys.argv[3]
+if not re.fullmatch(r"[0-9a-f]+", commit):
+    raise SystemExit(f"macos-build: unexpected commit id {commit!r}")
 text = path.read_text()
-updated, count = re.subn(r'static let builtAt = "[^"]*"', f'static let builtAt = "{built}"', text, count=1)
-if count != 1:
-    raise SystemExit("macos-build: BuildStamp.swift has no builtAt to stamp")
-path.write_text(updated)
+text, commit_count = re.subn(r'static let commit = "[^"]*"', f'static let commit = "{commit}"', text, count=1)
+text, built_count = re.subn(r'static let builtAt = "[^"]*"', f'static let builtAt = "{built}"', text, count=1)
+if commit_count != 1 or built_count != 1:
+    raise SystemExit("macos-build: BuildStamp.swift is missing commit or builtAt")
+path.write_text(text)
 PY
 swift build
 SNAPSHOT_DIR="$OUT/snapshots" SPHYGMO_LIB="$OUT/libsphygmo.dylib" swift test
@@ -87,6 +91,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <string>0.1.0</string>
   <key>CFBundleVersion</key>
   <string>0.1.0</string>
+  <key>SphygmoBuildCommit</key>
+  <string>${COMMIT}</string>
   <key>SphygmoBuildTimestamp</key>
   <string>${BUILT_AT}</string>
   <key>CFBundleInfoDictionaryVersion</key>
