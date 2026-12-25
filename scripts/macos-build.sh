@@ -37,7 +37,12 @@ cd "$ROOT/macos"
 export SPHYGMO_LIB="$OUT/libsphygmo.dylib"
 STAMP_SRC="$ROOT/macos/Sources/SphygmomanometerApp/BuildStamp.swift"
 BUILT_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-COMMIT=$(git -C "$ROOT" rev-parse --short HEAD)
+# Pull-request CI checks out the merge commit. Stamp the branch head when CI provides it.
+if [[ -n "${SPHYGMO_COMMIT:-}" ]]; then
+  COMMIT=${SPHYGMO_COMMIT:0:7}
+else
+  COMMIT=$(git -C "$ROOT" rev-parse --short HEAD)
+fi
 STAMP_BACKUP=$(mktemp)
 cp "$STAMP_SRC" "$STAMP_BACKUP"
 restore_stamp() { cp "$STAMP_BACKUP" "$STAMP_SRC"; rm -f "$STAMP_BACKUP"; }

@@ -71,6 +71,8 @@ jobs:
           key: crt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ensure-crt.sh', 'scripts/crt-pin') }}
 
       - name: Build Blood FFI, Swift tests, and .app
+        env:
+          SPHYGMO_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           export PATH="$HOME/.blood/bin:$PATH"
           ./scripts/macos-build.sh
