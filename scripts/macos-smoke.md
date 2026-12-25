@@ -9,6 +9,10 @@ swift test
 swift run Sphygmomanometer
 ```
 
+`swift run` is an unbundled executable. The app promotes itself to a regular
+macOS application on launch so the search field receives typing and the process
+shows up in Cmd-Tab.
+
 `swift test` writes `metrics-populated.png` to `$SNAPSHOT_DIR` or `/tmp/sphygmomanometer-snapshots`.
 
 The app launches with `MockCloudWatchClient` fixture data. SSO profiles (`lab-sso`, `eusc-ward`) start expired so the credential banner and Refresh action can be checked. Region lists include `eusc-de-east-1`.

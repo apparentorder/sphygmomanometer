@@ -84,6 +84,9 @@ swift test
 swift run Sphygmomanometer
 ```
 
+`swift run` starts a bare executable. On launch the app sets a regular
+activation policy so the window takes keyboard focus and appears in Cmd-Tab.
+
 Tests and the default run path use fixture-backed mocks. Live Blood FFI wiring is
 described in `scripts/macos-smoke.md`.
 
