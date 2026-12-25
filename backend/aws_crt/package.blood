@@ -9,7 +9,7 @@
 /// which are named like OpenSSL's, stay out of every other build on the machine.
 Package {
     name: "aws.crt"
-    version: "0.1.0"
+    version: "0.2.0"
     caps: [.Clock, .Env, .Random]
     test_caps: [.Net, .Scheduler]
     deps: [Dep { name: "aws", caps: [.Clock, .Env, .Random] }]
@@ -21,13 +21,22 @@ Package {
             ld_flags: ["-Lvendor/lib", "-L/usr/local/lib/blood-aws-crt"]
             libs: ["aws-c-auth", "aws-c-http", "aws-c-sdkutils", "aws-c-io", "s2n", "aws-c-compression", "aws-c-cal", "crypto", "aws-c-common", "dl", "m", "pthread"]
         }
-        // v0.1.0 ships only the linux Link stanza; macOS needs the same CRT archives plus system frameworks.
+        // The same libraries: on macOS too the CRT's TLS is s2n-tls over AWS-LC. Its hashes and
+        // its event loop come from the system there, hence the frameworks.
         macos: Link {
             c_sources: ["shim.c"]
             c_flags: ["-std=c11", "-Wall", "-Wextra", "-O2", "-Ivendor/include", "-I/usr/local/include/blood-aws-crt"]
             ld_flags: ["-Lvendor/lib", "-L/usr/local/lib/blood-aws-crt"]
             libs: ["aws-c-auth", "aws-c-http", "aws-c-sdkutils", "aws-c-io", "s2n", "aws-c-compression", "aws-c-cal", "crypto", "aws-c-common"]
             frameworks: ["Security", "CoreFoundation", "Network"]
+        }
+        // On Windows the CRT rests on the system: Schannel for TLS, BCrypt for hashes. There is
+        // no s2n-tls and no AWS-LC to link, and the system's libraries take their place.
+        windows: Link {
+            c_sources: ["shim.c"]
+            c_flags: ["-std=c11", "-Wall", "-Wextra", "-O2", "-Ivendor/include"]
+            ld_flags: ["-Lvendor/lib"]
+            libs: ["aws-c-auth", "aws-c-http", "aws-c-sdkutils", "aws-c-io", "aws-c-compression", "aws-c-cal", "aws-c-common", "bcrypt", "ncrypt", "crypt32", "secur32", "ws2_32", "shlwapi", "psapi", "userenv", "advapi32"]
         }
     }
 }

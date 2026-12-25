@@ -3,7 +3,7 @@
 Native macOS AWS CloudWatch Metrics client (v0.1 PoC).
 
 SwiftUI frontend on macOS 15+ (Apple Silicon) with a Blood backend over
-[`blood-aws`](https://github.com/guizmaii-opensource/blood-aws) `v0.1.0`.
+[`blood-aws`](https://github.com/guizmaii-opensource/blood-aws) `v0.2.0`.
 
 ## Architecture
 
@@ -14,7 +14,7 @@ scripts/        install, Linux gate, macOS build helpers
 ```
 
 - **Blood / blood-aws:** handwritten CloudWatch `ListMetrics` + `GetMetricData` on the
-  awsQuery protocol (`monitoring` / `2010-08-01`), because `blood-aws` v0.1.0 has no
+  awsQuery protocol (`monitoring` / `2010-08-01`), because `blood-aws` v0.2.0 has no
   generated `aws/cloudwatch` package. The `aws` and `aws.crt` sources from that tag
   are vendored under `backend/aws` and `backend/aws_crt`. Endpoints use `blood-aws`
   partition rules (commercial + `aws-eusc` / `eusc-*`).
@@ -38,7 +38,7 @@ scripts/        install, Linux gate, macOS build helpers
 
 | Piece | Notes |
 |---|---|
-| Blood | `0.0.19` (matches blood-aws v0.1.0) |
+| Blood | `0.0.22` (matches blood-aws v0.2.0) |
 | blood-aws CRT | `scripts/ensure-crt.sh` builds once and reuses `~/.cache/sphygmo-crt`; CI restores that cache |
 | macOS app | macOS 15+, Apple Silicon, Xcode / Swift 6 |
 | AWS CLI | for SSO `export-credentials` on live sessions |
@@ -47,8 +47,8 @@ scripts/        install, Linux gate, macOS build helpers
 
 ```sh
 # once
-curl -fsSLO https://github.com/anomalyco/blood/raw/v0.0.19/tools/install/install.sh
-sh install.sh --version 0.0.19
+curl -fsSLO https://github.com/anomalyco/blood/raw/v0.0.22/tools/install/install.sh
+sh install.sh --version 0.0.22
 export PATH="$HOME/.blood/bin:$PATH"
 
 ./scripts/ensure-crt.sh
@@ -80,9 +80,9 @@ Full CI-style macOS build (Blood cdylib + Swift + `.app`):
 - CloudWatch Logs is deferred.
 - Blood refuses `--emit staticlib` when a dependency carries `-l`/`-L` flags (`aws.crt`).
   The PoC emits a **cdylib** for FFI; the Swift UI/tests run against the mock client in CI.
-- `blood-aws` v0.1.0’s `aws.crt` package only declares a Linux `Link` stanza. This repo
-  vendors that package under `backend/aws_crt` with a macOS `Link` stanza so the FFI
-  dylib can compile `shim.c` and link the CRT on Apple Silicon.
+- `blood-aws` v0.2.0 vendors `aws` and `aws.crt` under `backend/aws` and `backend/aws_crt`.
+  The CRT build from that tag patches aws-c-http; `scripts/ensure-crt.sh` rebuilds when
+  the pin changes.
 - Live AWS calls need a working AWS CLI profile (`aws sso login` for SSO/EUSC).
 - Dual-stack endpoints are requested by default (`use_dual_stack: true`).
 
@@ -96,8 +96,8 @@ backend/
   filter.blood / query.blood client-side filter + query builder
   api.blood / c_api.blood   JSON DTOs + @export FFI
   schema.binding            blood-swift schema
-  aws/                      vendored blood-aws v0.1.0 protocol package
-  aws_crt/                  vendored aws.crt (v0.1.0 + macOS Link)
+  aws/                      vendored blood-aws v0.2.0 protocol package
+  aws_crt/                  vendored aws.crt v0.2.0
 macos/
   Sources/SphygmomanometerCore/   models, protocol, mock, view-model, dashboards, cost
   Sources/SphygmomanometerApp/    SwiftUI
