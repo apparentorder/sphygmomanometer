@@ -108,10 +108,10 @@ pub struct GetMetricDataJsonResponse {
     pub series: Vec<JsonSeries> = []
 }
 
-pub fn metric_to_json(m: sphygmomanometer.cloudwatch.Metric) -> JsonMetric {
+pub fn metric_to_json(m: aws.cloudwatch.Metric) -> JsonMetric {
     let dims: Vec<JsonDimension> = []
     for d in m.dimensions.clone() ?? [] {
-        dims.push(JsonDimension { name: d.name.clone(), value: d.value.clone() })
+        dims.push(JsonDimension { name: d.name.clone() ?? "", value: d.value.clone() ?? "" })
     }
     JsonMetric {
         r#namespace: m.r#namespace.clone() ?? "",
@@ -120,7 +120,7 @@ pub fn metric_to_json(m: sphygmomanometer.cloudwatch.Metric) -> JsonMetric {
     }
 }
 
-pub fn metrics_to_json(metrics: Vec<sphygmomanometer.cloudwatch.Metric>) -> ListMetricsJsonResponse {
+pub fn metrics_to_json(metrics: Vec<aws.cloudwatch.Metric>) -> ListMetricsJsonResponse {
     let out: Vec<JsonMetric> = []
     for m in metrics {
         out.push(metric_to_json(m))
@@ -132,22 +132,26 @@ priv fn format_ts(t: aws.Timestamp) -> str {
     std.time.format_rfc3339(aws.Timestamp.to_time(t))
 }
 
-pub fn result_to_json(r: sphygmomanometer.cloudwatch.MetricDataResult) -> JsonSeries {
+pub fn result_to_json(r: aws.cloudwatch.MetricDataResult) -> JsonSeries {
     let timestamps: Vec<str> = []
     for t in r.timestamps.clone() ?? [] {
         timestamps.push(format_ts(t))
+    }
+    let status: Option<str> = match r.status_code {
+        .Some(code) => .Some(code.value.clone()),
+        .None => .None,
     }
     JsonSeries {
         id: r.id.clone() ?? "",
         label: r.label.clone() ?? "",
         timestamps: timestamps,
         values: r.values.clone() ?? [],
-        status_code: r.status_code.clone(),
+        status_code: status,
     }
 }
 
 pub fn get_metric_data_to_json(
-    resp: sphygmomanometer.cloudwatch.GetMetricDataResponse,
+    resp: aws.cloudwatch.GetMetricDataOutput,
 ) -> GetMetricDataJsonResponse {
     let series: Vec<JsonSeries> = []
     for r in resp.metric_data_results ?? [] {
@@ -168,11 +172,11 @@ priv fn parse_rfc3339_ts(text: str) -> aws.Timestamp fails { aws.Error } {
 }
 
 priv fn selected_from_json(m: JsonSelectedMetric) -> sphygmomanometer.query.SelectedMetric {
-    let dims: Vec<sphygmomanometer.cloudwatch.Dimension> = []
+    let dims: Vec<aws.cloudwatch.Dimension> = []
     for d in m.dimensions {
-        dims.push(sphygmomanometer.cloudwatch.Dimension {
-            name: d.name.clone(),
-            value: d.value.clone(),
+        dims.push(aws.cloudwatch.Dimension {
+            name: .Some(d.name.clone()),
+            value: .Some(d.value.clone()),
         })
     }
     sphygmomanometer.query.SelectedMetric {
@@ -188,7 +192,7 @@ priv fn selected_from_json(m: JsonSelectedMetric) -> sphygmomanometer.query.Sele
 pub fn build_request_from_json(
     req: GetMetricDataJsonRequest,
     now: aws.Timestamp,
-) -> sphygmomanometer.cloudwatch.GetMetricDataRequest fails { aws.Error } {
+) -> aws.cloudwatch.GetMetricDataInput fails { aws.Error } {
     let stat = sphygmomanometer.query.Statistic.parse(req.statistic) ?? .Average
     let period = sphygmomanometer.query.PeriodChoice.parse(req.period) ?? .Auto
     let window = match req.preset {
@@ -216,11 +220,15 @@ pub fn build_request_from_json(
 /// Lists metrics (all pages) then applies client-side filtering.
 pub fn list_metrics_json(
     req: ListMetricsJsonRequest,
-) -> ListMetricsJsonResponse needs { sphygmomanometer.cloudwatch.CloudWatch } fails { aws.Error } {
-    let raw = sphygmomanometer.cloudwatch.list_metrics_all(sphygmomanometer.cloudwatch.ListMetricsRequest {
+) -> ListMetricsJsonResponse needs { aws.cloudwatch.CloudWatch } fails { aws.Error } {
+    let recently: Option<aws.cloudwatch.RecentlyActive> = match req.recently_active {
+        .Some(text) => .Some(aws.cloudwatch.RecentlyActive { value: text.clone() }),
+        .None => .None,
+    }
+    let raw = sphygmomanometer.cloudwatch.list_metrics_all(aws.cloudwatch.ListMetricsInput {
         r#namespace: req.r#namespace.clone(),
         metric_name: req.metric_name.clone(),
-        recently_active: req.recently_active.clone(),
+        recently_active: recently,
     })?
     let filtered = sphygmomanometer.filter.filter_metrics(raw, sphygmomanometer.filter.MetricFilter {
         query: req.query.clone() ?? "",
@@ -256,8 +264,8 @@ pub struct GetDashboardJsonResponse {
     pub body: str = ""
 }
 
-pub fn list_dashboards_json() -> ListDashboardsJsonResponse needs { sphygmomanometer.cloudwatch.CloudWatch } fails { aws.Error } {
-    let entries = sphygmomanometer.cloudwatch.list_dashboards_all(sphygmomanometer.cloudwatch.ListDashboardsRequest {})?
+pub fn list_dashboards_json() -> ListDashboardsJsonResponse needs { aws.cloudwatch.CloudWatch } fails { aws.Error } {
+    let entries = sphygmomanometer.cloudwatch.list_dashboards_all(aws.cloudwatch.ListDashboardsInput {})?
     let dashboards: Vec<JsonDashboard> = []
     for entry in entries {
         let name = (entry.dashboard_name ?? "").clone()
@@ -268,7 +276,7 @@ pub fn list_dashboards_json() -> ListDashboardsJsonResponse needs { sphygmomanom
     ListDashboardsJsonResponse { dashboards: dashboards }
 }
 
-pub fn get_dashboard_json(req: GetDashboardJsonRequest) -> GetDashboardJsonResponse needs { sphygmomanometer.cloudwatch.CloudWatch } fails { aws.Error } {
+pub fn get_dashboard_json(req: GetDashboardJsonRequest) -> GetDashboardJsonResponse needs { aws.cloudwatch.CloudWatch } fails { aws.Error } {
     if req.name.is_empty() {
         fail aws.Error {
             kind: .Config,
@@ -276,8 +284,8 @@ pub fn get_dashboard_json(req: GetDashboardJsonRequest) -> GetDashboardJsonRespo
             message: "dashboard name is required",
         }
     }
-    let resp = sphygmomanometer.cloudwatch.CloudWatch.get_dashboard(sphygmomanometer.cloudwatch.GetDashboardRequest {
-        dashboard_name: req.name.clone(),
+    let resp = aws.cloudwatch.CloudWatch.get_dashboard(aws.cloudwatch.GetDashboardInput {
+        dashboard_name: .Some(req.name.clone()),
     })?
     GetDashboardJsonResponse {
         name: resp.dashboard_name ?? req.name.clone(),
@@ -288,7 +296,7 @@ pub fn get_dashboard_json(req: GetDashboardJsonRequest) -> GetDashboardJsonRespo
 pub fn get_metric_data_json(
     req: GetMetricDataJsonRequest,
     now: aws.Timestamp,
-) -> GetMetricDataJsonResponse needs { sphygmomanometer.cloudwatch.CloudWatch } fails { aws.Error } {
+) -> GetMetricDataJsonResponse needs { aws.cloudwatch.CloudWatch } fails { aws.Error } {
     let built = build_request_from_json(req, now)?
     let resp = sphygmomanometer.cloudwatch.get_metric_data_all(built)?
     get_metric_data_to_json(resp)

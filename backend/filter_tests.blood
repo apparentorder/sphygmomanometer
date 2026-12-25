@@ -1,19 +1,19 @@
 namespace sphygmomanometer.filter
 
-priv fn metric(ns: str, name: str, dim_name: str, dim_value: str) -> sphygmomanometer.cloudwatch.Metric {
-    sphygmomanometer.cloudwatch.Metric {
+priv fn metric(ns: str, name: str, dim_name: str, dim_value: str) -> aws.cloudwatch.Metric {
+    aws.cloudwatch.Metric {
         r#namespace: .Some(ns.clone()),
         metric_name: .Some(name.clone()),
         dimensions: .Some([
-            sphygmomanometer.cloudwatch.Dimension {
-                name: dim_name.clone(),
-                value: dim_value.clone(),
+            aws.cloudwatch.Dimension {
+                name: .Some(dim_name.clone()),
+                value: .Some(dim_value.clone()),
             },
         ]),
     }
 }
 
-priv fn sample() -> Vec<sphygmomanometer.cloudwatch.Metric> {
+priv fn sample() -> Vec<aws.cloudwatch.Metric> {
     [
         metric("AWS/EC2", "CPUUtilization", "InstanceId", "i-abc"),
         metric("AWS/Lambda", "Invocations", "FunctionName", "api"),
@@ -45,7 +45,7 @@ test "filter_metrics ANDs whitespace-separated terms across name and dimensions"
     assert (metric.metric_name ?? "") == "ServerlessCapacity"
     let dims = metric.dimensions ?? []
     assert dims.len() == 1
-    assert dims[0].value == "proddb"
+    assert dims[0].value == .Some("proddb")
     assert filter_metrics(sample(), MetricFilter { query: "proddb serverless" }).len() == 1
     assert filter_metrics(sample(), MetricFilter { query: "serverless staging api" }).len() == 0
 }

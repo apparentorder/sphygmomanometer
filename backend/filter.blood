@@ -17,15 +17,15 @@ priv fn contains_ci(hay: str, needle: str) -> bool {
     ascii_lower(hay).contains(ascii_lower(needle))
 }
 
-priv fn dimension_haystack(dims: Vec<sphygmomanometer.cloudwatch.Dimension>) -> str {
+priv fn dimension_haystack(dims: Vec<aws.cloudwatch.Dimension>) -> str {
     let s = ""
     for d in dims {
-        s.push("${d.name}=${d.value} ")
+        s.push("${d.name ?? ""}=${d.value ?? ""} ")
     }
     s
 }
 
-priv fn matches_one(m: sphygmomanometer.cloudwatch.Metric, f: MetricFilter) -> bool {
+priv fn matches_one(m: aws.cloudwatch.Metric, f: MetricFilter) -> bool {
     match f.r#namespace {
         .Some(ns) => {
             let got = m.r#namespace ?? ""
@@ -54,10 +54,10 @@ priv fn matches_one(m: sphygmomanometer.cloudwatch.Metric, f: MetricFilter) -> b
 }
 
 pub fn filter_metrics(
-    metrics: Vec<sphygmomanometer.cloudwatch.Metric>,
+    metrics: Vec<aws.cloudwatch.Metric>,
     f: MetricFilter,
-) -> Vec<sphygmomanometer.cloudwatch.Metric> {
-    let out: Vec<sphygmomanometer.cloudwatch.Metric> = []
+) -> Vec<aws.cloudwatch.Metric> {
+    let out: Vec<aws.cloudwatch.Metric> = []
     for m in metrics {
         if matches_one(m, f) {
             out.push(m.clone())

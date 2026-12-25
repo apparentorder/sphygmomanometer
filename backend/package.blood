@@ -15,5 +15,10 @@ Package {
             caps: [.Clock, .Env, .Random]
             allow_ffi: true
         }
+        Dep {
+            name: "aws.cloudwatch"
+            source: .Path { path: "aws_cloudwatch" }
+            caps: [.Clock, .Env, .Random]
+        }
     ]
 }

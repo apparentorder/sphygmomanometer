@@ -4,16 +4,16 @@ test "commercial dual-stack uses monitoring.api.aws" {
     assert cloudwatch_url("eu-west-1")? == "https://monitoring.eu-west-1.api.aws"
     assert cloudwatch_url("us-east-1")? == "https://monitoring.us-east-1.api.aws"
     let config = cloudwatch_config("eu-central-1")?
-    assert config.endpoint_url == "https://monitoring.eu-central-1.api.aws"
-    assert !config.use_dual_stack
+    assert config.use_dual_stack
+    assert config.endpoint_url.is_empty()
     assert config.region_name == "eu-central-1"
 }
 
 test "EUSC stays on classic amazonaws.eu" {
     assert cloudwatch_url("eusc-de-east-1")? == "https://monitoring.eusc-de-east-1.amazonaws.eu"
     let config = cloudwatch_config("eusc-de-east-1")?
-    assert config.endpoint_url == "https://monitoring.eusc-de-east-1.amazonaws.eu"
     assert !config.use_dual_stack
+    assert config.endpoint_url.is_empty()
 }
 
 test "cloudwatch_url rejects bad regions" {

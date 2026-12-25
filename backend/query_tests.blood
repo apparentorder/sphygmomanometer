@@ -48,9 +48,9 @@ test "build_get_metric_data fills MetricStat fields" {
                 r#namespace: "AWS/EC2",
                 metric_name: "CPUUtilization",
                 dimensions: [
-                    sphygmomanometer.cloudwatch.Dimension {
-                        name: "InstanceId",
-                        value: "i-1",
+                    aws.cloudwatch.Dimension {
+                        name: .Some("InstanceId"),
+                        value: .Some("i-1"),
                     },
                 ],
                 label: .Some("cpu"),
@@ -61,19 +61,26 @@ test "build_get_metric_data fills MetricStat fields" {
         start,
         end,
     )?
-    assert req.metric_data_queries.len() == 1
-    let q = req.metric_data_queries[0]
-    assert q.id == "m1"
+    let queries = req.metric_data_queries ?? []
+    assert queries.len() == 1
+    let q = queries[0]
+    assert q.id == .Some("m1")
     assert q.label == .Some("cpu")
     match q.metric_stat {
         .Some(ms) => {
-            assert ms.period == 300
-            assert ms.stat == "Average"
-            assert ms.metric.r#namespace == .Some("AWS/EC2")
+            assert ms.period == .Some(300)
+            assert ms.stat == .Some("Average")
+            match ms.metric {
+                .Some(metric) => assert metric.r#namespace == .Some("AWS/EC2"),
+                .None => assert false,
+            }
         },
         .None => assert false,
     }
-    assert req.scan_by == .Some("TimestampAscending")
+    match req.scan_by {
+        .Some(scan) => assert scan.value == "TimestampAscending",
+        .None => assert false,
+    }
 }
 
 test "metric_id_ok accepts CloudWatch ids" {

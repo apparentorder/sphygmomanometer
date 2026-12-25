@@ -1,186 +1,7 @@
-/// Handwritten CloudWatch client (monitoring 2010-08-01) over awsQuery.
-/// blood-aws v0.3.0 has no checked-in aws/cloudwatch package; this declares the
-/// operations the PoC needs and lets `@derive(aws.Client)` write `CloudWatch.Live`.
+/// Paging helpers over the generated CloudWatch client (`aws.cloudwatch`).
+/// blood-aws v0.3.0 does not check this package in; it is generated from the
+/// Smithy model and vendored under `backend/aws_cloudwatch`.
 namespace sphygmomanometer.cloudwatch
-
-@derive(aws.Query, aws.Xml, Default)
-pub struct Dimension {
-    @aws.Query(name: "Name")
-    @aws.Xml(name: "Name")
-    pub name: str
-    @aws.Query(name: "Value")
-    @aws.Xml(name: "Value")
-    pub value: str
-}
-
-@derive(aws.Query, Default)
-pub struct DimensionFilter {
-    @aws.Query(name: "Name")
-    pub name: str
-    @aws.Query(name: "Value")
-    pub value: Option<str> = .None
-}
-
-@derive(aws.Query, aws.Xml, Default)
-pub struct Metric {
-    @aws.Query(name: "Namespace")
-    @aws.Xml(name: "Namespace")
-    pub r#namespace: Option<str> = .None
-    @aws.Query(name: "MetricName")
-    @aws.Xml(name: "MetricName")
-    pub metric_name: Option<str> = .None
-    @aws.Query(name: "Dimensions")
-    @aws.Xml(name: "Dimensions", list: "member")
-    pub dimensions: Option<Vec<Dimension>> = .None
-}
-
-@derive(aws.Query, Default)
-pub struct ListMetricsRequest {
-    @aws.Query(name: "Namespace")
-    pub r#namespace: Option<str> = .None
-    @aws.Query(name: "MetricName")
-    pub metric_name: Option<str> = .None
-    @aws.Query(name: "Dimensions")
-    pub dimensions: Option<Vec<DimensionFilter>> = .None
-    @aws.Query(name: "NextToken")
-    pub next_token: Option<str> = .None
-    @aws.Query(name: "RecentlyActive")
-    pub recently_active: Option<str> = .None
-}
-
-@derive(aws.Xml, Default)
-pub struct ListMetricsResponse {
-    @aws.Xml(name: "Metrics", list: "member")
-    pub metrics: Option<Vec<Metric>> = .None
-    @aws.Xml(name: "NextToken")
-    pub next_token: Option<str> = .None
-}
-
-@derive(aws.Query, Default)
-pub struct MetricStat {
-    @aws.Query(name: "Metric")
-    pub metric: Metric
-    @aws.Query(name: "Period")
-    pub period: i32
-    @aws.Query(name: "Stat")
-    pub stat: str
-    @aws.Query(name: "Unit")
-    pub unit: Option<str> = .None
-}
-
-@derive(aws.Query, Default)
-pub struct MetricDataQuery {
-    @aws.Query(name: "Id")
-    pub id: str
-    @aws.Query(name: "MetricStat")
-    pub metric_stat: Option<MetricStat> = .None
-    @aws.Query(name: "Expression")
-    pub expression: Option<str> = .None
-    @aws.Query(name: "Label")
-    pub label: Option<str> = .None
-    @aws.Query(name: "ReturnData")
-    pub return_data: Option<bool> = .None
-}
-
-@derive(aws.Query, Default)
-pub struct GetMetricDataRequest {
-    @aws.Query(name: "MetricDataQueries")
-    pub metric_data_queries: Vec<MetricDataQuery>
-    @aws.Query(name: "StartTime")
-    pub start_time: aws.Timestamp
-    @aws.Query(name: "EndTime")
-    pub end_time: aws.Timestamp
-    @aws.Query(name: "NextToken")
-    pub next_token: Option<str> = .None
-    @aws.Query(name: "ScanBy")
-    pub scan_by: Option<str> = .None
-    @aws.Query(name: "MaxDatapoints")
-    pub max_datapoints: Option<i32> = .None
-}
-
-@derive(aws.Xml, Default)
-pub struct MetricDataResult {
-    @aws.Xml(name: "Id")
-    pub id: Option<str> = .None
-    @aws.Xml(name: "Label")
-    pub label: Option<str> = .None
-    @aws.Xml(name: "Timestamps", list: "member")
-    pub timestamps: Option<Vec<aws.Timestamp>> = .None
-    @aws.Xml(name: "Values", list: "member")
-    pub values: Option<Vec<f64>> = .None
-    @aws.Xml(name: "StatusCode")
-    pub status_code: Option<str> = .None
-}
-
-@derive(aws.Xml, Default)
-pub struct GetMetricDataResponse {
-    @aws.Xml(name: "MetricDataResults", list: "member")
-    pub metric_data_results: Option<Vec<MetricDataResult>> = .None
-    @aws.Xml(name: "NextToken")
-    pub next_token: Option<str> = .None
-}
-
-@derive(aws.Query, Default)
-pub struct ListDashboardsRequest {
-    @aws.Query(name: "DashboardNamePrefix")
-    pub dashboard_name_prefix: Option<str> = .None
-    @aws.Query(name: "NextToken")
-    pub next_token: Option<str> = .None
-}
-
-@derive(aws.Xml, Default)
-pub struct DashboardEntry {
-    @aws.Xml(name: "DashboardName")
-    pub dashboard_name: Option<str> = .None
-    @aws.Xml(name: "DashboardArn")
-    pub dashboard_arn: Option<str> = .None
-}
-
-@derive(aws.Xml, Default)
-pub struct ListDashboardsResponse {
-    @aws.Xml(name: "DashboardEntries", list: "member")
-    pub dashboard_entries: Option<Vec<DashboardEntry>> = .None
-    @aws.Xml(name: "NextToken")
-    pub next_token: Option<str> = .None
-}
-
-@derive(aws.Query, Default)
-pub struct GetDashboardRequest {
-    @aws.Query(name: "DashboardName")
-    pub dashboard_name: str
-}
-
-@derive(aws.Xml, Default)
-pub struct GetDashboardResponse {
-    @aws.Xml(name: "DashboardName")
-    pub dashboard_name: Option<str> = .None
-    @aws.Xml(name: "DashboardArn")
-    pub dashboard_arn: Option<str> = .None
-    @aws.Xml(name: "DashboardBody")
-    pub dashboard_body: Option<str> = .None
-}
-
-@derive(aws.Client)
-@aws.api(
-    sdk_id: "CloudWatch",
-    endpoint_prefix: "monitoring",
-    signing_name: "monitoring",
-    protocol: "awsQuery",
-    version: "2010-08-01",
-)
-pub shareable service CloudWatch {
-    @aws.op(name: "ListMetrics")
-    fn list_metrics(input: ListMetricsRequest) -> ListMetricsResponse fails { aws.Error }
-
-    @aws.op(name: "GetMetricData")
-    fn get_metric_data(input: GetMetricDataRequest) -> GetMetricDataResponse fails { aws.Error }
-
-    @aws.op(name: "ListDashboards")
-    fn list_dashboards(input: ListDashboardsRequest) -> ListDashboardsResponse fails { aws.Error }
-
-    @aws.op(name: "GetDashboard")
-    fn get_dashboard(input: GetDashboardRequest) -> GetDashboardResponse fails { aws.Error }
-}
 
 /// Cap on ListMetrics / ListDashboards pages so a runaway token cannot loop forever.
 pub const MAX_LIST_PAGES: u64 = 50
@@ -197,20 +18,16 @@ priv fn page_limit(kind: str) -> aws.Error {
 }
 
 /// Follows `NextToken` until exhausted (or `MAX_LIST_PAGES`) and concatenates every `Metrics` page.
-pub fn list_metrics_all(input: ListMetricsRequest) -> Vec<Metric> needs { CloudWatch } fails { aws.Error } {
-    let out: Vec<Metric> = []
+pub fn list_metrics_all(input: aws.cloudwatch.ListMetricsInput) -> Vec<aws.cloudwatch.Metric> needs { aws.cloudwatch.CloudWatch } fails { aws.Error } {
+    let out: Vec<aws.cloudwatch.Metric> = []
     let token: Option<str> = input.next_token.clone()
     let pages: u64 = 0
     loop {
         if pages >= MAX_LIST_PAGES { fail page_limit("ListMetrics") }
         pages += 1
-        let page = CloudWatch.list_metrics(ListMetricsRequest {
-            r#namespace: input.r#namespace.clone(),
-            metric_name: input.metric_name.clone(),
-            dimensions: input.dimensions.clone(),
-            next_token: token.clone(),
-            recently_active: input.recently_active.clone(),
-        })?
+        let page_req = input.clone()
+        page_req.next_token = token.clone()
+        let page = aws.cloudwatch.CloudWatch.list_metrics(page_req)?
         for m in page.metrics ?? [] {
             out.push(m.clone())
         }
@@ -226,17 +43,16 @@ pub fn list_metrics_all(input: ListMetricsRequest) -> Vec<Metric> needs { CloudW
 }
 
 /// Follows `NextToken` until exhausted (or `MAX_LIST_PAGES`) and concatenates every dashboard page.
-pub fn list_dashboards_all(input: ListDashboardsRequest) -> Vec<DashboardEntry> needs { CloudWatch } fails { aws.Error } {
-    let out: Vec<DashboardEntry> = []
+pub fn list_dashboards_all(input: aws.cloudwatch.ListDashboardsInput) -> Vec<aws.cloudwatch.DashboardEntry> needs { aws.cloudwatch.CloudWatch } fails { aws.Error } {
+    let out: Vec<aws.cloudwatch.DashboardEntry> = []
     let token: Option<str> = input.next_token.clone()
     let pages: u64 = 0
     loop {
         if pages >= MAX_LIST_PAGES { fail page_limit("ListDashboards") }
         pages += 1
-        let page = CloudWatch.list_dashboards(ListDashboardsRequest {
-            dashboard_name_prefix: input.dashboard_name_prefix.clone(),
-            next_token: token.clone(),
-        })?
+        let page_req = input.clone()
+        page_req.next_token = token.clone()
+        let page = aws.cloudwatch.CloudWatch.list_dashboards(page_req)?
         for entry in page.dashboard_entries ?? [] {
             out.push(entry.clone())
         }
@@ -251,7 +67,17 @@ pub fn list_dashboards_all(input: ListDashboardsRequest) -> Vec<DashboardEntry> 
     out
 }
 
-priv fn combine_metric_result(existing: MetricDataResult, incoming: MetricDataResult) -> MetricDataResult {
+priv fn status_is(code: Option<aws.cloudwatch.StatusCode>, name: str) -> bool {
+    match code {
+        .Some(c) => c.value == name,
+        .None => false,
+    }
+}
+
+priv fn combine_metric_result(
+    existing: aws.cloudwatch.MetricDataResult,
+    incoming: aws.cloudwatch.MetricDataResult,
+) -> aws.cloudwatch.MetricDataResult {
     let timestamps = existing.timestamps.clone() ?? []
     for t in incoming.timestamps ?? [] {
         timestamps.push(t)
@@ -260,10 +86,10 @@ priv fn combine_metric_result(existing: MetricDataResult, incoming: MetricDataRe
     for v in incoming.values ?? [] {
         values.push(v)
     }
-    let status: Option<str> = match incoming.status_code {
+    let status: Option<aws.cloudwatch.StatusCode> = match incoming.status_code {
         .Some(code) => {
-            if code == "PartialData" { .Some(code.clone()) }
-            else if (existing.status_code ?? "") == "PartialData" { existing.status_code.clone() }
+            if code.value == "PartialData" { .Some(code.clone()) }
+            else if status_is(existing.status_code.clone(), "PartialData") { existing.status_code.clone() }
             else { .Some(code.clone()) }
         },
         .None => existing.status_code.clone(),
@@ -276,22 +102,23 @@ priv fn combine_metric_result(existing: MetricDataResult, incoming: MetricDataRe
         .Some(value) => .Some(value.clone()),
         .None => incoming.label.clone(),
     }
-    MetricDataResult {
+    aws.cloudwatch.MetricDataResult {
         id: id,
         label: label,
         timestamps: .Some(timestamps),
         values: .Some(values),
         status_code: status,
+        messages: existing.messages.clone(),
     }
 }
 
 priv fn merge_metric_data(
-    mut into: GetMetricDataResponse,
-    page: GetMetricDataResponse,
+    mut into: aws.cloudwatch.GetMetricDataOutput,
+    page: aws.cloudwatch.GetMetricDataOutput,
 ) {
     let rows = into.metric_data_results.clone() ?? []
     for incoming in page.metric_data_results ?? [] {
-        let next: Vec<MetricDataResult> = []
+        let next: Vec<aws.cloudwatch.MetricDataResult> = []
         let merged = false
         for existing in rows {
             if !merged && existing.id == incoming.id {
@@ -306,11 +133,12 @@ priv fn merge_metric_data(
     }
     into.metric_data_results = .Some(rows)
     into.next_token = page.next_token.clone()
+    into.messages = page.messages.clone()
 }
 
 /// Follows `NextToken` and concatenates every `MetricDataResults` page.
-pub fn get_metric_data_all(input: GetMetricDataRequest) -> GetMetricDataResponse needs { CloudWatch } fails { aws.Error } {
-    let out = GetMetricDataResponse {}
+pub fn get_metric_data_all(input: aws.cloudwatch.GetMetricDataInput) -> aws.cloudwatch.GetMetricDataOutput needs { aws.cloudwatch.CloudWatch } fails { aws.Error } {
+    let out = aws.cloudwatch.GetMetricDataOutput {}
     let token: Option<str> = input.next_token.clone()
     let pages: u64 = 0
     loop {
@@ -322,26 +150,16 @@ pub fn get_metric_data_all(input: GetMetricDataRequest) -> GetMetricDataResponse
             }
         }
         pages += 1
-        let page = CloudWatch.get_metric_data(GetMetricDataRequest {
-            metric_data_queries: input.metric_data_queries.clone(),
-            start_time: input.start_time,
-            end_time: input.end_time,
-            next_token: token.clone(),
-            scan_by: input.scan_by.clone(),
-            max_datapoints: input.max_datapoints.clone(),
-        })?
+        let page_req = input.clone()
+        page_req.next_token = token.clone()
+        let page = aws.cloudwatch.CloudWatch.get_metric_data(page_req)?
         for r in page.metric_data_results ?? [] {
-            match r.status_code {
-                .Some(code) => {
-                    if code == "InternalError" {
-                        fail aws.Error {
-                            kind: .Service,
-                            code: "InternalError",
-                            message: "GetMetricData returned InternalError for `${r.id ?? ""}`",
-                        }
-                    }
-                },
-                .None => {},
+            if status_is(r.status_code.clone(), "InternalError") {
+                fail aws.Error {
+                    kind: .Service,
+                    code: "InternalError",
+                    message: "GetMetricData returned InternalError for `${r.id ?? ""}`",
+                }
             }
         }
         merge_metric_data(mut out, page)

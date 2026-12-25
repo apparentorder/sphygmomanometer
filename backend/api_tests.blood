@@ -44,43 +44,33 @@ priv fn ok(body: str) -> Result<aws.HttpResponse, aws.Error> {
     .Ok(aws.HttpResponse { status: 200, body: std.bytes.of_str(body) })
 }
 
-priv const LIST_XML: str = """
-<ListMetricsResponse>
-  <ListMetricsResult>
-    <Metrics>
-      <member>
-        <Namespace>AWS/EC2</Namespace>
-        <MetricName>CPUUtilization</MetricName>
-      </member>
-      <member>
-        <Namespace>AWS/Lambda</Namespace>
-        <MetricName>Errors</MetricName>
-      </member>
-    </Metrics>
-  </ListMetricsResult>
-</ListMetricsResponse>
+priv const LIST_JSON: str = """
+{
+  "Metrics": [
+    { "Namespace": "AWS/EC2", "MetricName": "CPUUtilization" },
+    { "Namespace": "AWS/Lambda", "MetricName": "Errors" }
+  ]
+}
 """
 
-priv const GMD_XML: str = """
-<GetMetricDataResponse>
-  <GetMetricDataResult>
-    <MetricDataResults>
-      <member>
-        <Id>m1</Id>
-        <Label>CPU</Label>
-        <Timestamps><member>2024-01-01T00:00:00Z</member></Timestamps>
-        <Values><member>3.5</member></Values>
-        <StatusCode>Complete</StatusCode>
-      </member>
-    </MetricDataResults>
-  </GetMetricDataResult>
-</GetMetricDataResponse>
+priv const GMD_JSON: str = """
+{
+  "MetricDataResults": [
+    {
+      "Id": "m1",
+      "Label": "CPU",
+      "Timestamps": ["2024-01-01T00:00:00Z"],
+      "Values": [3.5],
+      "StatusCode": "Complete"
+    }
+  ]
+}
 """
 
 test "list_metrics_json applies client-side query filter" {
     provide {
-        Scripted([ok(LIST_XML)]),
-        sphygmomanometer.cloudwatch.CloudWatch.Live,
+        Scripted([ok(LIST_JSON)]),
+        aws.cloudwatch.CloudWatch.Live,
     } {
         let out = list_metrics_json(ListMetricsJsonRequest { query: .Some("lambda") })?
         assert out.metrics.len() == 1
@@ -91,8 +81,8 @@ test "list_metrics_json applies client-side query filter" {
 
 test "get_metric_data_json builds request from preset and returns series JSON shape" {
     provide {
-        Scripted([ok(GMD_XML)]),
-        sphygmomanometer.cloudwatch.CloudWatch.Live,
+        Scripted([ok(GMD_JSON)]),
+        aws.cloudwatch.CloudWatch.Live,
     } {
         let now = aws.Timestamp.from_epoch_seconds(1_704_070_800)
         let out = get_metric_data_json(GetMetricDataJsonRequest {
@@ -113,8 +103,8 @@ test "get_metric_data_json builds request from preset and returns series JSON sh
         assert out.series[0].timestamps.len() == 1
 
         let body = std.text.from_utf8_lossy(Sent.requests()[0].body)
-        assert body.contains("MetricDataQueries.member.1.Id=m1")
-        assert body.contains("MetricDataQueries.member.1.MetricStat.Period=300")
+        assert body.contains("\"Id\":\"m1\"")
+        assert body.contains("\"Period\":300")
     }
 }
 
@@ -132,9 +122,10 @@ test "build_request_from_json accepts custom RFC3339 window" {
         start_time: .Some("2024-01-01T00:00:00Z"),
         end_time: .Some("2024-01-01T01:00:00Z"),
     }, aws.Timestamp.from_epoch_seconds(0))?
-    assert req.metric_data_queries[0].id == "m1"
-    match req.metric_data_queries[0].metric_stat {
-        .Some(ms) => assert ms.stat == "Sum" && ms.period == 60,
+    let queries = req.metric_data_queries ?? []
+    assert queries[0].id == .Some("m1")
+    match queries[0].metric_stat {
+        .Some(ms) => assert ms.stat == .Some("Sum") && ms.period == .Some(60),
         .None => assert false,
     }
 }

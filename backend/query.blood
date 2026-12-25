@@ -136,7 +136,7 @@ pub struct SelectedMetric {
     pub id: str
     pub r#namespace: str
     pub metric_name: str
-    pub dimensions: Vec<sphygmomanometer.cloudwatch.Dimension> = []
+    pub dimensions: Vec<aws.cloudwatch.Dimension> = []
     pub label: Option<str> = .None
 }
 
@@ -165,7 +165,7 @@ pub fn build_get_metric_data(
     period: PeriodChoice,
     start: aws.Timestamp,
     end: aws.Timestamp,
-) -> sphygmomanometer.cloudwatch.GetMetricDataRequest fails { aws.Error } {
+) -> aws.cloudwatch.GetMetricDataInput fails { aws.Error } {
     if selected.len() > MAX_QUERIES {
         fail aws.Error {
             kind: .Config,
@@ -183,7 +183,7 @@ pub fn build_get_metric_data(
             message: "period must be a positive number of seconds",
         }
     }
-    let queries: Vec<sphygmomanometer.cloudwatch.MetricDataQuery> = []
+    let queries: Vec<aws.cloudwatch.MetricDataQuery> = []
     for m in selected {
         if !metric_id_ok(m.id) {
             fail aws.Error {
@@ -192,25 +192,25 @@ pub fn build_get_metric_data(
                 message: "metric id `${m.id}` must start with a letter and use only letters, digits, and `_`",
             }
         }
-        queries.push(sphygmomanometer.cloudwatch.MetricDataQuery {
-            id: m.id.clone(),
-            metric_stat: .Some(sphygmomanometer.cloudwatch.MetricStat {
-                metric: sphygmomanometer.cloudwatch.Metric {
+        queries.push(aws.cloudwatch.MetricDataQuery {
+            id: .Some(m.id.clone()),
+            metric_stat: .Some(aws.cloudwatch.MetricStat {
+                metric: .Some(aws.cloudwatch.Metric {
                     r#namespace: .Some(m.r#namespace.clone()),
                     metric_name: .Some(m.metric_name.clone()),
                     dimensions: .Some(m.dimensions.clone()),
-                },
-                period: period_secs,
-                stat: Statistic.wire(stat),
+                }),
+                period: .Some(period_secs),
+                stat: .Some(Statistic.wire(stat)),
             }),
             label: m.label.clone(),
             return_data: .Some(true),
         })
     }
-    sphygmomanometer.cloudwatch.GetMetricDataRequest {
-        metric_data_queries: queries,
-        start_time: start,
-        end_time: end,
-        scan_by: .Some("TimestampAscending"),
+    aws.cloudwatch.GetMetricDataInput {
+        metric_data_queries: .Some(queries),
+        start_time: .Some(start),
+        end_time: .Some(end),
+        scan_by: .Some(aws.cloudwatch.ScanBy.TIMESTAMP_ASCENDING),
     }
 }

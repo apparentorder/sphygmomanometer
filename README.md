@@ -9,15 +9,18 @@ SwiftUI frontend on macOS 15+ (Apple Silicon) with a Blood backend over
 
 ```
 macos/          SwiftUI app + SwiftPM tests (mockable CloudWatchClient)
-backend/        Blood package: CloudWatch awsQuery client, config/creds, FFI
+backend/        Blood package: generated CloudWatch client, config/creds, FFI
 scripts/        install, Linux gate, macOS build helpers
 ```
 
-- **Blood / blood-aws:** handwritten CloudWatch `ListMetrics` + `GetMetricData` on the
-  awsQuery protocol (`monitoring` / `2010-08-01`), because `blood-aws` v0.3.0 checks in
-  eleven generated clients and CloudWatch is not one of them. The `aws` and `aws.crt`
+- **Blood / blood-aws:** generated CloudWatch client (`aws.cloudwatch`, awsJson1_0,
+  `monitoring` / `2010-08-01`) from the Smithy model, using the blood-aws v0.3.0
+  generator. `blood-aws` v0.3.0 checks in eleven clients; CloudWatch is generated
+  the same way and vendored under `backend/aws_cloudwatch`. The `aws` and `aws.crt`
   sources from that tag are vendored under `backend/aws` and `backend/aws_crt`.
-  Endpoints use `blood-aws` partition rules (commercial + `aws-eusc` / `eusc-*`).
+  Endpoints use the model's Smithy rules (commercial dual-stack + `aws-eusc` /
+  `eusc-*` classic `amazonaws.eu`). `cloudwatch.blood` keeps paging, merge, and
+  status handling around the generated operations.
 - **Profiles:** `~/.aws/config` parsing for the profile picker; SSO / process profiles
   resolve credentials via `aws configure export-credentials --format process`.
 - **FFI:** `backend/schema.binding` + `c_api.blood` expose JSON string APIs for
@@ -117,7 +120,8 @@ Full CI-style macOS build (Blood cdylib + Swift + `.app`):
 
 ```
 backend/
-  cloudwatch.blood          ListMetrics / GetMetricData / ListDashboards / GetDashboard
+  cloudwatch.blood          paging / merge over generated ListMetrics, GetMetricData, dashboards
+  aws_cloudwatch/           generated aws.cloudwatch client (Smithy 2010-08-01)
   profiles.blood            ~/.aws/config + region catalog
   credentials_export.blood  export-credentials process JSON
   filter.blood / query.blood client-side filter + query builder

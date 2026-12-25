@@ -237,7 +237,7 @@ pub fn sph_list_metrics(
                         aws.crt.Live.WithProvider(aws.crt.Options.from_env()),
                         aws.Call.Live(config),
                         aws.Call.Retry(aws.RetryPolicy {}),
-                        sphygmomanometer.cloudwatch.CloudWatch.Live,
+                        aws.cloudwatch.CloudWatch.Live,
                     } {
                         sphygmomanometer.api.list_metrics_json(req)?
                     }
@@ -288,7 +288,7 @@ pub fn sph_get_metric_data(
                         aws.crt.Live.WithProvider(aws.crt.Options.from_env()),
                         aws.Call.Live(config),
                         aws.Call.Retry(aws.RetryPolicy {}),
-                        sphygmomanometer.cloudwatch.CloudWatch.Live,
+                        aws.cloudwatch.CloudWatch.Live,
                     } {
                         sphygmomanometer.api.get_metric_data_json(req, now)?
                     }
@@ -329,7 +329,7 @@ pub fn sph_list_dashboards(
                         aws.crt.Live.WithProvider(aws.crt.Options.from_env()),
                         aws.Call.Live(config),
                         aws.Call.Retry(aws.RetryPolicy {}),
-                        sphygmomanometer.cloudwatch.CloudWatch.Live,
+                        aws.cloudwatch.CloudWatch.Live,
                     } {
                         sphygmomanometer.api.list_dashboards_json()?
                     }
@@ -379,7 +379,7 @@ pub fn sph_get_dashboard(
                         aws.crt.Live.WithProvider(aws.crt.Options.from_env()),
                         aws.Call.Live(config),
                         aws.Call.Retry(aws.RetryPolicy {}),
-                        sphygmomanometer.cloudwatch.CloudWatch.Live,
+                        aws.cloudwatch.CloudWatch.Live,
                     } {
                         sphygmomanometer.api.get_dashboard_json(req)?
                     }

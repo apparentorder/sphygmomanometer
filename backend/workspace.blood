@@ -1,1 +1,1 @@
-Workspace { members: [".", "aws", "aws_crt"] }
+Workspace { members: [".", "aws", "aws_crt", "aws_cloudwatch"] }
