@@ -31,6 +31,7 @@ struct DashboardView: View {
             HStack(spacing: 12) {
                 Spacer()
                 CostBadge(model: model)
+                RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
 
                 if snapshotLayout {
                     Text("Refresh")
@@ -55,7 +56,6 @@ struct DashboardView: View {
             TimeRangePicker(model: model, snapshotLayout: snapshotLayout) {
                 Task { await model.refreshDashboard() }
             }
-            RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
         }
         .font(InstrumentTheme.body)
         .foregroundStyle(InstrumentTheme.ink)

@@ -35,6 +35,7 @@ struct ChartPaneView: View {
 
                 Spacer()
                 CostBadge(model: model)
+                RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
 
                 if snapshotLayout {
                     Text("Refresh")
@@ -59,7 +60,6 @@ struct ChartPaneView: View {
             TimeRangePicker(model: model, snapshotLayout: snapshotLayout) {
                 Task { await model.refreshChart() }
             }
-            RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
         }
         .font(InstrumentTheme.body)
         .foregroundStyle(InstrumentTheme.ink)
