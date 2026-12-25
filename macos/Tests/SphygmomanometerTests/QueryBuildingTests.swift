@@ -23,10 +23,11 @@ final class QueryBuildingTests: XCTestCase {
         XCTAssertEqual(QueryBuilder.resolvedPeriod(.auto, range: .last12h, now: now), 60)
         XCTAssertEqual(QueryBuilder.resolvedPeriod(.auto, range: .last1d, now: now), 60)
         XCTAssertEqual(QueryBuilder.resolvedPeriod(.auto, range: .last3d, now: now), 300)
-        XCTAssertEqual(QueryBuilder.resolvedPeriod(.auto, range: .last4w, now: now), 300)
+        XCTAssertEqual(QueryBuilder.resolvedPeriod(.auto, range: .last1w, now: now), 900)
+        XCTAssertEqual(QueryBuilder.resolvedPeriod(.auto, range: .last4w, now: now), 3600)
         XCTAssertEqual(
             QueryBuilder.resolvedPeriod(.auto, range: .custom(start: now.addingTimeInterval(-40 * 86400), end: now), now: now),
-            900
+            3600
         )
         XCTAssertEqual(QueryBuilder.resolvedPeriod(.auto, range: .last6mo, now: now), 3600)
         XCTAssertEqual(QueryBuilder.resolvedPeriod(.s60, range: .last4w, now: now), 300)
@@ -37,7 +38,8 @@ final class QueryBuildingTests: XCTestCase {
         XCTAssertEqual(QueryBuilder.autoSelectedPeriod(range: .last1h, now: now), .s60)
         XCTAssertEqual(QueryBuilder.autoSelectedPeriod(range: .last1d, now: now), .s60)
         XCTAssertEqual(QueryBuilder.autoSelectedPeriod(range: .last3d, now: now), .s300)
-        XCTAssertEqual(QueryBuilder.autoSelectedPeriod(range: .last4w, now: now), .s300)
+        XCTAssertEqual(QueryBuilder.autoSelectedPeriod(range: .last1w, now: now), .s900)
+        XCTAssertEqual(QueryBuilder.autoSelectedPeriod(range: .last4w, now: now), .s3600)
         XCTAssertEqual(QueryBuilder.autoSelectedPeriod(range: .last6mo, now: now), .s3600)
         XCTAssertEqual(Period.allCases.map(\.title), ["1 min", "5 min", "15 min", "1 hour", "6h", "1d", "Auto"])
     }

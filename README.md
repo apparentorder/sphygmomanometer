@@ -34,8 +34,8 @@ scripts/        install, Linux gate, macOS build, CI app fetch
   The app loads `libsphygmo` and calls CloudWatch for the selected profile and region.
   Tests use `MockCloudWatchClient` (no live AWS).
 - **Period:** 1 min, 5 min, 15 min, 1 hour, 6h, 1d, and Auto. CloudWatch has no Auto
-  period. This app chooses 1 min for ranges up to 1 day, 5 min up to 4 weeks,
-  15 min up to 63 days, and 1 hour after that. The period row outlines that
+  period. This app chooses 1 min for ranges up to 1 day, 5 min up to 3 days,
+  15 min up to 1 week, and 1 hour after that. The period row outlines that
   choice while Auto is selected.
 - **Dashboards:** the menu has a Built-in tab, selected first, and a CloudWatch tab.
   Built-in views are ALB, CloudFront, EC2, Lambda, RDS, and a short service overview.

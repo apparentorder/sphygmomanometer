@@ -51,8 +51,8 @@ pub fn PeriodChoice.seconds(p: PeriodChoice, range_seconds: i64) -> i32 {
         .Seconds86400 => 86400,
         .Auto => {
             if range_seconds <= 24 * 3600 { 60 }
-            else if range_seconds <= 28 * 24 * 3600 { 300 }
-            else if range_seconds <= 63 * 24 * 3600 { 900 }
+            else if range_seconds <= 3 * 24 * 3600 { 300 }
+            else if range_seconds <= 7 * 24 * 3600 { 900 }
             else { 3600 }
         },
     }
