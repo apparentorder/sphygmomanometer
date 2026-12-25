@@ -4,6 +4,23 @@ import AppKit
 final class SphygmomanometerDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
+        // Finder launches with a short PATH. The Blood client shells out to `aws`.
+        prependToolPaths()
+    }
+
+    private func prependToolPaths() {
+        let extras = [
+            "/opt/homebrew/bin",
+            "/usr/local/bin",
+            NSHomeDirectory() + "/.local/bin",
+        ]
+        var parts = (ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")
+            .split(separator: ":")
+            .map(String.init)
+        for dir in extras.reversed() where !parts.contains(dir) {
+            parts.insert(dir, at: 0)
+        }
+        setenv("PATH", parts.joined(separator: ":"), 1)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

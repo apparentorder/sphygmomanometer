@@ -89,5 +89,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: Sphygmomanometer-app
-          path: ${{ runner.temp }}/sphygmo-macos/Sphygmomanometer.app
+          path: ${{ runner.temp }}/sphygmo-macos/Sphygmomanometer.app.zip
           if-no-files-found: error

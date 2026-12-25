@@ -21,7 +21,7 @@ final class SphygmoLibrary: @unchecked Sendable {
 
     init(path: String? = SphygmoLibrary.locate()) throws {
         guard let path else {
-            throw CloudWatchClientError.libraryMissing("libsphygmo.dylib was not found. Build it with ./scripts/macos-run.sh.")
+            throw CloudWatchClientError.libraryMissing("libsphygmo.dylib was not found next to the app.")
         }
         guard let handle = dlopen(path, RTLD_NOW) else {
             let detail = dlerror().map { String(cString: $0) } ?? path

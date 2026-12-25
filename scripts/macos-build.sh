@@ -40,6 +40,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 BIN=$(swift build --show-bin-path)/Sphygmomanometer
 cp "$BIN" "$APP/Contents/MacOS/Sphygmomanometer"
 cp "$OUT/libsphygmo.dylib" "$APP/Contents/MacOS/libsphygmo.dylib"
+chmod +x "$APP/Contents/MacOS/Sphygmomanometer" "$APP/Contents/MacOS/libsphygmo.dylib"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -75,5 +76,14 @@ PLIST
 cp "$OUT/libsphygmo.dylib" "$OUT/sphygmo.h" "$APP/Contents/Resources/" 2>/dev/null || true
 cp -R "$OUT/snapshots" "$OUT/ui-snapshots" 2>/dev/null || true
 
+# Ad-hoc sign so a downloaded app can load the bundled dylib, and zip with ditto
+# so the .app bundle survives the CI artifact.
+if command -v codesign >/dev/null; then
+  codesign --force --sign - "$APP/Contents/MacOS/libsphygmo.dylib"
+  codesign --force --deep --sign - "$APP"
+fi
+ditto -c -k --keepParent "$APP" "$OUT/Sphygmomanometer.app.zip"
+
 echo "macos-build: app at $APP"
+echo "macos-build: zip at $OUT/Sphygmomanometer.app.zip"
 echo "macos-build: snapshots under $OUT/snapshots"

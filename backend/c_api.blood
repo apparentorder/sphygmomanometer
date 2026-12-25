@@ -39,7 +39,7 @@ priv fn session_config(state: Session) -> aws.Config {
     }
 }
 
-priv fn session_creds(state: Session) -> aws.Credentials needs { std.sys.Process } fails { aws.Error } {
+priv fn session_creds(state: Session) -> aws.Credentials needs { std.sys.Process, std.sys.Env } fails { aws.Error } {
     sphygmomanometer.credentials_export.export_credentials(state.profile.clone())?
 }
 

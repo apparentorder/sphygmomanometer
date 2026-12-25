@@ -79,13 +79,16 @@ cd backend && blood check && blood test
 
 ## macOS app
 
+Download `Sphygmomanometer-app` from the macOS CI job, unzip it, and open
+`Sphygmomanometer.app`. CI already builds the Blood library into that app.
+SSO profiles need a current `aws sso login`. The app looks for the AWS CLI in
+`/opt/homebrew/bin`, `/usr/local/bin`, and `~/.local/bin` as well as `PATH`.
+
+A local rebuild is only needed while changing the app:
+
 ```sh
 ./scripts/macos-run.sh
 ```
-
-That builds `libsphygmo.dylib` and starts the app against the profiles in
-`~/.aws/config`. SSO profiles need a current `aws sso login`. The AWS CLI must
-be on `PATH`.
 
 `swift test` stays on the fixture mock. `SPHYGMO_CLIENT=mock swift run Sphygmomanometer`
 opens the fixture window.

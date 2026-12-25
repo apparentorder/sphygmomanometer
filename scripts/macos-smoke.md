@@ -1,12 +1,14 @@
 # macOS smoke test
 
-Sphygmomanometer v0.1 is a SwiftPM app under `macos/`. Build it on Apple Silicon with macOS 15+ and a Swift 6 toolchain.
+Download `Sphygmomanometer-app` from the macOS CI job, unzip it, and open `Sphygmomanometer.app`. That bundle already contains `libsphygmo.dylib`.
+
+SSO profiles need a current `aws sso login`. The app searches `/opt/homebrew/bin`, `/usr/local/bin`, and `~/.local/bin` for the AWS CLI.
+
+A local rebuild is only needed while changing the app:
 
 ```bash
 ./scripts/macos-run.sh
 ```
-
-That builds the Blood cdylib, sets `SPHYGMO_LIB`, and runs the app against live CloudWatch.
 
 ```bash
 cd macos
@@ -20,8 +22,8 @@ shows up in Cmd-Tab.
 
 `swift test` writes `metrics-populated.png` to `$SNAPSHOT_DIR` or `/tmp/sphygmomanometer-snapshots`.
 
-The mock path uses fixture data. SSO profiles (`lab-sso`, `eusc-ward`) start expired so the credential banner and Refresh action can be checked. Region lists include `eusc-de-east-1`.
+The mock path uses fixture data. SSO profiles (`lab-sso`, `eusc-ward`) start expired so the credential banner and Refresh action can be checked.
 
 ## Live AWS
 
-`BloodCloudWatchClient` loads `libsphygmo.dylib` and calls `sph_list_profiles`, `sph_session_open`, `sph_list_metrics`, and `sph_get_metric_data`. Credentials come from `aws configure export-credentials`. After `aws sso login`, pick a profile and select a metric.
+`BloodCloudWatchClient` loads `libsphygmo.dylib` from the app bundle and calls CloudWatch. Credentials come from `aws configure export-credentials`.
