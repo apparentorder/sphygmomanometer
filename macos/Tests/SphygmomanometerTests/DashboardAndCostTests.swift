@@ -5,8 +5,9 @@ import XCTest
 final class DashboardAndCostTests: XCTestCase {
     func testCatalogIncludesRequestedDashboards() {
         let ids = DashboardCatalog.all.map(\.id)
-        XCTAssertEqual(ids, ["alb", "ec2", "lambda", "rds", "overview"])
+        XCTAssertEqual(ids, ["alb", "cloudfront", "ec2", "lambda", "rds", "overview"])
         XCTAssertEqual(DashboardCatalog.alb.panels.count, 7)
+        XCTAssertEqual(DashboardCatalog.cloudfront.panels.count, 6)
         XCTAssertFalse(DashboardCatalog.ec2.panels.isEmpty)
         XCTAssertFalse(DashboardCatalog.lambda.panels.isEmpty)
     }
@@ -45,6 +46,30 @@ final class DashboardAndCostTests: XCTestCase {
 
         await model.refreshDashboard()
         XCTAssertEqual(model.sessionMetricRequests, 14)
+    }
+
+    func testOpeningCloudFrontDashboardLoadsDefaultMetrics() async throws {
+        let session = ClientSession()
+        let client = MockCloudWatchClient(session: session, expireSSO: false)
+        let model = MetricsViewModel(
+            client: client,
+            clock: FixedClock(now: FixtureAnchor.date),
+            session: session
+        )
+        await model.bootstrap()
+        let catalog = try FixtureStore.decode([MetricDescriptor].self, named: "metrics.json")
+        for panel in DashboardCatalog.cloudfront.panels {
+            XCTAssertFalse(
+                DashboardCatalog.metrics(for: panel, in: catalog).isEmpty,
+                "fixture catalog is missing \(panel.metricName)"
+            )
+        }
+
+        await model.openDashboard("cloudfront")
+        XCTAssertEqual(model.dashboardState, .loaded)
+        XCTAssertEqual(model.dashboardPanels.count, DashboardCatalog.cloudfront.panels.count)
+        XCTAssertTrue(model.dashboardPanels.allSatisfy { $0.state == .loaded && !$0.series.isEmpty })
+        XCTAssertEqual(model.lastMetricRequests, 12)
     }
 
     func testChartRefreshAddsGetMetricDataRequests() async {

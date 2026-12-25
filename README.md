@@ -30,9 +30,10 @@ scripts/        install, Linux gate, macOS build helpers
   period. This app chooses 1 min for ranges up to 1 day, 5 min up to 4 weeks,
   15 min up to 63 days, and 1 hour after that. The period row outlines that
   choice while Auto is selected.
-- **Dashboards:** fixed multi-panel views for ALB, EC2, Lambda, RDS, and a short
+- **Dashboards:** fixed multi-panel views for ALB, CloudFront, EC2, Lambda, RDS, and a short
   service overview. Each dashboard row is clickable across the full line. Click a
   panel to show only that panel; **All panels** returns to the grid. No dashboard editor.
+  CloudFront publishes its metrics only in `us-east-1`.
 - **Range:** 1h, 3h, 6h, 12h, 1d, 3d, 1w, 4w, 3mo, and 6mo. `3mo` and `6mo` are
   90 and 180 days. Periods rise when CloudWatch no longer keeps the finer points:
   5 minutes after 15 days, 1 hour after 63 days.

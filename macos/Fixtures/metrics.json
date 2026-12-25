@@ -326,5 +326,173 @@
         "value": "notify-oncall"
       }
     ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "Requests",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDCLINIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "BytesDownloaded",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDCLINIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "BytesUploaded",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDCLINIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "4xxErrorRate",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDCLINIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "5xxErrorRate",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDCLINIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "TotalErrorRate",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDCLINIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "Requests",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDSTATIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "BytesDownloaded",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDSTATIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "BytesUploaded",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDSTATIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "4xxErrorRate",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDSTATIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "5xxErrorRate",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDSTATIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "TotalErrorRate",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDSTATIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
   }
 ]

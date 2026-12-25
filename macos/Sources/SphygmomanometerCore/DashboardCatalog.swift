@@ -39,6 +39,7 @@ public struct DashboardDefinition: Hashable, Sendable, Identifiable {
 public enum DashboardCatalog {
     public static let all: [DashboardDefinition] = [
         alb,
+        cloudfront,
         ec2,
         lambda,
         rds,
@@ -66,6 +67,20 @@ public enum DashboardCatalog {
             panel("alb-target-4xx", "Target 4xx", "AWS/ApplicationELB", "HTTPCode_Target_4XX_Count", .sum),
             panel("alb-healthy", "Healthy hosts", "AWS/ApplicationELB", "HealthyHostCount", .average),
             panel("alb-unhealthy", "Unhealthy hosts", "AWS/ApplicationELB", "UnHealthyHostCount", .maximum),
+        ]
+    )
+
+    public static let cloudfront = DashboardDefinition(
+        id: "cloudfront",
+        title: "CloudFront",
+        summary: "Requests, bytes, and error rates by distribution. CloudWatch stores these in us-east-1.",
+        panels: [
+            panel("cloudfront-requests", "Requests", "AWS/CloudFront", "Requests", .sum),
+            panel("cloudfront-bytes-down", "Bytes downloaded", "AWS/CloudFront", "BytesDownloaded", .sum),
+            panel("cloudfront-bytes-up", "Bytes uploaded", "AWS/CloudFront", "BytesUploaded", .sum),
+            panel("cloudfront-4xx", "4xx error rate", "AWS/CloudFront", "4xxErrorRate", .average),
+            panel("cloudfront-5xx", "5xx error rate", "AWS/CloudFront", "5xxErrorRate", .average),
+            panel("cloudfront-errors", "Total error rate", "AWS/CloudFront", "TotalErrorRate", .average),
         ]
     )
 
@@ -115,6 +130,7 @@ public enum DashboardCatalog {
             panel("overview-ec2-cpu", "EC2 CPU", "AWS/EC2", "CPUUtilization", .average),
             panel("overview-lambda-errors", "Lambda errors", "AWS/Lambda", "Errors", .sum),
             panel("overview-rds-cpu", "RDS CPU", "AWS/RDS", "CPUUtilization", .average),
+            panel("overview-cloudfront-requests", "CloudFront requests", "AWS/CloudFront", "Requests", .sum),
         ]
     )
 
