@@ -29,10 +29,11 @@ struct SeriesChartView: View {
                 ForEach(item.datapoints) { point in
                     LineMark(
                         x: .value("Time", point.timestamp),
-                        y: .value("Value", point.value)
+                        y: .value("Value", point.value),
+                        series: .value("Series", item.id)
                     )
                     .foregroundStyle(InstrumentTheme.seriesColor(index))
-                    .interpolationMethod(.catmullRom)
+                    .interpolationMethod(.monotone)
                     .lineStyle(StrokeStyle(lineWidth: 2))
                 }
             }
