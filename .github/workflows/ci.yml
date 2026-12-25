@@ -76,7 +76,7 @@ jobs:
           ./scripts/macos-build.sh
 
       - name: Upload UI snapshots
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ui-snapshots
@@ -86,7 +86,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload Sphygmomanometer.app
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: Sphygmomanometer-app
           path: ${{ runner.temp }}/sphygmo-macos/Sphygmomanometer.app
