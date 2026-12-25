@@ -704,5 +704,243 @@
         "value": "dsql-ward"
       }
     ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "Count",
+    "dimensions": [
+      {
+        "name": "ApiName",
+        "value": "ward-gateway"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "Latency",
+    "dimensions": [
+      {
+        "name": "ApiName",
+        "value": "ward-gateway"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "IntegrationLatency",
+    "dimensions": [
+      {
+        "name": "ApiName",
+        "value": "ward-gateway"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "4XXError",
+    "dimensions": [
+      {
+        "name": "ApiName",
+        "value": "ward-gateway"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "5XXError",
+    "dimensions": [
+      {
+        "name": "ApiName",
+        "value": "ward-gateway"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "Count",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "h7k2m9q4wx"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "Latency",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "h7k2m9q4wx"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "IntegrationLatency",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "h7k2m9q4wx"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "4xx",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "h7k2m9q4wx"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "5xx",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "h7k2m9q4wx"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "DataProcessed",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "h7k2m9q4wx"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "ConnectCount",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "w3n8p1c6ty"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "MessageCount",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "w3n8p1c6ty"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "ClientError",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "w3n8p1c6ty"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "IntegrationError",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "w3n8p1c6ty"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "ExecutionError",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "w3n8p1c6ty"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "IntegrationLatency",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "w3n8p1c6ty"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
   }
 ]

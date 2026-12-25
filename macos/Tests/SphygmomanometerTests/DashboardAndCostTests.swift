@@ -5,7 +5,8 @@ import XCTest
 final class DashboardAndCostTests: XCTestCase {
     func testCatalogIncludesRequestedDashboards() {
         let ids = DashboardCatalog.all.map(\.id)
-        XCTAssertEqual(ids, ["alb", "cloudfront", "dynamodb", "dsql", "ec2", "lambda", "rds", "overview"])
+        XCTAssertEqual(ids, ["apigateway", "alb", "cloudfront", "dynamodb", "dsql", "ec2", "lambda", "rds", "overview"])
+        XCTAssertEqual(DashboardCatalog.apigateway.panels.count, 13)
         XCTAssertEqual(DashboardCatalog.alb.panels.count, 7)
         XCTAssertEqual(DashboardCatalog.cloudfront.panels.count, 6)
         XCTAssertEqual(DashboardCatalog.rds.panels.count, 10)
@@ -95,7 +96,7 @@ final class DashboardAndCostTests: XCTestCase {
         XCTAssertTrue(client.queriedRegions.allSatisfy { $0 == "us-east-1" })
     }
 
-    func testOpeningDatabaseDashboardsLoadsFixtureSeries() async throws {
+    func testOpeningServiceDashboardsLoadsFixtureSeries() async throws {
         let session = ClientSession()
         let client = MockCloudWatchClient(session: session, expireSSO: false)
         let model = MetricsViewModel(
@@ -104,7 +105,7 @@ final class DashboardAndCostTests: XCTestCase {
             session: session
         )
         await model.bootstrap()
-        for id in ["rds", "dynamodb", "dsql"] {
+        for id in ["apigateway", "rds", "dynamodb", "dsql"] {
             let dashboard = try XCTUnwrap(DashboardCatalog.dashboard(id: id))
             await model.openDashboard(id)
             XCTAssertEqual(model.dashboardState, .loaded, id)

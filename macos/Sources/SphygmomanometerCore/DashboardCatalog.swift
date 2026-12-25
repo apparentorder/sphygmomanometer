@@ -74,6 +74,7 @@ public struct DashboardDefinition: Hashable, Sendable, Identifiable {
 
 public enum DashboardCatalog {
     public static let all: [DashboardDefinition] = [
+        apigateway,
         alb,
         cloudfront,
         dynamodb,
@@ -92,6 +93,27 @@ public enum DashboardCatalog {
         catalog.filter { $0.namespace == panel.namespace && $0.name == panel.metricName }
             .sorted { $0.id < $1.id }
     }
+
+    public static let apigateway = DashboardDefinition(
+        id: "apigateway",
+        title: "API Gateway",
+        summary: "Requests, latency, errors, and WebSocket traffic. REST errors use 4XXError and 5XXError; HTTP APIs use 4xx and 5xx.",
+        panels: [
+            panel("apigateway-count", "Requests", "AWS/ApiGateway", "Count", .sum),
+            panel("apigateway-latency", "Latency", "AWS/ApiGateway", "Latency", .average),
+            panel("apigateway-integration", "Integration latency", "AWS/ApiGateway", "IntegrationLatency", .average),
+            panel("apigateway-rest-4xx", "REST 4XX", "AWS/ApiGateway", "4XXError", .sum),
+            panel("apigateway-rest-5xx", "REST 5XX", "AWS/ApiGateway", "5XXError", .sum),
+            panel("apigateway-http-4xx", "HTTP 4xx", "AWS/ApiGateway", "4xx", .sum),
+            panel("apigateway-http-5xx", "HTTP 5xx", "AWS/ApiGateway", "5xx", .sum),
+            panel("apigateway-data", "Data processed", "AWS/ApiGateway", "DataProcessed", .sum),
+            panel("apigateway-connects", "WebSocket connects", "AWS/ApiGateway", "ConnectCount", .sum),
+            panel("apigateway-messages", "WebSocket messages", "AWS/ApiGateway", "MessageCount", .sum),
+            panel("apigateway-client", "WebSocket client errors", "AWS/ApiGateway", "ClientError", .sum),
+            panel("apigateway-integration-error", "WebSocket integration errors", "AWS/ApiGateway", "IntegrationError", .sum),
+            panel("apigateway-execution", "WebSocket execution errors", "AWS/ApiGateway", "ExecutionError", .sum),
+        ]
+    )
 
     public static let alb = DashboardDefinition(
         id: "alb",

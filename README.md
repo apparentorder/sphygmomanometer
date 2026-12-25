@@ -40,7 +40,8 @@ scripts/        install, Linux gate, macOS build, CI app fetch
   15 min up to 1 week, and 1 hour after that. The period row outlines that
   choice while Auto is selected.
 - **Dashboards:** the menu has a Built-in tab, selected first, and a CloudWatch tab.
-  Built-in views are ALB, CloudFront, DynamoDB, DSQL, EC2, Lambda, RDS, and a short service overview.
+  Built-in views are API Gateway, ALB, CloudFront, DynamoDB, DSQL, EC2, Lambda, RDS, and a short service overview.
+  API Gateway shows requests, latency, REST and HTTP errors, data processed, and WebSocket connects, messages, and errors.
   The CloudWatch tab lists dashboards from `ListDashboards`, opens the previously
   selected dashboard or the first one, and draws the panels in each `GetDashboard`
   body: metric widgets with explicit metrics, and text widgets.
