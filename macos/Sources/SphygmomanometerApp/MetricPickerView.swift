@@ -50,7 +50,7 @@ struct MetricPickerView: View {
     }
 
     private var countLabel: String {
-        let count = model.filteredMetrics.count
+        let count = filteredRows.count
         return count == 1 ? "1 metric" : "\(count) metrics"
     }
 
@@ -84,7 +84,7 @@ struct MetricPickerView: View {
     }
 
     private var metricTable: some View {
-        let rows = sortedRows
+        let rows = MetricTableColumns.sorted(filteredRows, by: sort, ascending: ascending)
         let dimensionKeys = MetricTableColumns.dimensionKeys(for: rows)
         return VStack(spacing: 0) {
             header(dimensionKeys: dimensionKeys)
@@ -205,36 +205,7 @@ struct MetricPickerView: View {
             .padding(.trailing, 8)
     }
 
-    private var sortedRows: [MetricDescriptor] {
-        model.filteredMetrics.sorted { lhs, rhs in
-            let order = compare(lhs, rhs)
-            if order == .orderedSame {
-                return lhs.id < rhs.id
-            }
-            return ascending ? order == .orderedAscending : order == .orderedDescending
-        }
+    private var filteredRows: [MetricDescriptor] {
+        model.filteredMetrics
     }
-
-    private func compare(_ lhs: MetricDescriptor, _ rhs: MetricDescriptor) -> ComparisonResult {
-        let keys = MetricTableColumns.dimensionKeys(for: model.filteredMetrics)
-        switch sort {
-        case .namespace:
-            return lhs.namespace.localizedStandardCompare(rhs.namespace)
-        case .name:
-            return lhs.name.localizedStandardCompare(rhs.name)
-        case .dimensions where keys == nil:
-            return lhs.dimensionSummary.localizedStandardCompare(rhs.dimensionSummary)
-        case .dimension(let key) where keys?.contains(key) == true:
-            return lhs.dimensionValue(named: key).localizedStandardCompare(rhs.dimensionValue(named: key))
-        case .dimensions, .dimension:
-            return lhs.namespace.localizedStandardCompare(rhs.namespace)
-        }
-    }
-}
-
-private enum MetricTableSort: Equatable {
-    case namespace
-    case name
-    case dimensions
-    case dimension(String)
 }

@@ -74,6 +74,13 @@ public struct MetricDescriptor: Hashable, Identifiable, Codable, Sendable {
     }
 }
 
+public enum MetricTableSort: Equatable, Sendable {
+    case namespace
+    case name
+    case dimensions
+    case dimension(String)
+}
+
 public enum MetricTableColumns {
     /// Dimension names when every row shares one namespace. `nil` means the table
     /// should show a single Dimensions column, because the rows span namespaces.
@@ -81,6 +88,43 @@ public enum MetricTableColumns {
         guard let namespace = metrics.first?.namespace else { return nil }
         guard metrics.allSatisfy({ $0.namespace == namespace }) else { return nil }
         return Array(Set(metrics.flatMap { $0.dimensions.map(\.name) })).sorted()
+    }
+
+    public static func sorted(
+        _ metrics: [MetricDescriptor],
+        by sort: MetricTableSort,
+        ascending: Bool
+    ) -> [MetricDescriptor] {
+        let keys = dimensionKeys(for: metrics)
+        let keyed = metrics.map { metric in
+            (metric: metric, key: sortKey(metric, sort: sort, dimensionKeys: keys), id: metric.id)
+        }
+        return keyed.sorted { lhs, rhs in
+            let order = lhs.key.localizedStandardCompare(rhs.key)
+            if order == .orderedSame {
+                return lhs.id < rhs.id
+            }
+            return ascending ? order == .orderedAscending : order == .orderedDescending
+        }.map(\.metric)
+    }
+
+    private static func sortKey(
+        _ metric: MetricDescriptor,
+        sort: MetricTableSort,
+        dimensionKeys: [String]?
+    ) -> String {
+        switch sort {
+        case .namespace:
+            metric.namespace
+        case .name:
+            metric.name
+        case .dimensions where dimensionKeys == nil:
+            metric.dimensionSummary
+        case .dimension(let key) where dimensionKeys?.contains(key) == true:
+            metric.dimensionValue(named: key)
+        case .dimensions, .dimension:
+            metric.namespace
+        }
     }
 }
 

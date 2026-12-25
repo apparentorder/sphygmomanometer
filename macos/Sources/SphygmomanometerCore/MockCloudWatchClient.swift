@@ -142,15 +142,28 @@ public final class MockCloudWatchClient: CloudWatchClient, @unchecked Sendable {
 
 extension MetricDescriptor {
     func matches(_ search: String) -> Bool {
-        let terms = search.split { $0.isWhitespace }.map { $0.lowercased() }
+        matches(terms: Self.searchTerms(search))
+    }
+
+    func matches(terms: [String]) -> Bool {
         guard !terms.isEmpty else { return true }
-        return terms.allSatisfy { term in
-            namespace.lowercased().contains(term)
-                || name.lowercased().contains(term)
-                || dimensions.contains {
-                    $0.name.lowercased().contains(term) || $0.value.lowercased().contains(term)
-                }
+        let haystack = searchHaystack
+        return terms.allSatisfy { haystack.contains($0) }
+    }
+
+    /// Lowercased namespace, metric, and dimension text. Newlines keep a term from matching across fields.
+    var searchHaystack: String {
+        var parts = [namespace, name]
+        parts.reserveCapacity(2 + dimensions.count * 2)
+        for dimension in dimensions {
+            parts.append(dimension.name)
+            parts.append(dimension.value)
         }
+        return parts.joined(separator: "\n").lowercased()
+    }
+
+    static func searchTerms(_ search: String) -> [String] {
+        search.split { $0.isWhitespace }.map { $0.lowercased() }
     }
 }
 

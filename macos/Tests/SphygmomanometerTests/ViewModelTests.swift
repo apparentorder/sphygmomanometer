@@ -75,6 +75,21 @@ final class ViewModelTests: XCTestCase {
         XCTAssertTrue(model.filteredMetrics.isEmpty)
     }
 
+    func testMetricTableSortsTheRowsItIsGiven() {
+        let rows = [
+            MetricDescriptor(namespace: "AWS/EC2", name: "NetworkIn", dimensions: [MetricDimension(name: "InstanceId", value: "i-b")]),
+            MetricDescriptor(namespace: "AWS/EC2", name: "CPUUtilization", dimensions: [MetricDimension(name: "InstanceId", value: "i-a")]),
+        ]
+        XCTAssertEqual(
+            MetricTableColumns.sorted(rows, by: .name, ascending: true).map(\.name),
+            ["CPUUtilization", "NetworkIn"]
+        )
+        XCTAssertEqual(
+            MetricTableColumns.sorted(rows, by: .dimension("InstanceId"), ascending: false).map { $0.dimensionValue(named: "InstanceId") },
+            ["i-b", "i-a"]
+        )
+    }
+
     func testSearchANDsWordsAcrossNameAndDimensions() {
         let proddb = MetricDescriptor(
             namespace: "AWS/RDS",

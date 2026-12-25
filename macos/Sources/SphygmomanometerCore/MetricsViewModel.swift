@@ -47,7 +47,9 @@ public final class MetricsViewModel {
     public var regions: [AwsRegion] = []
     public var selectedProfileName: String?
     public var selectedRegionId: String?
-    public var metrics: [MetricDescriptor] = []
+    public var metrics: [MetricDescriptor] = [] {
+        didSet { rebuildSearchIndex() }
+    }
     public var searchText: String = ""
     public var selectedMetricIDs: Set<String> = []
     public var statistic: Statistic = .average
@@ -81,6 +83,7 @@ public final class MetricsViewModel {
     public let client: any CloudWatchClient
     public let clock: any Clock
     public let session: ClientSession
+    private var searchHaystacks: [String] = []
 
     public init(
         client: any CloudWatchClient,
@@ -92,6 +95,10 @@ public final class MetricsViewModel {
         self.session = session
         self.customEnd = clock.now
         self.customStart = clock.now.addingTimeInterval(-60 * 60)
+    }
+
+    private func rebuildSearchIndex() {
+        searchHaystacks = metrics.map(\.searchHaystack)
     }
 
     public var selectedProfile: AwsProfile? {
@@ -132,9 +139,11 @@ public final class MetricsViewModel {
     }
 
     public var filteredMetrics: [MetricDescriptor] {
-        let needle = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !needle.isEmpty else { return metrics }
-        return metrics.filter { $0.matches(needle) }
+        let terms = MetricDescriptor.searchTerms(searchText)
+        guard !terms.isEmpty else { return metrics }
+        return zip(metrics, searchHaystacks).compactMap { metric, haystack in
+            terms.allSatisfy { haystack.contains($0) } ? metric : nil
+        }
     }
 
     public func metrics(in namespace: String) -> [MetricDescriptor] {
