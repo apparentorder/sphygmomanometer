@@ -153,6 +153,7 @@ enum BloodFFIJSON {
                 guard let date = Self.parseTimestamp(stamp) else { return nil }
                 return Datapoint(timestamp: date, value: value)
             }
+            .sorted { $0.timestamp < $1.timestamp }
             return MetricSeries(id: row.id, label: row.label, datapoints: points)
         }
         return MetricDataResponse(series: series)

@@ -251,13 +251,58 @@ pub fn list_dashboards_all(input: ListDashboardsRequest) -> Vec<DashboardEntry> 
     out
 }
 
+priv fn combine_metric_result(existing: MetricDataResult, incoming: MetricDataResult) -> MetricDataResult {
+    let timestamps = existing.timestamps.clone() ?? []
+    for t in incoming.timestamps ?? [] {
+        timestamps.push(t)
+    }
+    let values = existing.values.clone() ?? []
+    for v in incoming.values ?? [] {
+        values.push(v)
+    }
+    let status: Option<str> = match incoming.status_code {
+        .Some(code) => {
+            if code == "PartialData" { .Some(code.clone()) }
+            else if (existing.status_code ?? "") == "PartialData" { existing.status_code.clone() }
+            else { .Some(code.clone()) }
+        },
+        .None => existing.status_code.clone(),
+    }
+    let id: Option<str> = match existing.id {
+        .Some(value) => .Some(value.clone()),
+        .None => incoming.id.clone(),
+    }
+    let label: Option<str> = match existing.label {
+        .Some(value) => .Some(value.clone()),
+        .None => incoming.label.clone(),
+    }
+    MetricDataResult {
+        id: id,
+        label: label,
+        timestamps: .Some(timestamps),
+        values: .Some(values),
+        status_code: status,
+    }
+}
+
 priv fn merge_metric_data(
     mut into: GetMetricDataResponse,
     page: GetMetricDataResponse,
 ) {
     let rows = into.metric_data_results.clone() ?? []
-    for r in page.metric_data_results ?? [] {
-        rows.push(r.clone())
+    for incoming in page.metric_data_results ?? [] {
+        let next: Vec<MetricDataResult> = []
+        let merged = false
+        for existing in rows {
+            if !merged && existing.id == incoming.id {
+                next.push(combine_metric_result(existing, incoming))
+                merged = true
+            } else {
+                next.push(existing.clone())
+            }
+        }
+        if !merged { next.push(incoming.clone()) }
+        rows = next
     }
     into.metric_data_results = .Some(rows)
     into.next_token = page.next_token.clone()

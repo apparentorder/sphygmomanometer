@@ -406,7 +406,9 @@ test "get_metric_data_all follows NextToken pages" {
             end_time: aws.Timestamp.from_epoch_seconds(1_704_070_800),
         })?
         let series = out.metric_data_results ?? []
-        assert series.len() == 2
+        assert series.len() == 1
+        assert series[0].id == .Some("m1")
+        assert (series[0].values ?? []).len() == 2
         assert out.next_token is .None
         assert Sent.requests().len() == 2
         let second = std.text.from_utf8_lossy(Sent.requests()[1].body)

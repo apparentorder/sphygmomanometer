@@ -18,6 +18,15 @@ enum InstrumentTheme {
         Color(red: 196 / 255, green: 168 / 255, blue: 232 / 255),
     ]
 
+    /// Distinct color per series. The first four stay on the Blood palette; later
+    /// series walk the hue wheel so a long Lambda panel does not reuse blue.
+    static func seriesColor(_ index: Int) -> Color {
+        if index < trace.count { return trace[index] }
+        let golden = 0.618033988749895
+        let hue = (0.58 + Double(index) * golden).truncatingRemainder(dividingBy: 1)
+        return Color(hue: hue, saturation: 0.52, brightness: 0.86)
+    }
+
     static let brand = Font.system(size: 42, weight: .semibold, design: .serif)
     static let title = Font.system(size: 15, weight: .semibold, design: .default)
     static let body = Font.system(size: 13, weight: .regular, design: .default)

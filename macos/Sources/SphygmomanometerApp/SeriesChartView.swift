@@ -31,7 +31,7 @@ struct SeriesChartView: View {
                         x: .value("Time", point.timestamp),
                         y: .value("Value", point.value)
                     )
-                    .foregroundStyle(InstrumentTheme.trace[index % InstrumentTheme.trace.count])
+                    .foregroundStyle(InstrumentTheme.seriesColor(index))
                     .interpolationMethod(.catmullRom)
                     .lineStyle(StrokeStyle(lineWidth: 2))
                 }
@@ -47,7 +47,7 @@ struct SeriesChartView: View {
                             x: .value("Time", point.timestamp),
                             y: .value("Value", point.value)
                         )
-                        .foregroundStyle(InstrumentTheme.trace[index % InstrumentTheme.trace.count])
+                        .foregroundStyle(InstrumentTheme.seriesColor(index))
                         .symbolSize(36)
                     }
                 }
@@ -112,7 +112,7 @@ struct SeriesChartView: View {
                     ForEach(rows) { row in
                         HStack(spacing: 6) {
                             Circle()
-                                .fill(InstrumentTheme.trace[row.colorIndex % InstrumentTheme.trace.count])
+                                .fill(InstrumentTheme.seriesColor(row.colorIndex))
                                 .frame(width: 7, height: 7)
                             Text(row.label)
                                 .font(InstrumentTheme.caption)
@@ -190,7 +190,7 @@ struct SeriesLegendView: View {
                 ForEach(Array(series.enumerated()), id: \.element.id) { index, item in
                     HStack(spacing: 5) {
                         Circle()
-                            .fill(InstrumentTheme.trace[index % InstrumentTheme.trace.count])
+                            .fill(InstrumentTheme.seriesColor(index))
                             .frame(width: 7, height: 7)
                         Text(item.label)
                             .font(InstrumentTheme.caption)
