@@ -31,6 +31,10 @@ struct DashboardView: View {
                 Spacer()
                 VStack(alignment: .trailing, spacing: 6) {
                     HStack(alignment: .center, spacing: 12) {
+                        if model.isRefreshingDashboard {
+                            ProgressView()
+                                .controlSize(.small)
+                        }
                         CostBadge(model: model)
                         refreshButton
                     }
@@ -52,12 +56,31 @@ struct DashboardView: View {
     private var content: some View {
         switch model.dashboardState {
         case .loading, .idle:
-            LoadingChartView()
+            if model.dashboardPanels.isEmpty {
+                LoadingChartView()
+            } else {
+                dashboardGrid
+            }
         case .failed(let message):
-            ChartErrorView(message: message)
+            if model.dashboardPanels.isEmpty {
+                ChartErrorView(message: message)
+            } else {
+                dashboardGrid
+            }
         case .empty:
-            ChartErrorView(message: "No matching metrics in this region.")
+            if model.dashboardPanels.isEmpty {
+                ChartErrorView(message: "No matching metrics in this region.")
+            } else {
+                dashboardGrid
+            }
         case .loaded:
+            dashboardGrid
+        }
+    }
+
+    @ViewBuilder
+    private var dashboardGrid: some View {
+        Group {
             if let panel = model.focusedDashboardPanel {
                 focusedPanel(panel)
             } else {
@@ -70,6 +93,21 @@ struct DashboardView: View {
                         }
                     }
                 }
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if model.isRefreshingDashboard {
+                ProgressView()
+                    .controlSize(.small)
+                    .padding(8)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let message = model.refreshMessage {
+                Text(message)
+                    .font(InstrumentTheme.caption)
+                    .foregroundStyle(InstrumentTheme.cuff)
+                    .padding(8)
             }
         }
     }

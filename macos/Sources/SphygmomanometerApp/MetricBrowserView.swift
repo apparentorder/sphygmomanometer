@@ -182,6 +182,13 @@ struct MetricBrowserView: View {
     @ViewBuilder
     private var catalog: some View {
         switch model.catalogState {
+        case .loading where !model.metrics.isEmpty:
+            catalogList
+                .overlay(alignment: .top) {
+                    ProgressView()
+                        .controlSize(.small)
+                        .padding(.top, 8)
+                }
         case .loading:
             ProgressView()
                 .controlSize(.small)
@@ -199,15 +206,19 @@ struct MetricBrowserView: View {
                 .padding(14)
             Spacer()
         default:
-            ScrollView {
-                VStack(alignment: .leading, spacing: 1) {
-                    ForEach(model.namespaces, id: \.self) { namespace in
-                        namespaceBlock(namespace)
-                    }
+            catalogList
+        }
+    }
+
+    private var catalogList: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 1) {
+                ForEach(model.namespaces, id: \.self) { namespace in
+                    namespaceBlock(namespace)
                 }
-                .padding(.horizontal, 10)
-                .padding(.bottom, 8)
             }
+            .padding(.horizontal, 10)
+            .padding(.bottom, 8)
         }
     }
 

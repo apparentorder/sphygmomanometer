@@ -34,6 +34,10 @@ struct ChartPaneView: View {
                 Spacer()
                 VStack(alignment: .trailing, spacing: 6) {
                     HStack(alignment: .center, spacing: 12) {
+                        if model.isRefreshingChart {
+                            ProgressView()
+                                .controlSize(.small)
+                        }
                         CostBadge(model: model)
                         refreshButton
                     }
@@ -99,15 +103,15 @@ struct ChartPaneView: View {
                 ChartErrorView(message: "The selected window has no datapoints.")
             }
         case .loading:
-            LoadingChartView()
+            if model.series.isEmpty {
+                LoadingChartView()
+            } else {
+                chartSurface
+            }
         case .failed(let message):
             ChartErrorView(message: message)
         case .loaded:
-            SeriesChartView(series: model.series)
-                .padding(12)
-                .background(InstrumentTheme.slateRaised.opacity(0.65))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(InstrumentTheme.hairline, lineWidth: 1))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+            chartSurface
                 .opacity(chartVisible || !animateChart ? 1 : 0)
                 .scaleEffect(chartVisible || !animateChart ? 1 : 0.985)
                 .onAppear {
@@ -119,14 +123,30 @@ struct ChartPaneView: View {
                         chartVisible = true
                     }
                 }
-                .onChange(of: model.chartEpoch) {
-                    guard animateChart else { return }
-                    chartVisible = false
-                    withAnimation(.easeOut(duration: 0.45)) {
-                        chartVisible = true
-                    }
-                }
         }
+    }
+
+    private var chartSurface: some View {
+        SeriesChartView(series: model.series)
+            .padding(12)
+            .background(InstrumentTheme.slateRaised.opacity(0.65))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(InstrumentTheme.hairline, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .overlay(alignment: .topTrailing) {
+                if model.isRefreshingChart {
+                    ProgressView()
+                        .controlSize(.small)
+                        .padding(10)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if let message = model.refreshMessage {
+                    Text(message)
+                        .font(InstrumentTheme.caption)
+                        .foregroundStyle(InstrumentTheme.cuff)
+                        .padding(8)
+                }
+            }
     }
 
     static func formatY(_ value: Double) -> String {

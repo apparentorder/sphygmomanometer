@@ -4,6 +4,7 @@ import Foundation
 public final class BloodCloudWatchClient: CloudWatchClient, @unchecked Sendable {
     public let session: ClientSession
     private let library: SphygmoLibrary
+    private let queue = DispatchQueue(label: "app.sphygmomanometer.ffi")
     private let lock = NSLock()
     private var handle: UInt64 = 0
     private var openedProfile = ""
@@ -27,7 +28,7 @@ public final class BloodCloudWatchClient: CloudWatchClient, @unchecked Sendable 
     }
 
     public func listProfiles() async throws -> [AwsProfile] {
-        try BloodFFIJSON.profiles(library.listProfiles())
+        try await ffi { try BloodFFIJSON.profiles(self.library.listProfiles()) }
     }
 
     public func listRegions() -> [AwsRegion] {
@@ -35,47 +36,69 @@ public final class BloodCloudWatchClient: CloudWatchClient, @unchecked Sendable 
     }
 
     public func listMetrics(filter: MetricFilter) async throws -> [MetricDescriptor] {
-        let sessionHandle = try openSession()
-        var request: [String: String] = [:]
-        if let namespace = filter.namespace, !namespace.isEmpty { request["namespace"] = namespace }
-        if let search = filter.search, !search.isEmpty { request["query"] = search }
-        let payload = try library.listMetrics(
-            session: sessionHandle,
-            request: try JSONEncoder().encode(request),
-            profile: session.profileName
-        )
-        return try BloodFFIJSON.metrics(payload)
+        try await ffi {
+            let sessionHandle = try self.openSession()
+            var request: [String: String] = [:]
+            if let namespace = filter.namespace, !namespace.isEmpty { request["namespace"] = namespace }
+            if let search = filter.search, !search.isEmpty { request["query"] = search }
+            let payload = try self.library.listMetrics(
+                session: sessionHandle,
+                request: try JSONEncoder().encode(request),
+                profile: self.session.profileName
+            )
+            return try BloodFFIJSON.metrics(payload)
+        }
     }
 
     public func getMetricData(query: MetricDataQueryRequest) async throws -> MetricDataResponse {
-        let sessionHandle = try openSession()
-        let payload = try library.getMetricData(
-            session: sessionHandle,
-            request: try BloodFFIJSON.encodeMetricData(query),
-            profile: session.profileName
-        )
-        return try BloodFFIJSON.metricData(payload)
+        try await ffi {
+            let sessionHandle = try self.openSession()
+            let payload = try self.library.getMetricData(
+                session: sessionHandle,
+                request: try BloodFFIJSON.encodeMetricData(query),
+                profile: self.session.profileName
+            )
+            return try BloodFFIJSON.metricData(payload)
+        }
     }
 
     public func listDashboards() async throws -> [CloudWatchDashboardEntry] {
-        let sessionHandle = try openSession()
-        let payload = try library.listDashboards(session: sessionHandle, profile: session.profileName)
-        return try BloodFFIJSON.dashboards(payload)
+        try await ffi {
+            let sessionHandle = try self.openSession()
+            let payload = try self.library.listDashboards(session: sessionHandle, profile: self.session.profileName)
+            return try BloodFFIJSON.dashboards(payload)
+        }
     }
 
     public func getDashboard(name: String) async throws -> CloudWatchDashboardDocument {
-        let sessionHandle = try openSession()
-        let payload = try library.getDashboard(
-            session: sessionHandle,
-            request: try JSONEncoder().encode(["name": name]),
-            profile: session.profileName
-        )
-        return try BloodFFIJSON.dashboard(payload)
+        try await ffi {
+            let sessionHandle = try self.openSession()
+            let payload = try self.library.getDashboard(
+                session: sessionHandle,
+                request: try JSONEncoder().encode(["name": name]),
+                profile: self.session.profileName
+            )
+            return try BloodFFIJSON.dashboard(payload)
+        }
     }
 
     public func refreshCredentials() async throws {
-        let sessionHandle = try openSession()
-        try library.sessionRefresh(sessionHandle, profile: session.profileName)
+        try await ffi {
+            let sessionHandle = try self.openSession()
+            try self.library.sessionRefresh(sessionHandle, profile: self.session.profileName)
+        }
+    }
+
+    private func ffi<T: Sendable>(_ body: @escaping @Sendable () throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { continuation in
+            queue.async {
+                do {
+                    continuation.resume(returning: try body())
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
     }
 
     private func openSession() throws -> UInt64 {

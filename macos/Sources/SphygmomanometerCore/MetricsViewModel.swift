@@ -58,7 +58,10 @@ public final class MetricsViewModel {
     public var series: [MetricSeries] = []
     public var catalogState: MetricsLoadState = .idle
     public var chartState: MetricsLoadState = .idle
+    public var isRefreshingChart = false
+    public var isRefreshingDashboard = false
     public var credentialMessage: String?
+    public var refreshMessage: String?
     public var chartEpoch: Int = 0
     public var selectedDashboardID: String?
     public var dashboardTab: DashboardTab = .builtIn
@@ -263,6 +266,8 @@ public final class MetricsViewModel {
         openedCloudWatchDashboard = nil
         focusedDashboardPanelID = nil
         visibleDashboardPanelIDs = []
+        dashboardPanels = []
+        dashboardState = .idle
         await refreshDashboard()
     }
 
@@ -271,6 +276,7 @@ public final class MetricsViewModel {
         selectedDashboardID = CloudWatchDashboardParser.dashboardID(name: name)
         focusedDashboardPanelID = nil
         visibleDashboardPanelIDs = []
+        dashboardPanels = []
         dashboardState = .loading
         do {
             let document = try await client.getDashboard(name: name)
@@ -329,10 +335,17 @@ public final class MetricsViewModel {
         guard !selectedMetrics.isEmpty else {
             series = []
             chartState = .empty
+            isRefreshingChart = false
             return
         }
-        chartState = .loading
+        let keepShowing = !series.isEmpty && (chartState == .loaded || chartState == .empty)
+        if keepShowing {
+            isRefreshingChart = true
+        } else {
+            chartState = .loading
+        }
         credentialMessage = nil
+        refreshMessage = nil
         do {
             let query = makeQuery()
             recordMetricRequests(query.queries.count)
@@ -340,7 +353,9 @@ public final class MetricsViewModel {
             series = response.series
             chartState = series.allSatisfy(\.datapoints.isEmpty) ? .empty : .loaded
             chartEpoch += 1
+            isRefreshingChart = false
         } catch {
+            isRefreshingChart = false
             handle(error, catalog: false)
         }
     }
@@ -378,14 +393,19 @@ public final class MetricsViewModel {
     public func refreshDashboard(visibleOnly: Bool = false) async {
         guard let dashboard = selectedDashboard else { return }
         let refreshingVisible = visibleOnly && !visibleDashboardPanelIDs.isEmpty && !dashboardPanels.isEmpty
-        if !refreshingVisible {
+        let keepShowing = !dashboardPanels.isEmpty && (dashboardState == .loaded || dashboardState == .empty)
+        if keepShowing {
+            isRefreshingDashboard = true
+        } else if !refreshingVisible {
             dashboardState = .loading
         }
         credentialMessage = nil
+        refreshMessage = nil
         lastMetricRequests = 0
         var panels: [DashboardPanelResult] = refreshingVisible ? dashboardPanels : []
         var issued = 0
         do {
+            var pending: [(panel: DashboardPanel, planned: [DashboardPanelQuery])] = []
             for panel in dashboard.panels {
                 if refreshingVisible && !visibleDashboardPanelIDs.contains(panel.id) {
                     continue
@@ -419,27 +439,47 @@ public final class MetricsViewModel {
                     )
                     continue
                 }
-                var series: [MetricSeries] = []
-                var panelRequests = 0
-                for chunk in planned.chunked(into: 500) {
-                    let query = metricRequest(for: chunk)
-                    panelRequests += query.queries.count
-                    let response = try await client.getMetricData(query: query)
-                    series.append(contentsOf: labeled(response.series, queries: query.queries, planned: chunk))
+                pending.append((panel, planned))
+            }
+
+            var flat: [(panelID: String, query: DashboardPanelQuery)] = []
+            for item in pending {
+                for query in item.planned {
+                    flat.append((item.panel.id, query))
                 }
-                issued += panelRequests
+            }
+            var seriesByPanel: [String: [MetricSeries]] = [:]
+            var requestsByPanel: [String: Int] = [:]
+            for chunk in flat.chunked(into: 500) {
+                let planned = chunk.map(\.query)
+                let query = metricRequest(for: planned)
+                issued += query.queries.count
+                let response = try await client.getMetricData(query: query)
+                let labeledSeries = labeled(response.series, queries: query.queries, planned: planned)
+                for (index, item) in chunk.enumerated() {
+                    requestsByPanel[item.panelID, default: 0] += 1
+                    let queryID = query.queries[index].id
+                    if let series = labeledSeries.first(where: { $0.id == queryID }) {
+                        seriesByPanel[item.panelID, default: []].append(series)
+                    }
+                }
+            }
+            for item in pending {
+                let series = seriesByPanel[item.panel.id] ?? []
                 let empty = series.allSatisfy(\.datapoints.isEmpty)
-                let result = DashboardPanelResult(
-                    id: panel.id,
-                    title: panel.title,
-                    statistic: panel.statistic,
-                    statisticTitle: panel.statisticTitle,
-                    series: series,
-                    state: empty ? .empty : .loaded,
-                    metricRequests: panelRequests,
-                    note: panel.unsupportedNote
+                store(
+                    DashboardPanelResult(
+                        id: item.panel.id,
+                        title: item.panel.title,
+                        statistic: item.panel.statistic,
+                        statisticTitle: item.panel.statisticTitle,
+                        series: series,
+                        state: empty ? .empty : .loaded,
+                        metricRequests: requestsByPanel[item.panel.id] ?? 0,
+                        note: item.panel.unsupportedNote
+                    ),
+                    in: &panels
                 )
-                store(result, in: &panels)
             }
             if !refreshingVisible {
                 // Keep the definition order when a full refresh rebuilds the panel list.
@@ -452,12 +492,22 @@ public final class MetricsViewModel {
             sessionMetricRequests += issued
             dashboardState = panels.contains { $0.state == .loaded } ? .loaded : .empty
             chartEpoch += 1
+            isRefreshingDashboard = false
         } catch {
+            isRefreshingDashboard = false
             dashboardPanels = panels
             lastMetricRequests = issued
             sessionMetricRequests += issued
-            handle(error, catalog: false)
-            dashboardState = .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+            let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            if keepShowing {
+                refreshMessage = message
+                if let clientError = error as? CloudWatchClientError, case .credentialsExpired = clientError {
+                    credentialMessage = clientError.localizedDescription
+                }
+            } else {
+                handle(error, catalog: false)
+                dashboardState = .failed(message)
+            }
         }
     }
 
@@ -528,6 +578,8 @@ public final class MetricsViewModel {
         let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         if catalog {
             catalogState = .failed(message)
+        } else if !series.isEmpty && (chartState == .loaded || chartState == .empty) {
+            refreshMessage = message
         } else {
             chartState = .failed(message)
         }
