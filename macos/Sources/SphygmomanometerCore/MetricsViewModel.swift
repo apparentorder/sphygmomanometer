@@ -138,6 +138,14 @@ public final class MetricsViewModel {
         filteredMetrics.filter { $0.namespace == namespace }
     }
 
+    public func metricGroups(in namespace: String) -> [MetricCatalogGroup] {
+        let grouped = Dictionary(grouping: metrics(in: namespace), by: \.name)
+        return grouped.keys.sorted().map { name in
+            let series = (grouped[name] ?? []).sorted { $0.dimensionSummary < $1.dimensionSummary }
+            return MetricCatalogGroup(namespace: namespace, metricName: name, metrics: series)
+        }
+    }
+
     public func bootstrap() async {
         catalogState = .loading
         do {

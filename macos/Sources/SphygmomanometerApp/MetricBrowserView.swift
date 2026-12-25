@@ -4,6 +4,7 @@ import SphygmomanometerCore
 struct MetricBrowserView: View {
     @Bindable var model: MetricsViewModel
     var plainCatalog: Bool = false
+    @State private var expandedNamespaces: Set<String> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -195,64 +196,110 @@ struct MetricBrowserView: View {
                 .padding(14)
             Spacer()
         default:
-            if plainCatalog {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(model.namespaces, id: \.self) { namespace in
-                            Text(namespace)
-                                .font(InstrumentTheme.caption)
-                                .foregroundStyle(InstrumentTheme.tealBright)
-                            ForEach(model.metrics(in: namespace)) { metric in
-                                metricRow(metric)
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 12)
-                }
-            } else {
-                List {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 1) {
                     ForEach(model.namespaces, id: \.self) { namespace in
-                        Section(namespace) {
-                            ForEach(model.metrics(in: namespace)) { metric in
-                                metricRow(metric)
-                            }
-                        }
+                        namespaceBlock(namespace)
                     }
                 }
-                .listStyle(.sidebar)
-                .scrollContentBackground(.hidden)
+                .padding(.horizontal, 10)
+                .padding(.bottom, 8)
             }
         }
     }
 
-    private func metricRow(_ metric: MetricDescriptor) -> some View {
+    private var filterActive: Bool {
+        !model.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func namespaceIsExpanded(_ namespace: String) -> Bool {
+        plainCatalog || filterActive || expandedNamespaces.contains(namespace)
+    }
+
+    private func namespaceBlock(_ namespace: String) -> some View {
+        let expanded = namespaceIsExpanded(namespace)
+        let groups = model.metricGroups(in: namespace)
+        let count = groups.reduce(0) { $0 + $1.metrics.count }
+        return VStack(alignment: .leading, spacing: 1) {
+            Button {
+                guard !plainCatalog, !filterActive else { return }
+                if expandedNamespaces.contains(namespace) {
+                    expandedNamespaces.remove(namespace)
+                } else {
+                    expandedNamespaces.insert(namespace)
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(InstrumentTheme.inkMuted)
+                        .frame(width: 10)
+                    Text(namespace)
+                        .font(InstrumentTheme.caption)
+                        .foregroundStyle(InstrumentTheme.tealBright)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text("\(count)")
+                        .font(InstrumentTheme.caption)
+                        .foregroundStyle(InstrumentTheme.inkMuted)
+                }
+                .padding(.horizontal, 4)
+                .padding(.vertical, 2)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(plainCatalog)
+
+            if expanded {
+                ForEach(groups) { group in
+                    metricGroup(group)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func metricGroup(_ group: MetricCatalogGroup) -> some View {
+        if group.hasDimensions {
+            Text(group.metricName)
+                .font(InstrumentTheme.caption)
+                .foregroundStyle(InstrumentTheme.ink)
+                .lineLimit(1)
+                .padding(.leading, 18)
+                .padding(.vertical, 1)
+            ForEach(group.metrics) { metric in
+                metricRow(metric, label: group.rowLabel(for: metric), indented: true)
+            }
+        } else {
+            ForEach(group.metrics) { metric in
+                metricRow(metric, label: group.metricName, indented: false)
+            }
+        }
+    }
+
+    private func metricRow(_ metric: MetricDescriptor, label: String, indented: Bool) -> some View {
         let selected = model.selectedMetricIDs.contains(metric.id)
         return Button {
-            withAnimation(.easeInOut(duration: 0.18)) {
-                model.toggleMetric(metric)
-            }
+            model.toggleMetric(metric)
             Task { await model.refreshChart() }
         } label: {
-            HStack(alignment: .top, spacing: 8) {
-                Image(systemName: selected ? "checkmark.square.fill" : "square")
-                    .foregroundStyle(selected ? InstrumentTheme.tealBright : InstrumentTheme.inkMuted)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(metric.name)
-                        .font(InstrumentTheme.body)
-                        .foregroundStyle(InstrumentTheme.ink)
-                    Text(metric.dimensionSummary)
-                        .font(InstrumentTheme.mono)
-                        .foregroundStyle(InstrumentTheme.inkMuted)
-                        .lineLimit(2)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.vertical, 3)
-            .padding(.horizontal, 4)
-            .background(selected ? InstrumentTheme.teal.opacity(0.18) : Color.clear)
-            .clipShape(RoundedRectangle(cornerRadius: 4))
+            Text(label)
+                .font(InstrumentTheme.mono)
+                .foregroundStyle(selected ? InstrumentTheme.tealBright : InstrumentTheme.ink)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, indented ? 18 : 4)
+                .padding(.trailing, 4)
+                .padding(.vertical, 1)
+                .background(selected ? InstrumentTheme.teal.opacity(0.18) : Color.clear)
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(metric.name + (metric.dimensionSummary.isEmpty ? "" : ", \(metric.dimensionSummary)"))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .help(metric.dimensionSummary.isEmpty ? metric.name : "\(metric.name) \(metric.dimensionSummary)")
     }
 
     private var profileBinding: Binding<String?> {

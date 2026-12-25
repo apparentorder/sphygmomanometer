@@ -70,6 +70,36 @@ public struct MetricDescriptor: Hashable, Identifiable, Codable, Sendable {
     }
 }
 
+public struct MetricCatalogGroup: Hashable, Sendable, Identifiable {
+    public var namespace: String
+    public var metricName: String
+    public var metrics: [MetricDescriptor]
+
+    public var id: String { "\(namespace)|\(metricName)" }
+
+    public var hasDimensions: Bool {
+        metrics.contains { !$0.dimensions.isEmpty }
+    }
+
+    public init(namespace: String, metricName: String, metrics: [MetricDescriptor]) {
+        self.namespace = namespace
+        self.metricName = metricName
+        self.metrics = metrics
+    }
+
+    public func rowLabel(for metric: MetricDescriptor) -> String {
+        let dims = metric.dimensions.sorted { $0.name < $1.name }
+        if dims.isEmpty { return "no dimensions" }
+        let keySets = Set(metrics.map { groupMetric in
+            groupMetric.dimensions.map(\.name).sorted()
+        })
+        if keySets.count == 1 {
+            return dims.map(\.value).joined(separator: ", ")
+        }
+        return dims.map { "\($0.name)=\($0.value)" }.joined(separator: ", ")
+    }
+}
+
 public enum Statistic: String, Codable, Sendable, CaseIterable, Hashable {
     case average
     case sum

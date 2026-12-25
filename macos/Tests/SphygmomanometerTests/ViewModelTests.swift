@@ -24,6 +24,15 @@ final class ViewModelTests: XCTestCase {
         XCTAssertTrue(model.regions.contains { $0.id.hasPrefix("eusc-") })
     }
 
+    func testMetricGroupsShareDimensionValues() async throws {
+        let (model, _, _) = makeModel()
+        await model.bootstrap()
+        let groups = model.metricGroups(in: "AWS/EC2")
+        let cpu = try XCTUnwrap(groups.first { $0.metricName == "CPUUtilization" })
+        XCTAssertEqual(cpu.metrics.count, 2)
+        XCTAssertEqual(cpu.metrics.map { cpu.rowLabel(for: $0) }, ["i-0a1b2c3d4e5f", "i-0f9e8d7c6b5a"])
+    }
+
     func testSearchFiltersInstantly() async {
         let (model, _, _) = makeModel()
         await model.bootstrap()
