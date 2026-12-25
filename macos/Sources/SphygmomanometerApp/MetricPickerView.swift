@@ -88,6 +88,7 @@ struct MetricPickerView: View {
         let dimensionKeys = MetricTableColumns.dimensionKeys(for: rows)
         return VStack(spacing: 0) {
             header(dimensionKeys: dimensionKeys)
+                .fixedSize(horizontal: false, vertical: true)
             if rows.isEmpty {
                 Text("No metrics match.")
                     .font(InstrumentTheme.caption)
@@ -102,6 +103,7 @@ struct MetricPickerView: View {
                         }
                     }
                 }
+                .frame(maxHeight: .infinity)
             }
         }
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(InstrumentTheme.hairline, lineWidth: 1))
@@ -154,6 +156,7 @@ struct MetricPickerView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .fixedSize(horizontal: false, vertical: true)
         .disabled(snapshotLayout)
     }
 
