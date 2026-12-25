@@ -162,7 +162,7 @@ struct SeriesChartView: View {
         }
     }
 
-    static func nearestPoint(in series: MetricSeries, to date: Date) -> Datapoint? {
+    nonisolated static func nearestPoint(in series: MetricSeries, to date: Date) -> Datapoint? {
         series.datapoints.min(by: {
             abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date))
         })
