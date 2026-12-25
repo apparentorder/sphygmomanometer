@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 import SphygmomanometerCore
 
@@ -65,7 +64,7 @@ struct DashboardView: View {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                         ForEach(model.dashboardPanels) { panel in
-                            panelCard(panel, chartHeight: 150, opensOnClick: true)
+                            panelCard(panel, chartHeight: 188, opensOnClick: true)
                                 .onAppear { model.setPanelVisible(panel.id, visible: true) }
                                 .onDisappear { model.setPanelVisible(panel.id, visible: false) }
                         }
@@ -89,7 +88,7 @@ struct DashboardView: View {
                 .font(InstrumentTheme.caption)
                 .foregroundStyle(InstrumentTheme.accent)
             }
-            panelCard(panel, chartHeight: 420, opensOnClick: false)
+            panelCard(panel, chartHeight: 460, opensOnClick: false)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onAppear { model.setPanelVisible(panel.id, visible: true) }
@@ -119,8 +118,7 @@ struct DashboardView: View {
                     .foregroundStyle(InstrumentTheme.inkMuted)
                     .frame(maxWidth: .infinity, minHeight: chartHeight)
             } else {
-                panelChart(panel.series)
-                    .frame(height: chartHeight)
+                SeriesChartView(series: panel.series, plotHeight: chartHeight)
                 if let note = panel.note {
                     Text(note)
                         .font(InstrumentTheme.caption)
@@ -137,47 +135,14 @@ struct DashboardView: View {
 
         return Group {
             if opensOnClick && !snapshotLayout {
-                Button {
-                    model.focusDashboardPanel(panel.id)
-                } label: {
-                    card
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Open \(panel.title)")
+                card
+                    .onTapGesture {
+                        model.focusDashboardPanel(panel.id)
+                    }
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityLabel("Open \(panel.title)")
             } else {
                 card
-            }
-        }
-    }
-
-    private func panelChart(_ series: [MetricSeries]) -> some View {
-        Chart {
-            ForEach(Array(series.enumerated()), id: \.element.id) { index, item in
-                ForEach(item.datapoints) { point in
-                    LineMark(
-                        x: .value("Time", point.timestamp),
-                        y: .value("Value", point.value)
-                    )
-                    .foregroundStyle(by: .value("Series", item.label))
-                    .interpolationMethod(.catmullRom)
-                    .lineStyle(StrokeStyle(lineWidth: 2))
-                }
-                .foregroundStyle(InstrumentTheme.trace[index % InstrumentTheme.trace.count])
-            }
-        }
-        .chartForegroundStyleScale(range: InstrumentTheme.trace)
-        .chartLegend(position: .bottom, alignment: .leading)
-        .chartYAxis {
-            AxisMarks(position: .leading) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                    .foregroundStyle(InstrumentTheme.hairline)
-                AxisValueLabel {
-                    if let number = value.as(Double.self) {
-                        Text(ChartPaneView.formatY(number))
-                            .font(InstrumentTheme.mono)
-                            .foregroundStyle(InstrumentTheme.inkMuted)
-                    }
-                }
             }
         }
     }

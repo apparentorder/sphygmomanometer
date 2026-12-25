@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 import SphygmomanometerCore
 
@@ -6,7 +5,6 @@ struct ChartPaneView: View {
     @Bindable var model: MetricsViewModel
     var animateChart: Bool = true
     var snapshotLayout: Bool = false
-    @State private var hoverDate: Date?
     @State private var chartVisible = false
 
     var body: some View {
@@ -105,7 +103,11 @@ struct ChartPaneView: View {
         case .failed(let message):
             ChartErrorView(message: message)
         case .loaded:
-            metricChart
+            SeriesChartView(series: model.series)
+                .padding(12)
+                .background(InstrumentTheme.slateRaised.opacity(0.65))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(InstrumentTheme.hairline, lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 8))
                 .opacity(chartVisible || !animateChart ? 1 : 0)
                 .scaleEffect(chartVisible || !animateChart ? 1 : 0.985)
                 .onAppear {
@@ -125,105 +127,6 @@ struct ChartPaneView: View {
                     }
                 }
         }
-    }
-
-    private var metricChart: some View {
-        Chart {
-            ForEach(Array(model.series.enumerated()), id: \.element.id) { index, series in
-                ForEach(series.datapoints) { point in
-                    LineMark(
-                        x: .value("Time", point.timestamp),
-                        y: .value("Value", point.value)
-                    )
-                    .foregroundStyle(by: .value("Series", series.label))
-                    .interpolationMethod(.catmullRom)
-                    .lineStyle(StrokeStyle(lineWidth: 2))
-                }
-                .foregroundStyle(InstrumentTheme.trace[index % InstrumentTheme.trace.count])
-            }
-
-            if let hoverDate {
-                RuleMark(x: .value("Hover", hoverDate))
-                    .foregroundStyle(InstrumentTheme.accent.opacity(0.8))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                    .annotation(position: .top, alignment: .leading) {
-                        hoverTooltip(at: hoverDate)
-                    }
-            }
-        }
-        .chartForegroundStyleScale(range: InstrumentTheme.trace)
-        .chartLegend(position: .bottom, alignment: .leading)
-        .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 6)) { _ in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                    .foregroundStyle(InstrumentTheme.hairline)
-                AxisValueLabel()
-                    .foregroundStyle(InstrumentTheme.inkMuted)
-            }
-        }
-        .chartYAxis {
-            AxisMarks(position: .leading) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                    .foregroundStyle(InstrumentTheme.hairline)
-                AxisValueLabel {
-                    if let number = value.as(Double.self) {
-                        Text(Self.formatY(number))
-                            .font(InstrumentTheme.mono)
-                            .foregroundStyle(InstrumentTheme.inkMuted)
-                    }
-                }
-            }
-        }
-        .chartOverlay { proxy in
-            GeometryReader { geometry in
-                Rectangle()
-                    .fill(.clear)
-                    .contentShape(Rectangle())
-                    .onContinuousHover { phase in
-                        switch phase {
-                        case .active(let location):
-                            hoverDate = dateAtHover(location, proxy: proxy, geometry: geometry)
-                        case .ended:
-                            hoverDate = nil
-                        }
-                    }
-            }
-        }
-        .padding(12)
-        .background(InstrumentTheme.slateRaised.opacity(0.65))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(InstrumentTheme.hairline, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-    }
-
-    private func hoverTooltip(at date: Date) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(date.formatted(date: .omitted, time: .standard))
-                .font(InstrumentTheme.caption)
-                .foregroundStyle(InstrumentTheme.ink)
-            ForEach(model.series) { series in
-                if let value = nearestValue(in: series, to: date) {
-                    Text("\(series.label): \(Self.formatY(value))")
-                        .font(InstrumentTheme.mono)
-                        .foregroundStyle(InstrumentTheme.ink)
-                }
-            }
-        }
-        .padding(8)
-        .background(InstrumentTheme.slate.opacity(0.92))
-        .overlay(RoundedRectangle(cornerRadius: 4).stroke(InstrumentTheme.hairline, lineWidth: 1))
-    }
-
-    private func dateAtHover(_ location: CGPoint, proxy: ChartProxy, geometry: GeometryProxy) -> Date? {
-        guard let plotFrame = proxy.plotFrame else { return nil }
-        let origin = geometry[plotFrame].origin
-        let x = location.x - origin.x
-        return proxy.value(atX: x)
-    }
-
-    private func nearestValue(in series: MetricSeries, to date: Date) -> Double? {
-        series.datapoints.min(by: {
-            abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date))
-        })?.value
     }
 
     static func formatY(_ value: Double) -> String {
