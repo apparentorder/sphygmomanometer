@@ -82,7 +82,7 @@ struct ChartPaneView: View {
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
                     .background(InstrumentTheme.panel)
-                    .overlay(Capsule().stroke(InstrumentTheme.teal.opacity(0.4), lineWidth: 1))
+                    .overlay(Capsule().stroke(InstrumentTheme.accent.opacity(0.4), lineWidth: 1))
                     .clipShape(Capsule())
                     .foregroundStyle(InstrumentTheme.ink)
                 }
@@ -144,7 +144,7 @@ struct ChartPaneView: View {
 
             if let hoverDate {
                 RuleMark(x: .value("Hover", hoverDate))
-                    .foregroundStyle(InstrumentTheme.ink.opacity(0.35))
+                    .foregroundStyle(InstrumentTheme.accent.opacity(0.8))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
                     .annotation(position: .top, alignment: .leading) {
                         hoverTooltip(at: hoverDate)
@@ -204,7 +204,7 @@ struct ChartPaneView: View {
                 if let value = nearestValue(in: series, to: date) {
                     Text("\(series.label): \(Self.formatY(value))")
                         .font(InstrumentTheme.mono)
-                        .foregroundStyle(InstrumentTheme.tealBright)
+                        .foregroundStyle(InstrumentTheme.ink)
                 }
             }
         }
@@ -243,7 +243,7 @@ struct ChartPaneView: View {
                 .font(InstrumentTheme.body)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .background(InstrumentTheme.teal)
+                .background(InstrumentTheme.accent)
                 .foregroundStyle(InstrumentTheme.slate)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
         } else {
@@ -252,7 +252,7 @@ struct ChartPaneView: View {
             }
             .keyboardShortcut("r", modifiers: [.command])
             .buttonStyle(.borderedProminent)
-            .tint(InstrumentTheme.teal)
+            .tint(InstrumentTheme.accent)
         }
     }
 

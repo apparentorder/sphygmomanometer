@@ -13,7 +13,7 @@ struct WelcomeView: View {
                 .foregroundStyle(InstrumentTheme.inkMuted)
             Text("Choose a namespace, tick one or more metrics, then Refresh.")
                 .font(InstrumentTheme.caption)
-                .foregroundStyle(InstrumentTheme.tealBright)
+                .foregroundStyle(InstrumentTheme.accent)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(32)
@@ -27,10 +27,10 @@ struct CuffMark: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(InstrumentTheme.teal.opacity(0.25), lineWidth: 10)
+                .stroke(InstrumentTheme.accent.opacity(0.25), lineWidth: 10)
             Circle()
                 .trim(from: 0.08, to: 0.78)
-                .stroke(InstrumentTheme.tealBright, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                .stroke(InstrumentTheme.accent, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                 .rotationEffect(.degrees(pulse && pulsing ? 18 : 0))
             Capsule()
                 .fill(InstrumentTheme.amber.opacity(0.9))

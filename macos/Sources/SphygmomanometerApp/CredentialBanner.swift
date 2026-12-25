@@ -22,7 +22,7 @@ struct CredentialBanner: View {
                     Task { await model.refreshCredentials() }
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(InstrumentTheme.teal)
+                .tint(InstrumentTheme.accent)
             }
             .padding(12)
             .background(InstrumentTheme.panel)

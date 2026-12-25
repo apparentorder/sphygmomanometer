@@ -29,10 +29,10 @@ struct PeriodPicker: View {
             .foregroundStyle(selected ? InstrumentTheme.slate : InstrumentTheme.ink)
             .padding(.horizontal, 7)
             .padding(.vertical, 4)
-            .background(selected ? InstrumentTheme.tealBright : InstrumentTheme.slate)
+            .background(selected ? InstrumentTheme.accent : InstrumentTheme.slate)
             .overlay {
                 RoundedRectangle(cornerRadius: 4)
-                    .stroke(autoMarked ? InstrumentTheme.amber : Color.clear, lineWidth: 1.5)
+                    .stroke(autoMarked ? InstrumentTheme.accent : Color.clear, lineWidth: 1.5)
             }
             .clipShape(RoundedRectangle(cornerRadius: 4))
             .contentShape(Rectangle())

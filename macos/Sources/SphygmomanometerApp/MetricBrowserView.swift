@@ -69,7 +69,7 @@ struct MetricBrowserView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Dashboards")
                 .font(InstrumentTheme.caption)
-                .foregroundStyle(InstrumentTheme.tealBright)
+                .foregroundStyle(InstrumentTheme.inkMuted)
             dashboardButton(title: "Metrics", selected: model.selectedDashboardID == nil) {
                 model.showMetrics()
             }
@@ -97,10 +97,10 @@ struct MetricBrowserView: View {
                 } label: {
                     Text(tab.title)
                         .font(InstrumentTheme.caption)
-                        .foregroundStyle(selected ? InstrumentTheme.tealBright : InstrumentTheme.inkMuted)
+                        .foregroundStyle(selected ? InstrumentTheme.accent : InstrumentTheme.inkMuted)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 4)
-                        .background(selected ? InstrumentTheme.teal.opacity(0.18) : Color.clear)
+                        .background(selected ? InstrumentTheme.accent.opacity(0.18) : Color.clear)
                         .clipShape(RoundedRectangle(cornerRadius: 4))
                         .contentShape(Rectangle())
                 }
@@ -144,11 +144,11 @@ struct MetricBrowserView: View {
         Button(action: action) {
             Text(title)
                 .font(InstrumentTheme.body)
-                .foregroundStyle(selected ? InstrumentTheme.tealBright : InstrumentTheme.ink)
+                .foregroundStyle(selected ? InstrumentTheme.accent : InstrumentTheme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(selected ? InstrumentTheme.teal.opacity(0.18) : Color.clear)
+                .background(selected ? InstrumentTheme.accent.opacity(0.18) : Color.clear)
                 .clipShape(RoundedRectangle(cornerRadius: 4))
                 .contentShape(Rectangle())
         }
@@ -239,7 +239,7 @@ struct MetricBrowserView: View {
                         .frame(width: 10)
                     Text(namespace)
                         .font(InstrumentTheme.caption)
-                        .foregroundStyle(InstrumentTheme.tealBright)
+                        .foregroundStyle(InstrumentTheme.inkMuted)
                         .lineLimit(1)
                     Spacer(minLength: 0)
                     Text("\(count)")
@@ -288,14 +288,14 @@ struct MetricBrowserView: View {
         } label: {
             Text(label)
                 .font(InstrumentTheme.mono)
-                .foregroundStyle(selected ? InstrumentTheme.tealBright : InstrumentTheme.ink)
+                .foregroundStyle(selected ? InstrumentTheme.accent : InstrumentTheme.ink)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, indented ? 18 : 4)
                 .padding(.trailing, 4)
                 .padding(.vertical, 1)
-                .background(selected ? InstrumentTheme.teal.opacity(0.18) : Color.clear)
+                .background(selected ? InstrumentTheme.accent.opacity(0.18) : Color.clear)
                 .clipShape(RoundedRectangle(cornerRadius: 4))
                 .contentShape(Rectangle())
         }

@@ -24,7 +24,7 @@ struct TimeRangePicker: View {
             .foregroundStyle(selected ? InstrumentTheme.slate : InstrumentTheme.ink)
             .padding(.horizontal, 7)
             .padding(.vertical, 4)
-            .background(selected ? InstrumentTheme.tealBright : InstrumentTheme.slate)
+            .background(selected ? InstrumentTheme.accent : InstrumentTheme.slate)
             .clipShape(RoundedRectangle(cornerRadius: 4))
             .contentShape(Rectangle())
 

@@ -80,14 +80,14 @@ struct DashboardView: View {
             if snapshotLayout {
                 Text("All panels")
                     .font(InstrumentTheme.caption)
-                    .foregroundStyle(InstrumentTheme.tealBright)
+                    .foregroundStyle(InstrumentTheme.accent)
             } else {
                 Button("All panels") {
                     model.clearFocusedDashboardPanel()
                 }
                 .buttonStyle(.plain)
                 .font(InstrumentTheme.caption)
-                .foregroundStyle(InstrumentTheme.tealBright)
+                .foregroundStyle(InstrumentTheme.accent)
             }
             panelCard(panel, chartHeight: 420, opensOnClick: false)
         }
@@ -189,7 +189,7 @@ struct DashboardView: View {
                 .font(InstrumentTheme.body)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .background(InstrumentTheme.teal)
+                .background(InstrumentTheme.accent)
                 .foregroundStyle(InstrumentTheme.slate)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
         } else {
@@ -198,7 +198,7 @@ struct DashboardView: View {
             }
             .keyboardShortcut("r", modifiers: [.command])
             .buttonStyle(.borderedProminent)
-            .tint(InstrumentTheme.teal)
+            .tint(InstrumentTheme.accent)
         }
     }
 
