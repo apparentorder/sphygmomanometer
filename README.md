@@ -27,6 +27,7 @@ scripts/        install, Linux gate, macOS build helpers
   (statistic, single-click period and range presets), Swift Charts multi-series graph.
   The metric list groups series under each metric name, shows one truncated line per
   series, and starts each namespace collapsed. A filter expands the matching namespaces.
+  Escape clears the metric filter. Refresh sits on the same row as the cost display.
   Previews and tests use `MockCloudWatchClient` (no live AWS).
 - **Period:** 1 min, 5 min, 15 min, 1 hour, 6h, 1d, and Auto. CloudWatch has no Auto
   period. This app chooses 1 min for ranges up to 1 day, 5 min up to 4 weeks,

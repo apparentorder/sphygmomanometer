@@ -28,28 +28,14 @@ struct DashboardView: View {
 
     private var queryBar: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
                 Spacer()
                 VStack(alignment: .trailing, spacing: 6) {
-                    CostBadge(model: model)
-                    RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
-                }
-
-                if snapshotLayout {
-                    Text("Refresh")
-                        .font(InstrumentTheme.body)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(InstrumentTheme.teal)
-                        .foregroundStyle(InstrumentTheme.slate)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
-                } else {
-                    Button("Refresh") {
-                        Task { await model.refreshDashboard() }
+                    HStack(alignment: .center, spacing: 12) {
+                        CostBadge(model: model)
+                        refreshButton
                     }
-                    .keyboardShortcut("r", modifiers: [.command])
-                    .buttonStyle(.borderedProminent)
-                    .tint(InstrumentTheme.teal)
+                    RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
                 }
             }
             PeriodPicker(model: model, snapshotLayout: snapshotLayout) {
@@ -193,6 +179,26 @@ struct DashboardView: View {
                     }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var refreshButton: some View {
+        if snapshotLayout {
+            Text("Refresh")
+                .font(InstrumentTheme.body)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(InstrumentTheme.teal)
+                .foregroundStyle(InstrumentTheme.slate)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+        } else {
+            Button("Refresh") {
+                Task { await model.refreshDashboard() }
+            }
+            .keyboardShortcut("r", modifiers: [.command])
+            .buttonStyle(.borderedProminent)
+            .tint(InstrumentTheme.teal)
         }
     }
 

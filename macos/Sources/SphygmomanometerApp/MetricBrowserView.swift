@@ -168,6 +168,9 @@ struct MetricBrowserView: View {
                     .textFieldStyle(.plain)
                     .font(InstrumentTheme.body)
                     .foregroundStyle(InstrumentTheme.ink)
+                    .onExitCommand {
+                        model.searchText = ""
+                    }
             }
         }
         .padding(8)
