@@ -51,5 +51,35 @@ final class BloodFFIDecodingTests: XCTestCase {
         XCTAssertNotNil(object?["startTime"] as? String)
         let metrics = object?["metrics"] as? [[String: Any]]
         XCTAssertEqual(metrics?.first?["metricName"] as? String, "CPUUtilization")
+        XCTAssertEqual(metrics?.first?["stat"] as? String, "Average")
+    }
+
+    func testEncodesEachMetricStatistic() throws {
+        let query = MetricDataQueryRequest(
+            startTime: Date(timeIntervalSince1970: 1_774_000_000),
+            endTime: Date(timeIntervalSince1970: 1_774_003_600),
+            queries: [
+                MetricQuery(
+                    id: "q0",
+                    namespace: "AWS/AuroraDSQL",
+                    metricName: "TotalTransactions",
+                    dimensions: [MetricDimension(name: "ClusterId", value: "dsql-ward")],
+                    stat: "Sum",
+                    period: 300
+                ),
+                MetricQuery(
+                    id: "q1",
+                    namespace: "AWS/AuroraDSQL",
+                    metricName: "ClusterStorageSize",
+                    dimensions: [MetricDimension(name: "ClusterId", value: "dsql-ward")],
+                    stat: "Average",
+                    period: 300
+                ),
+            ]
+        )
+        let data = try BloodFFIJSON.encodeMetricData(query)
+        let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let metrics = object?["metrics"] as? [[String: Any]]
+        XCTAssertEqual(metrics?.map { $0["stat"] as? String }, ["Sum", "Average"])
     }
 }

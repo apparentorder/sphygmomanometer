@@ -138,6 +138,7 @@ pub struct SelectedMetric {
     pub metric_name: str
     pub dimensions: Vec<aws.cloudwatch.Dimension> = []
     pub label: Option<str> = .None
+    pub stat: Option<str> = .None
 }
 
 /// CloudWatch GetMetricData accepts at most 500 queries per call.
@@ -192,6 +193,10 @@ pub fn build_get_metric_data(
                 message: "metric id `${m.id}` must start with a letter and use only letters, digits, and `_`",
             }
         }
+        let query_stat = match m.stat.clone() {
+            .Some(text) => Statistic.parse(text) ?? stat,
+            .None => stat,
+        }
         queries.push(aws.cloudwatch.MetricDataQuery {
             id: .Some(m.id.clone()),
             metric_stat: .Some(aws.cloudwatch.MetricStat {
@@ -201,7 +206,7 @@ pub fn build_get_metric_data(
                     dimensions: .Some(m.dimensions.clone()),
                 }),
                 period: .Some(period_secs),
-                stat: .Some(Statistic.wire(stat)),
+                stat: .Some(Statistic.wire(query_stat)),
             }),
             label: m.label.clone(),
             return_data: .Some(true),

@@ -70,6 +70,8 @@ pub struct JsonSelectedMetric {
     pub dimensions: Vec<JsonDimension> = []
     @std.Json(rename: "label", omit_empty: true)
     pub label: Option<str> = .None
+    @std.Json(rename: "stat", omit_empty: true)
+    pub stat: Option<str> = .None
 }
 
 @derive(std.Json, Default)
@@ -185,6 +187,7 @@ priv fn selected_from_json(m: JsonSelectedMetric) -> sphygmomanometer.query.Sele
         metric_name: m.metric_name.clone(),
         dimensions: dims,
         label: m.label.clone(),
+        stat: m.stat.clone(),
     }
 }
 

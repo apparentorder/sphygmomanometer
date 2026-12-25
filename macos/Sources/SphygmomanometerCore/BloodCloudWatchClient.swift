@@ -199,7 +199,8 @@ enum BloodFFIJSON {
                     id: $0.id,
                     namespace: $0.namespace,
                     metricName: $0.metricName,
-                    dimensions: $0.dimensions.map { FFIDimension(name: $0.name, value: $0.value) }
+                    dimensions: $0.dimensions.map { FFIDimension(name: $0.name, value: $0.value) },
+                    stat: $0.stat
                 )
             },
             statistic: statistic,
@@ -288,6 +289,7 @@ private struct FFISelectedMetric: Encodable {
     var namespace: String
     var metricName: String
     var dimensions: [FFIDimension]
+    var stat: String
 }
 
 private struct FFIMetricDataRequest: Encodable {
