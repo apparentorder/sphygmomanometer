@@ -20,7 +20,7 @@ import Foundation
 /// `sph_get_metric_data` request
 /// `{ "metrics": [{ "id", "namespace", "metricName", "dimensions", "label"? }],
 ///    "statistic": "Average"|"Sum"|"p95"|"Maximum", "period": "60"|"300"|"900"|"3600"|"auto",
-///    "preset"?: "15m"|"1h"|"6h"|"24h", "startTime"?, "endTime"? }` →
+///    "preset"?: "1h"|"3h"|"6h"|"12h"|"1d"|"3d"|"1w"|"4w"|"3mo"|"6mo", "startTime"?, "endTime"? }` →
 /// `{ "series": [{ "id", "label", "timestamps": [RFC3339], "values": [f64], "statusCode"? }] }`
 ///
 /// Session open/refresh return credential errors as status `2` with a message suitable for the

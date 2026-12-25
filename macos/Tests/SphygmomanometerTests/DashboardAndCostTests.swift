@@ -90,6 +90,40 @@ final class DashboardAndCostTests: XCTestCase {
         XCTAssertTrue(model.dashboardPanels.allSatisfy { !$0.series.isEmpty })
     }
 
+    func testFocusingDashboardPanelKeepsOnlyThatPanel() async {
+        let session = ClientSession()
+        let client = MockCloudWatchClient(session: session, expireSSO: false)
+        let model = MetricsViewModel(
+            client: client,
+            clock: FixedClock(now: FixtureAnchor.date),
+            session: session
+        )
+        await model.bootstrap()
+        await model.openDashboard("alb")
+        let panel = DashboardCatalog.alb.panels[1]
+        model.focusDashboardPanel(panel.id)
+        XCTAssertEqual(model.focusedDashboardPanelID, panel.id)
+        XCTAssertEqual(model.focusedDashboardPanel?.title, panel.title)
+        XCTAssertEqual(model.visibleDashboardPanelIDs, [panel.id])
+
+        model.clearFocusedDashboardPanel()
+        XCTAssertNil(model.focusedDashboardPanelID)
+
+        model.focusDashboardPanel(panel.id)
+        model.showMetrics()
+        XCTAssertNil(model.focusedDashboardPanelID)
+    }
+
+    func testRefreshIntervalsIncludeShortWindows() {
+        XCTAssertEqual(RefreshInterval.tenSeconds.seconds, 10)
+        XCTAssertEqual(RefreshInterval.thirtySeconds.seconds, 30)
+        XCTAssertEqual(RefreshInterval.oneMinute.seconds, 60)
+        XCTAssertEqual(
+            RefreshInterval.allCases.map(\.title),
+            ["Off", "10 sec", "30 sec", "1 min", "5 min", "15 min"]
+        )
+    }
+
     func testInactiveWindowSkipsAutoRefresh() async {
         let session = ClientSession()
         let client = MockCloudWatchClient(session: session, expireSSO: false)

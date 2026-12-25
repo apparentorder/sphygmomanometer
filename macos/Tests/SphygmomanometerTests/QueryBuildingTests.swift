@@ -9,16 +9,24 @@ final class QueryBuildingTests: XCTestCase {
         XCTAssertEqual(hour.end, now)
         XCTAssertEqual(hour.start, now.addingTimeInterval(-3600))
 
-        let day = QueryBuilder.bounds(for: .last24h, now: now)
+        let day = QueryBuilder.bounds(for: .last1d, now: now)
         XCTAssertEqual(day.start, now.addingTimeInterval(-86400))
+
+        let quarter = QueryBuilder.bounds(for: .last3mo, now: now)
+        XCTAssertEqual(quarter.start, now.addingTimeInterval(-90 * 86400))
+        XCTAssertEqual(TimeRange.presets.map(\.presetTitle), ["1h", "3h", "6h", "12h", "1d", "3d", "1w", "4w", "3mo", "6mo"])
     }
 
     func testAutoPeriodFollowsWindow() {
-        XCTAssertEqual(QueryBuilder.resolvedPeriod(.auto, range: .last15m, now: now), 60)
         XCTAssertEqual(QueryBuilder.resolvedPeriod(.auto, range: .last1h, now: now), 60)
         XCTAssertEqual(QueryBuilder.resolvedPeriod(.auto, range: .last6h, now: now), 300)
-        XCTAssertEqual(QueryBuilder.resolvedPeriod(.auto, range: .last24h, now: now), 900)
-        XCTAssertEqual(QueryBuilder.resolvedPeriod(.s300, range: .last24h, now: now), 300)
+        XCTAssertEqual(QueryBuilder.resolvedPeriod(.auto, range: .last12h, now: now), 300)
+        XCTAssertEqual(QueryBuilder.resolvedPeriod(.auto, range: .last1d, now: now), 900)
+        XCTAssertEqual(QueryBuilder.resolvedPeriod(.auto, range: .last4w, now: now), 900)
+        XCTAssertEqual(QueryBuilder.resolvedPeriod(.auto, range: .last6mo, now: now), 3600)
+        XCTAssertEqual(QueryBuilder.resolvedPeriod(.s60, range: .last4w, now: now), 300)
+        XCTAssertEqual(QueryBuilder.resolvedPeriod(.s60, range: .last6mo, now: now), 3600)
+        XCTAssertEqual(QueryBuilder.resolvedPeriod(.s300, range: .last1d, now: now), 300)
     }
 
     func testMakeRequestUsesSelectionAndStatistic() {

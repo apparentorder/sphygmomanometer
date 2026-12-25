@@ -11,12 +11,18 @@ public enum MetricsLoadState: Equatable, Hashable, Sendable {
 
 public enum RefreshInterval: String, CaseIterable, Hashable, Sendable {
     case off
+    case tenSeconds
+    case thirtySeconds
+    case oneMinute
     case fiveMinutes
     case fifteenMinutes
 
     public var title: String {
         switch self {
         case .off: "Off"
+        case .tenSeconds: "10 sec"
+        case .thirtySeconds: "30 sec"
+        case .oneMinute: "1 min"
         case .fiveMinutes: "5 min"
         case .fifteenMinutes: "15 min"
         }
@@ -25,6 +31,9 @@ public enum RefreshInterval: String, CaseIterable, Hashable, Sendable {
     public var seconds: Int? {
         switch self {
         case .off: nil
+        case .tenSeconds: 10
+        case .thirtySeconds: 30
+        case .oneMinute: 60
         case .fiveMinutes: 5 * 60
         case .fifteenMinutes: 15 * 60
         }
@@ -52,6 +61,7 @@ public final class MetricsViewModel {
     public var credentialMessage: String?
     public var chartEpoch: Int = 0
     public var selectedDashboardID: String?
+    public var focusedDashboardPanelID: String?
     public var dashboardPanels: [DashboardPanelResult] = []
     public var dashboardState: MetricsLoadState = .idle
     public var lastMetricRequests: Int = 0
@@ -91,6 +101,10 @@ public final class MetricsViewModel {
 
     public var selectedDashboard: DashboardDefinition? {
         selectedDashboardID.flatMap(DashboardCatalog.dashboard(id:))
+    }
+
+    public var focusedDashboardPanel: DashboardPanelResult? {
+        focusedDashboardPanelID.flatMap { id in dashboardPanels.first { $0.id == id } }
     }
 
     public var lastCostSummary: String {
@@ -141,6 +155,7 @@ public final class MetricsViewModel {
         selectedMetricIDs.removeAll()
         series = []
         chartState = .idle
+        focusedDashboardPanelID = nil
         syncSession()
         await reloadMetrics()
         if selectedDashboardID != nil {
@@ -153,6 +168,7 @@ public final class MetricsViewModel {
         selectedMetricIDs.removeAll()
         series = []
         chartState = .idle
+        focusedDashboardPanelID = nil
         syncSession()
         await reloadMetrics()
         if selectedDashboardID != nil {
@@ -162,9 +178,20 @@ public final class MetricsViewModel {
 
     public func showMetrics() {
         selectedDashboardID = nil
+        focusedDashboardPanelID = nil
         dashboardPanels = []
         dashboardState = .idle
         visibleDashboardPanelIDs = []
+    }
+
+    public func focusDashboardPanel(_ id: String) {
+        guard dashboardPanels.contains(where: { $0.id == id }) else { return }
+        focusedDashboardPanelID = id
+        visibleDashboardPanelIDs = [id]
+    }
+
+    public func clearFocusedDashboardPanel() {
+        focusedDashboardPanelID = nil
     }
 
     public func setPanelVisible(_ id: String, visible: Bool) {
@@ -186,6 +213,7 @@ public final class MetricsViewModel {
 
     public func openDashboard(_ id: String) async {
         selectedDashboardID = id
+        focusedDashboardPanelID = nil
         visibleDashboardPanelIDs = []
         await refreshDashboard()
     }

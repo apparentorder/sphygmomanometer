@@ -91,6 +91,7 @@ struct MetricBrowserView: View {
                 .padding(.vertical, 4)
                 .background(selected ? InstrumentTheme.teal.opacity(0.18) : Color.clear)
                 .clipShape(RoundedRectangle(cornerRadius: 4))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }

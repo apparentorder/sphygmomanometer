@@ -2,24 +2,35 @@ import Foundation
 
 public enum QueryBuilder {
     public static func bounds(for range: TimeRange, now: Date) -> (start: Date, end: Date) {
-        switch range {
-        case .last15m: (now.addingTimeInterval(-15 * 60), now)
-        case .last1h: (now.addingTimeInterval(-60 * 60), now)
-        case .last6h: (now.addingTimeInterval(-6 * 60 * 60), now)
-        case .last24h: (now.addingTimeInterval(-24 * 60 * 60), now)
-        case .custom(let start, let end): (min(start, end), max(start, end))
+        if let duration = range.duration {
+            return (now.addingTimeInterval(-duration), now)
         }
+        if case .custom(let start, let end) = range {
+            return (min(start, end), max(start, end))
+        }
+        return (now.addingTimeInterval(-60 * 60), now)
     }
 
     public static func resolvedPeriod(_ period: Period, range: TimeRange, now: Date) -> Int {
-        if let seconds = period.seconds { return seconds }
         let window = bounds(for: range, now: now)
         let duration = window.end.timeIntervalSince(window.start)
+        let requested = period.seconds ?? autoPeriod(for: duration)
+        return max(requested, minimumPeriod(for: duration))
+    }
+
+    /// CloudWatch keeps 1-minute points for 15 days and 5-minute points for 63 days.
+    public static func minimumPeriod(for duration: TimeInterval) -> Int {
+        if duration > 63 * 24 * 60 * 60 { return 3600 }
+        if duration > 15 * 24 * 60 * 60 { return 300 }
+        return 60
+    }
+
+    private static func autoPeriod(for duration: TimeInterval) -> Int {
         switch duration {
-        case ..<(20 * 60): return 60
         case ..<(3 * 60 * 60): return 60
-        case ..<(12 * 60 * 60): return 300
-        default: return 900
+        case ...(12 * 60 * 60): return 300
+        case ...(63 * 24 * 60 * 60): return 900
+        default: return 3600
         }
     }
 

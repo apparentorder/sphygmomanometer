@@ -27,49 +27,45 @@ struct DashboardView: View {
     }
 
     private var queryBar: some View {
-        HStack(spacing: 12) {
-            if snapshotLayout {
-                snapshotControl("Period", model.period.title)
-                snapshotControl("Range", model.timeRange.presetTitle)
-            } else {
-                Picker("Period", selection: $model.period) {
-                    ForEach(Period.allCases, id: \.self) { period in
-                        Text(period.title).tag(period)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                if snapshotLayout {
+                    snapshotControl("Period", model.period.title)
+                } else {
+                    Picker("Period", selection: $model.period) {
+                        ForEach(Period.allCases, id: \.self) { period in
+                            Text(period.title).tag(period)
+                        }
                     }
-                }
-                .frame(width: 120)
-                .onChange(of: model.period) {
-                    Task { await model.refreshDashboard() }
+                    .frame(width: 120)
+                    .onChange(of: model.period) {
+                        Task { await model.refreshDashboard() }
+                    }
                 }
 
-                Picker("Range", selection: rangeBinding) {
-                    ForEach(TimeRange.presets, id: \.self) { range in
-                        Text(range.presetTitle).tag(range)
+                Spacer()
+                CostBadge(model: model)
+                RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
+
+                if snapshotLayout {
+                    Text("Refresh")
+                        .font(InstrumentTheme.body)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(InstrumentTheme.teal)
+                        .foregroundStyle(InstrumentTheme.slate)
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                } else {
+                    Button("Refresh") {
+                        Task { await model.refreshDashboard() }
                     }
-                    Text("Custom").tag(TimeRange.custom(start: model.customStart, end: model.customEnd))
+                    .keyboardShortcut("r", modifiers: [.command])
+                    .buttonStyle(.borderedProminent)
+                    .tint(InstrumentTheme.teal)
                 }
-                .frame(width: 120)
             }
-
-            Spacer()
-            CostBadge(model: model)
-            RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
-
-            if snapshotLayout {
-                Text("Refresh")
-                    .font(InstrumentTheme.body)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(InstrumentTheme.teal)
-                    .foregroundStyle(InstrumentTheme.slate)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-            } else {
-                Button("Refresh") {
-                    Task { await model.refreshDashboard() }
-                }
-                .keyboardShortcut("r", modifiers: [.command])
-                .buttonStyle(.borderedProminent)
-                .tint(InstrumentTheme.teal)
+            TimeRangePicker(model: model, snapshotLayout: snapshotLayout) {
+                Task { await model.refreshDashboard() }
             }
         }
         .font(InstrumentTheme.body)
@@ -86,20 +82,44 @@ struct DashboardView: View {
         case .empty:
             ChartErrorView(message: "No matching metrics in this region.")
         case .loaded:
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                    ForEach(model.dashboardPanels) { panel in
-                        panelCard(panel)
-                            .onAppear { model.setPanelVisible(panel.id, visible: true) }
-                            .onDisappear { model.setPanelVisible(panel.id, visible: false) }
+            if let panel = model.focusedDashboardPanel {
+                focusedPanel(panel)
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                        ForEach(model.dashboardPanels) { panel in
+                            panelCard(panel, chartHeight: 150, opensOnClick: true)
+                                .onAppear { model.setPanelVisible(panel.id, visible: true) }
+                                .onDisappear { model.setPanelVisible(panel.id, visible: false) }
+                        }
                     }
                 }
             }
         }
     }
 
-    private func panelCard(_ panel: DashboardPanelResult) -> some View {
+    private func focusedPanel(_ panel: DashboardPanelResult) -> some View {
         VStack(alignment: .leading, spacing: 8) {
+            if snapshotLayout {
+                Text("All panels")
+                    .font(InstrumentTheme.caption)
+                    .foregroundStyle(InstrumentTheme.tealBright)
+            } else {
+                Button("All panels") {
+                    model.clearFocusedDashboardPanel()
+                }
+                .buttonStyle(.plain)
+                .font(InstrumentTheme.caption)
+                .foregroundStyle(InstrumentTheme.tealBright)
+            }
+            panelCard(panel, chartHeight: 420, opensOnClick: false)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onAppear { model.setPanelVisible(panel.id, visible: true) }
+    }
+
+    private func panelCard(_ panel: DashboardPanelResult, chartHeight: CGFloat, opensOnClick: Bool) -> some View {
+        let card = VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(panel.title)
                     .font(InstrumentTheme.title)
@@ -113,16 +133,32 @@ struct DashboardView: View {
                 Text("No matching metrics")
                     .font(InstrumentTheme.caption)
                     .foregroundStyle(InstrumentTheme.inkMuted)
-                    .frame(maxWidth: .infinity, minHeight: 140)
+                    .frame(maxWidth: .infinity, minHeight: chartHeight)
             } else {
                 panelChart(panel.series)
-                    .frame(height: 150)
+                    .frame(height: chartHeight)
             }
         }
         .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(InstrumentTheme.slateRaised.opacity(0.65))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(InstrumentTheme.hairline, lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: 8))
+        .contentShape(Rectangle())
+
+        return Group {
+            if opensOnClick && !snapshotLayout {
+                Button {
+                    model.focusDashboardPanel(panel.id)
+                } label: {
+                    card
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open \(panel.title)")
+            } else {
+                card
+            }
+        }
     }
 
     private func panelChart(_ series: [MetricSeries]) -> some View {
@@ -170,22 +206,4 @@ struct DashboardView: View {
         }
     }
 
-    private var rangeBinding: Binding<TimeRange> {
-        Binding(
-            get: {
-                if case .custom = model.timeRange {
-                    return .custom(start: model.customStart, end: model.customEnd)
-                }
-                return model.timeRange
-            },
-            set: { newValue in
-                if case .custom = newValue {
-                    model.applyCustomRange()
-                } else {
-                    model.timeRange = newValue
-                }
-                Task { await model.refreshDashboard() }
-            }
-        )
-    }
 }

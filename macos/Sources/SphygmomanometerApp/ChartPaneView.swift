@@ -20,65 +20,50 @@ struct ChartPaneView: View {
     }
 
     private var queryBar: some View {
-        HStack(spacing: 12) {
-            if snapshotLayout {
-                snapshotControl("Statistic", model.statistic.title)
-                snapshotControl("Period", model.period.title)
-                snapshotControl("Range", model.timeRange.presetTitle)
-            } else {
-            Picker("Statistic", selection: $model.statistic) {
-                ForEach(Statistic.allCases, id: \.self) { stat in
-                    Text(stat.title).tag(stat)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                if snapshotLayout {
+                    snapshotControl("Statistic", model.statistic.title)
+                    snapshotControl("Period", model.period.title)
+                } else {
+                    Picker("Statistic", selection: $model.statistic) {
+                        ForEach(Statistic.allCases, id: \.self) { stat in
+                            Text(stat.title).tag(stat)
+                        }
+                    }
+                    .frame(width: 140)
+
+                    Picker("Period", selection: $model.period) {
+                        ForEach(Period.allCases, id: \.self) { period in
+                            Text(period.title).tag(period)
+                        }
+                    }
+                    .frame(width: 120)
+                }
+
+                Spacer()
+                CostBadge(model: model)
+                RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
+
+                if snapshotLayout {
+                    Text("Refresh")
+                        .font(InstrumentTheme.body)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(InstrumentTheme.teal)
+                        .foregroundStyle(InstrumentTheme.slate)
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                } else {
+                    Button("Refresh") {
+                        Task { await model.refreshChart() }
+                    }
+                    .keyboardShortcut("r", modifiers: [.command])
+                    .buttonStyle(.borderedProminent)
+                    .tint(InstrumentTheme.teal)
                 }
             }
-            .frame(width: 140)
-
-            Picker("Period", selection: $model.period) {
-                ForEach(Period.allCases, id: \.self) { period in
-                    Text(period.title).tag(period)
-                }
-            }
-            .frame(width: 120)
-
-            Picker("Range", selection: rangeBinding) {
-                ForEach(TimeRange.presets, id: \.self) { range in
-                    Text(range.presetTitle).tag(range)
-                }
-                Text("Custom").tag(TimeRange.custom(start: model.customStart, end: model.customEnd))
-            }
-            .frame(width: 120)
-            }
-
-            if case .custom = model.timeRange {
-                DatePicker("Start", selection: $model.customStart, displayedComponents: [.date, .hourAndMinute])
-                    .labelsHidden()
-                DatePicker("End", selection: $model.customEnd, displayedComponents: [.date, .hourAndMinute])
-                    .labelsHidden()
-                Button("Apply") {
-                    model.applyCustomRange()
-                    Task { await model.refreshChart() }
-                }
-            }
-
-            Spacer()
-            CostBadge(model: model)
-            RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
-
-            if snapshotLayout {
-                Text("Refresh")
-                    .font(InstrumentTheme.body)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(InstrumentTheme.teal)
-                    .foregroundStyle(InstrumentTheme.slate)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-            } else {
-            Button("Refresh") {
+            TimeRangePicker(model: model, snapshotLayout: snapshotLayout) {
                 Task { await model.refreshChart() }
-            }
-            .keyboardShortcut("r", modifiers: [.command])
-            .buttonStyle(.borderedProminent)
-            .tint(InstrumentTheme.teal)
             }
         }
         .font(InstrumentTheme.body)
@@ -281,22 +266,4 @@ struct ChartPaneView: View {
         }
     }
 
-    private var rangeBinding: Binding<TimeRange> {
-        Binding(
-            get: {
-                if case .custom = model.timeRange {
-                    return .custom(start: model.customStart, end: model.customEnd)
-                }
-                return model.timeRange
-            },
-            set: { newValue in
-                if case .custom = newValue {
-                    model.applyCustomRange()
-                } else {
-                    model.timeRange = newValue
-                }
-                Task { await model.refreshChart() }
-            }
-        )
-    }
 }

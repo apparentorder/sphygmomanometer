@@ -126,23 +126,54 @@ public enum Period: Hashable, Sendable, CaseIterable {
 }
 
 public enum TimeRange: Hashable, Sendable {
-    case last15m
     case last1h
+    case last3h
     case last6h
-    case last24h
+    case last12h
+    case last1d
+    case last3d
+    case last1w
+    case last4w
+    case last3mo
+    case last6mo
     case custom(start: Date, end: Date)
 
     public var presetTitle: String {
         switch self {
-        case .last15m: "15m"
         case .last1h: "1h"
+        case .last3h: "3h"
         case .last6h: "6h"
-        case .last24h: "24h"
+        case .last12h: "12h"
+        case .last1d: "1d"
+        case .last3d: "3d"
+        case .last1w: "1w"
+        case .last4w: "4w"
+        case .last3mo: "3mo"
+        case .last6mo: "6mo"
         case .custom: "Custom"
         }
     }
 
-    public static var presets: [TimeRange] { [.last15m, .last1h, .last6h, .last24h] }
+    /// Relative window length. Months use 30-day units so the bounds stay stable in tests.
+    public var duration: TimeInterval? {
+        switch self {
+        case .last1h: 60 * 60
+        case .last3h: 3 * 60 * 60
+        case .last6h: 6 * 60 * 60
+        case .last12h: 12 * 60 * 60
+        case .last1d: 24 * 60 * 60
+        case .last3d: 3 * 24 * 60 * 60
+        case .last1w: 7 * 24 * 60 * 60
+        case .last4w: 28 * 24 * 60 * 60
+        case .last3mo: 90 * 24 * 60 * 60
+        case .last6mo: 180 * 24 * 60 * 60
+        case .custom: nil
+        }
+    }
+
+    public static var presets: [TimeRange] {
+        [.last1h, .last3h, .last6h, .last12h, .last1d, .last3d, .last1w, .last4w, .last3mo, .last6mo]
+    }
 }
 
 public struct MetricFilter: Hashable, Sendable {

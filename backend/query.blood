@@ -40,7 +40,7 @@ pub enum PeriodChoice {
 }
 
 pub fn PeriodChoice.seconds(p: PeriodChoice, range_seconds: i64) -> i32 {
-    match p {
+    let requested: i32 = match p {
         .Seconds60 => 60,
         .Seconds300 => 300,
         .Seconds900 => 900,
@@ -52,6 +52,10 @@ pub fn PeriodChoice.seconds(p: PeriodChoice, range_seconds: i64) -> i32 {
             else { 3600 }
         },
     }
+    let span = if range_seconds < 0 { -range_seconds } else { range_seconds }
+    if span > 63 * 24 * 3600 && requested < 3600 { 3600 }
+    else if span > 15 * 24 * 3600 && requested < 300 { 300 }
+    else { requested }
 }
 
 pub fn PeriodChoice.parse(text: str) -> Option<PeriodChoice> {
@@ -67,20 +71,32 @@ pub fn PeriodChoice.parse(text: str) -> Option<PeriodChoice> {
 
 @derive(Copy, Eq, Default)
 pub enum TimePreset {
-    Minutes15
     @std.Default(default)
     Hours1
+    Hours3
     Hours6
-    Hours24
+    Hours12
+    Days1
+    Days3
+    Weeks1
+    Weeks4
+    Months3
+    Months6
     Custom
 }
 
 pub fn TimePreset.parse(text: str) -> Option<TimePreset> {
     match text {
-        "15m" => .Some(.Minutes15),
         "1h" => .Some(.Hours1),
+        "3h" => .Some(.Hours3),
         "6h" => .Some(.Hours6),
-        "24h" => .Some(.Hours24),
+        "12h" => .Some(.Hours12),
+        "1d" | "24h" => .Some(.Days1),
+        "3d" => .Some(.Days3),
+        "1w" => .Some(.Weeks1),
+        "4w" => .Some(.Weeks4),
+        "3mo" => .Some(.Months3),
+        "6mo" => .Some(.Months6),
         "custom" | "Custom" => .Some(.Custom),
         _ => .None,
     }
@@ -88,10 +104,16 @@ pub fn TimePreset.parse(text: str) -> Option<TimePreset> {
 
 pub fn TimePreset.range_seconds(p: TimePreset) -> i64 {
     match p {
-        .Minutes15 => 15 * 60,
         .Hours1 => 3600,
+        .Hours3 => 3 * 3600,
         .Hours6 => 6 * 3600,
-        .Hours24 => 24 * 3600,
+        .Hours12 => 12 * 3600,
+        .Days1 => 24 * 3600,
+        .Days3 => 3 * 24 * 3600,
+        .Weeks1 => 7 * 24 * 3600,
+        .Weeks4 => 28 * 24 * 3600,
+        .Months3 => 90 * 24 * 3600,
+        .Months6 => 180 * 24 * 3600,
         .Custom => 3600,
     }
 }

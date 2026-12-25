@@ -24,15 +24,20 @@ scripts/        install, Linux gate, macOS build helpers
   `blood-swift` (`sph_list_profiles`, `sph_list_regions`, session open/refresh/close,
   `sph_list_metrics`, `sph_get_metric_data`).
 - **SwiftUI:** profile + region pickers, metric browser with multi-select, query bar
-  (statistic / period / time range), Swift Charts multi-series graph. Previews and
-  tests use `MockCloudWatchClient` (no live AWS).
+  (statistic / period / single-click range presets), Swift Charts multi-series graph.
+  Previews and tests use `MockCloudWatchClient` (no live AWS).
 - **Dashboards:** fixed multi-panel views for ALB, EC2, Lambda, RDS, and a short
-  service overview. No dashboard editor.
+  service overview. Each dashboard row is clickable across the full line. Click a
+  panel to show only that panel; **All panels** returns to the grid. No dashboard editor.
+- **Range:** 1h, 3h, 6h, 12h, 1d, 3d, 1w, 4w, 3mo, and 6mo. `3mo` and `6mo` are
+  90 and 180 days. Periods rise when CloudWatch no longer keeps the finer points:
+  5 minutes after 15 days, 1 hour after 63 days.
 - **Cost:** the query bar shows a GetMetricData list-price estimate
   ($0.01 per 1,000 metrics requested) for the last refresh and for the session.
   GetMetricData is always billed. Auto-refresh defaults to every 5 minutes
-  (Off, 5 min, or 15 min), requests only the metrics on screen, and pauses
-  while the window is inactive. A manual Refresh still reloads the full view.
+  (Off, 10 sec, 30 sec, 1 min, 5 min, or 15 min), requests only the metrics on
+  screen, and pauses while the window is inactive. A manual Refresh still reloads
+  the full view. Shorter intervals issue more GetMetricData requests.
 
 ## Requirements
 
@@ -40,7 +45,7 @@ scripts/        install, Linux gate, macOS build helpers
 |---|---|
 | Blood | `0.0.22` (matches blood-aws v0.2.0) |
 | blood-aws CRT | `scripts/ensure-crt.sh` builds once and reuses `~/.cache/sphygmo-crt`; CI restores that cache |
-| macOS app | macOS 15+, Apple Silicon, Xcode / Swift 6 |
+| macOS app | macOS 15+, Apple Silicon, full Xcode and Swift 6. Command Line Tools alone cannot compile SwiftUI `@State` on the macOS 27 SDK. |
 | AWS CLI | for SSO `export-credentials` on live sessions |
 
 ## Backend (Linux)

@@ -24,7 +24,7 @@ struct RefreshIntervalPicker: View {
                     Text(interval.title).tag(interval)
                 }
             }
-            .frame(width: 110)
+            .frame(width: 120)
         }
     }
 }
