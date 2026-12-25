@@ -54,6 +54,18 @@ struct SeriesChartView: View {
             .timestamp
     }
 
+    /// Highest value first, so the tooltip's capped list starts with the top series.
+    nonisolated static func hoverRows(in series: [MetricSeries], at date: Date) -> [HoverRow] {
+        series.enumerated().compactMap { index, item in
+            guard let point = nearestPoint(in: item, to: date) else { return nil }
+            return HoverRow(id: item.id, label: item.label, value: point.value, colorIndex: index)
+        }
+        .sorted { lhs, rhs in
+            if lhs.value != rhs.value { return lhs.value > rhs.value }
+            return lhs.colorIndex < rhs.colorIndex
+        }
+    }
+
 }
 
 /// Line marks stay in their own view so pointer movement does not rebuild them.
@@ -214,14 +226,11 @@ private struct ChartHoverLayer: View {
     }
 
     private func hoverRows(at date: Date) -> [HoverRow] {
-        series.enumerated().compactMap { index, item in
-            guard let point = SeriesChartView.nearestPoint(in: item, to: date) else { return nil }
-            return HoverRow(id: item.id, label: item.label, value: point.value, colorIndex: index)
-        }
+        SeriesChartView.hoverRows(in: series, at: date)
     }
 }
 
-private struct HoverRow: Identifiable {
+struct HoverRow: Identifiable, Equatable {
     var id: String
     var label: String
     var value: Double

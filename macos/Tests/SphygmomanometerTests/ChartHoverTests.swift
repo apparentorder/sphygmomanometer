@@ -40,4 +40,32 @@ final class ChartHoverTests: XCTestCase {
         let stamp = SeriesChartView.highlightedTimestamp(in: series, near: Date(timeIntervalSince1970: 230))
         XCTAssertEqual(stamp, Date(timeIntervalSince1970: 200))
     }
+
+    func testHoverRowsSortByValueDescending() {
+        let series = [
+            MetricSeries(
+                id: "low",
+                label: "Low",
+                datapoints: [Datapoint(timestamp: Date(timeIntervalSince1970: 100), value: 2)]
+            ),
+            MetricSeries(
+                id: "high",
+                label: "High",
+                datapoints: [Datapoint(timestamp: Date(timeIntervalSince1970: 100), value: 9)]
+            ),
+            MetricSeries(
+                id: "tie-a",
+                label: "Tie A",
+                datapoints: [Datapoint(timestamp: Date(timeIntervalSince1970: 100), value: 4)]
+            ),
+            MetricSeries(
+                id: "tie-b",
+                label: "Tie B",
+                datapoints: [Datapoint(timestamp: Date(timeIntervalSince1970: 100), value: 4)]
+            ),
+        ]
+        let rows = SeriesChartView.hoverRows(in: series, at: Date(timeIntervalSince1970: 100))
+        XCTAssertEqual(rows.map(\.id), ["high", "tie-a", "tie-b", "low"])
+        XCTAssertEqual(rows.map(\.colorIndex), [1, 2, 3, 0])
+    }
 }
