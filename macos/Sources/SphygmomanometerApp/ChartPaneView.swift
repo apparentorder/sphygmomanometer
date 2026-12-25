@@ -34,8 +34,10 @@ struct ChartPaneView: View {
                 }
 
                 Spacer()
-                CostBadge(model: model)
-                RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
+                VStack(alignment: .trailing, spacing: 6) {
+                    CostBadge(model: model)
+                    RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
+                }
 
                 if snapshotLayout {
                     Text("Refresh")

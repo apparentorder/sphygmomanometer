@@ -30,8 +30,10 @@ struct DashboardView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
                 Spacer()
-                CostBadge(model: model)
-                RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
+                VStack(alignment: .trailing, spacing: 6) {
+                    CostBadge(model: model)
+                    RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
+                }
 
                 if snapshotLayout {
                     Text("Refresh")

@@ -48,8 +48,12 @@ final class CloudWatchDashboardViewModelTests: XCTestCase {
 
         await model.selectDashboardTab(.cloudWatch)
         XCTAssertEqual(model.dashboardTab, .cloudWatch)
+        XCTAssertEqual(model.selectedDashboardID, "cloudwatch:ward-clinic")
+        XCTAssertEqual(model.lastCloudWatchDashboardName, "ward-clinic")
 
-        await model.openCloudWatchDashboard("ward-clinic")
+        await model.openDashboard("alb")
+        await model.selectDashboardTab(.builtIn)
+        await model.selectDashboardTab(.cloudWatch)
         XCTAssertEqual(model.selectedDashboardID, "cloudwatch:ward-clinic")
         XCTAssertEqual(model.dashboardState, .loaded)
         XCTAssertEqual(model.dashboardPanels.map(\.title), ["EC2 CPU", "ALB requests", "Text", "Lambda errors", "CPU search"])

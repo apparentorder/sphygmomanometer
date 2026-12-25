@@ -62,6 +62,7 @@ public final class MetricsViewModel {
     public var chartEpoch: Int = 0
     public var selectedDashboardID: String?
     public var dashboardTab: DashboardTab = .builtIn
+    public var lastCloudWatchDashboardName: String?
     public var cloudWatchDashboards: [CloudWatchDashboardEntry] = []
     public var cloudWatchDashboardState: MetricsLoadState = .idle
     public var openedCloudWatchDashboard: DashboardDefinition?
@@ -198,8 +199,15 @@ public final class MetricsViewModel {
 
     public func selectDashboardTab(_ tab: DashboardTab) async {
         dashboardTab = tab
-        if tab == .cloudWatch, cloudWatchDashboardState == .idle || cloudWatchDashboards.isEmpty {
+        guard tab == .cloudWatch else { return }
+        if cloudWatchDashboards.isEmpty {
             await reloadCloudWatchDashboards()
+        }
+        let remembered = lastCloudWatchDashboardName.flatMap { name in
+            cloudWatchDashboards.contains(where: { $0.name == name }) ? name : nil
+        }
+        if let name = remembered ?? cloudWatchDashboards.first?.name {
+            await openCloudWatchDashboard(name)
         }
     }
 
@@ -251,6 +259,7 @@ public final class MetricsViewModel {
     }
 
     public func openCloudWatchDashboard(_ name: String) async {
+        lastCloudWatchDashboardName = name
         selectedDashboardID = CloudWatchDashboardParser.dashboardID(name: name)
         focusedDashboardPanelID = nil
         visibleDashboardPanelIDs = []
