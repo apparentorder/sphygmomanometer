@@ -85,9 +85,8 @@ struct MetricPickerView: View {
 
     private var metricTable: some View {
         let rows = MetricTableColumns.sorted(filteredRows, by: sort, ascending: ascending)
-        let dimensionKeys = MetricTableColumns.dimensionKeys(for: rows)
         return VStack(spacing: 0) {
-            header(dimensionKeys: dimensionKeys)
+            header
                 .fixedSize(horizontal: false, vertical: true)
             if rows.isEmpty {
                 Text("No metrics match.")
@@ -99,7 +98,7 @@ struct MetricPickerView: View {
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(rows) { metric in
-                            metricRow(metric, dimensionKeys: dimensionKeys)
+                            metricRow(metric)
                         }
                     }
                 }
@@ -110,22 +109,15 @@ struct MetricPickerView: View {
         .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 
-    private func header(dimensionKeys: [String]?) -> some View {
+    private var header: some View {
         HStack(spacing: 0) {
             Color.clear.frame(width: 28)
             headerButton("Namespace", sort: .namespace)
                 .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
             headerButton("Metric", sort: .name)
                 .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
-            if let dimensionKeys {
-                ForEach(dimensionKeys, id: \.self) { key in
-                    headerButton(key, sort: .dimension(key))
-                        .frame(minWidth: 120, maxWidth: .infinity, alignment: .leading)
-                }
-            } else {
-                headerButton("Dimensions", sort: .dimensions)
-                    .frame(minWidth: 180, maxWidth: .infinity, alignment: .leading)
-            }
+            headerButton("Dimensions", sort: .dimensions)
+                .frame(minWidth: 180, maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 5)
@@ -160,7 +152,7 @@ struct MetricPickerView: View {
         .disabled(snapshotLayout)
     }
 
-    private func metricRow(_ metric: MetricDescriptor, dimensionKeys: [String]?) -> some View {
+    private func metricRow(_ metric: MetricDescriptor) -> some View {
         let selected = model.selectedMetricIDs.contains(metric.id)
         return Button {
             model.toggleMetric(metric)
@@ -175,15 +167,8 @@ struct MetricPickerView: View {
                     .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
                 cell(metric.name, selected: selected)
                     .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
-                if let dimensionKeys {
-                    ForEach(dimensionKeys, id: \.self) { key in
-                        cell(metric.dimensionValue(named: key), selected: selected, mono: true)
-                            .frame(minWidth: 120, maxWidth: .infinity, alignment: .leading)
-                    }
-                } else {
-                    cell(metric.dimensionSummary.isEmpty ? "—" : metric.dimensionSummary, selected: selected, mono: true)
-                        .frame(minWidth: 180, maxWidth: .infinity, alignment: .leading)
-                }
+                cell(metric.dimensionLabel, selected: selected, mono: true)
+                    .frame(minWidth: 180, maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 6)
             .padding(.vertical, 4)
