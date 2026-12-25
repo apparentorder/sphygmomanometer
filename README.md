@@ -28,7 +28,8 @@ scripts/        install, Linux gate, macOS build helpers
   The metric list groups series under each metric name, shows one truncated line per
   series, and starts each namespace collapsed. A filter expands the matching namespaces.
   Escape clears the metric filter. Refresh sits on the same row as the cost display.
-  Previews and tests use `MockCloudWatchClient` (no live AWS).
+  The app loads `libsphygmo` and calls CloudWatch for the selected profile and region.
+  Tests use `MockCloudWatchClient` (no live AWS).
 - **Period:** 1 min, 5 min, 15 min, 1 hour, 6h, 1d, and Auto. CloudWatch has no Auto
   period. This app chooses 1 min for ranges up to 1 day, 5 min up to 4 weeks,
   15 min up to 63 days, and 1 hour after that. The period row outlines that
@@ -79,17 +80,18 @@ cd backend && blood check && blood test
 ## macOS app
 
 ```sh
-cd macos
-swift build
-swift test
-swift run Sphygmomanometer
+./scripts/macos-run.sh
 ```
+
+That builds `libsphygmo.dylib` and starts the app against the profiles in
+`~/.aws/config`. SSO profiles need a current `aws sso login`. The AWS CLI must
+be on `PATH`.
+
+`swift test` stays on the fixture mock. `SPHYGMO_CLIENT=mock swift run Sphygmomanometer`
+opens the fixture window.
 
 `swift run` starts a bare executable. On launch the app sets a regular
 activation policy so the window takes keyboard focus and appears in Cmd-Tab.
-
-Tests and the default run path use fixture-backed mocks. Live Blood FFI wiring is
-described in `scripts/macos-smoke.md`.
 
 Full CI-style macOS build (Blood cdylib + Swift + `.app`):
 
@@ -101,7 +103,7 @@ Full CI-style macOS build (Blood cdylib + Swift + `.app`):
 
 - CloudWatch Logs is deferred.
 - Blood refuses `--emit staticlib` when a dependency carries `-l`/`-L` flags (`aws.crt`).
-  The PoC emits a **cdylib** for FFI; the Swift UI/tests run against the mock client in CI.
+  The PoC emits a **cdylib** for FFI. Swift tests stay on the mock client in CI.
 - `blood-aws` v0.2.0 vendors `aws` and `aws.crt` under `backend/aws` and `backend/aws_crt`.
   The CRT build from that tag patches aws-c-http; `scripts/ensure-crt.sh` rebuilds when
   the pin changes.

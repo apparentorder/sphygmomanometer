@@ -27,18 +27,19 @@ blood build sphygmomanometer.c_api.c_entry \
 
 "$ROOT/scripts/validate-binding.sh" "$ROOT/backend/schema.binding" "$OUT/sphygmo.h"
 
-# SwiftUI app / tests are mockable and do not require the Blood dylib for CI snapshots.
+# Swift tests stay mock-backed. The packaged app loads libsphygmo for live CloudWatch.
 cd "$ROOT/macos"
 swift build
 SNAPSHOT_DIR="$OUT/snapshots" swift test
 mkdir -p "$OUT/snapshots"
 
-# Package a minimal .app that launches the SwiftPM executable (mock-backed in CI).
+# Package a minimal .app that launches the SwiftPM executable.
 APP="$OUT/Sphygmomanometer.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 BIN=$(swift build --show-bin-path)/Sphygmomanometer
 cp "$BIN" "$APP/Contents/MacOS/Sphygmomanometer"
+cp "$OUT/libsphygmo.dylib" "$APP/Contents/MacOS/libsphygmo.dylib"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

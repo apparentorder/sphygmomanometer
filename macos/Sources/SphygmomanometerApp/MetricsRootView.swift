@@ -97,13 +97,14 @@ public enum AppClients {
     public static func make() -> (any CloudWatchClient, ClientSession, any Clock) {
         let session = ClientSession()
         let clock: any Clock = SystemClock()
-        if ProcessInfo.processInfo.environment["SPHYGMO_CLIENT"] == "blood" {
-            let stub = ProcessInfo.processInfo.environment["SPHYGMOMANOMETER_FIXTURES"].map {
-                URL(fileURLWithPath: $0, isDirectory: true)
-            }
-            return (BloodCloudWatchClient(stubDirectory: stub), session, clock)
+        if ProcessInfo.processInfo.environment["SPHYGMO_CLIENT"] == "mock" {
+            return (MockCloudWatchClient(session: session, expireSSO: true), session, clock)
         }
-        return (MockCloudWatchClient(session: session, expireSSO: true), session, clock)
+        do {
+            return (try BloodCloudWatchClient(session: session), session, clock)
+        } catch {
+            return (UnavailableCloudWatchClient(message: error.localizedDescription), session, clock)
+        }
     }
 
     public static func snapshotModel() async -> MetricsViewModel {

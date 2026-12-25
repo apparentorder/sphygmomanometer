@@ -36,7 +36,7 @@ final class FixtureDecodingTests: XCTestCase {
     }
 
     func testDecodesBloodGetMetricDataResponse() throws {
-        let payload = try FixtureStore.decode(BloodMetricDataPayload.self, named: "get-metric-data-response.json")
+        let payload = try FixtureStore.decode(FixtureBloodMetricDataPayload.self, named: "get-metric-data-response.json")
         XCTAssertEqual(payload.metricDataResults.map(\.id), ["q0", "q1", "q2"])
         XCTAssertEqual(payload.metricDataResults[0].timestamps.count, payload.metricDataResults[0].values.count)
         XCTAssertEqual(payload.metricDataResults[0].statusCode, "Complete")
@@ -48,4 +48,16 @@ final class FixtureDecodingTests: XCTestCase {
         XCTAssertEqual(request.queries[0].stat, "Average")
         XCTAssertEqual(request.endTime, FixtureAnchor.date)
     }
+}
+
+private struct FixtureBloodMetricDataPayload: Codable {
+    var metricDataResults: [FixtureBloodMetricDataResult]
+}
+
+private struct FixtureBloodMetricDataResult: Codable {
+    var id: String
+    var label: String
+    var timestamps: [Date]
+    var values: [Double]
+    var statusCode: String
 }

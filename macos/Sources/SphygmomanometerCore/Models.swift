@@ -300,6 +300,8 @@ public enum CloudWatchClientError: Error, Equatable, Sendable, LocalizedError {
     case unimplemented(String)
     case fixtureMissing(String)
     case decoding(String)
+    case libraryMissing(String)
+    case backend(String)
 
     public var errorDescription: String? {
         switch self {
@@ -311,6 +313,10 @@ public enum CloudWatchClientError: Error, Equatable, Sendable, LocalizedError {
             "Fixture \(name) is missing."
         case .decoding(let detail):
             "Could not decode Blood FFI JSON: \(detail)"
+        case .libraryMissing(let detail):
+            "Blood library is not available: \(detail)"
+        case .backend(let detail):
+            detail
         }
     }
 }

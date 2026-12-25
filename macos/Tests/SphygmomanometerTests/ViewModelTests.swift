@@ -97,15 +97,4 @@ final class ViewModelTests: XCTestCase {
         XCTAssertEqual(response.series.count, 3)
         XCTAssertGreaterThan(response.series[0].datapoints.count, 10)
     }
-
-    func testBloodStubDecodesFixtureJSON() async throws {
-        let fixtures = FixtureStore.locate("profiles.json")!.deletingLastPathComponent()
-        let client = BloodCloudWatchClient(stubDirectory: fixtures)
-        let profiles = try await client.listProfiles()
-        XCTAssertEqual(profiles.first?.name, "clinic-ops")
-        let request = try FixtureStore.decode(MetricDataQueryRequest.self, named: "get-metric-data-request.json")
-        let response = try await client.getMetricData(query: request)
-        XCTAssertEqual(response.series.map(\.id), ["q0", "q1"])
-        XCTAssertFalse(response.series[0].datapoints.isEmpty)
-    }
 }
