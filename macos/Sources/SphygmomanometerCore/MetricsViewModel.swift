@@ -359,7 +359,7 @@ public final class MetricsViewModel {
             let query = makeQuery()
             recordMetricRequests(query.queries.count)
             let response = try await client.getMetricData(query: query)
-            series = response.series
+            series = MetricUnits.applying(response.series, queries: query.queries)
             chartState = series.allSatisfy(\.datapoints.isEmpty) ? .empty : .loaded
             chartEpoch += 1
             isRefreshingChart = false
@@ -471,7 +471,10 @@ public final class MetricsViewModel {
                         query: query,
                         region: region.isEmpty ? nil : region
                     )
-                    let labeledSeries = labeled(response.series, queries: query.queries, planned: planned)
+                    let labeledSeries = MetricUnits.applying(
+                        labeled(response.series, queries: query.queries, planned: planned),
+                        queries: query.queries
+                    )
                     for (index, item) in chunk.enumerated() {
                         requestsByPanel[item.panelID, default: 0] += 1
                         let queryID = query.queries[index].id

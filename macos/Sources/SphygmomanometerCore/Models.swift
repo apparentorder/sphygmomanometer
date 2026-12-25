@@ -337,11 +337,13 @@ public struct MetricSeries: Hashable, Codable, Sendable, Identifiable {
     public var id: String
     public var label: String
     public var datapoints: [Datapoint]
+    public var unit: String?
 
-    public init(id: String, label: String, datapoints: [Datapoint]) {
+    public init(id: String, label: String, datapoints: [Datapoint], unit: String? = nil) {
         self.id = id
         self.label = label
         self.datapoints = datapoints
+        self.unit = unit
     }
 }
 

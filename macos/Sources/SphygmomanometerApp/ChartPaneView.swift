@@ -149,14 +149,8 @@ struct ChartPaneView: View {
             }
     }
 
-    static func formatY(_ value: Double) -> String {
-        let magnitude = abs(value)
-        if magnitude >= 1_000_000_000 { return String(format: "%.2fG", value / 1_000_000_000) }
-        if magnitude >= 1_000_000 { return String(format: "%.2fM", value / 1_000_000) }
-        if magnitude >= 1_000 { return String(format: "%.1fk", value / 1_000) }
-        if magnitude >= 10 { return String(format: "%.1f", value) }
-        if magnitude >= 1 { return String(format: "%.2f", value) }
-        return String(format: "%.3f", value)
+    static func formatY(_ value: Double, unit: String? = nil, byteScale: Double = 1) -> String {
+        MetricValueFormat.string(value, unit: unit, byteScale: byteScale)
     }
 
     @ViewBuilder

@@ -54,11 +54,22 @@ struct SeriesChartView: View {
             .timestamp
     }
 
+    nonisolated static func sharedUnit(in series: [MetricSeries]) -> String? {
+        let units = Set(series.map(\.unit))
+        guard units.count == 1 else { return nil }
+        return units.first ?? nil
+    }
+
+    nonisolated static func byteScale(in series: [MetricSeries], unit: String?) -> Double {
+        guard unit == "Bytes" || unit == "Bytes/Second" else { return 1 }
+        return MetricValueFormat.byteScale(for: series.flatMap { $0.datapoints.map(\.value) })
+    }
+
     /// Highest value first, so the tooltip's capped list starts with the top series.
     nonisolated static func hoverRows(in series: [MetricSeries], at date: Date) -> [HoverRow] {
         series.enumerated().compactMap { index, item in
             guard let point = nearestPoint(in: item, to: date) else { return nil }
-            return HoverRow(id: item.id, label: item.label, value: point.value, colorIndex: index)
+            return HoverRow(id: item.id, label: item.label, value: point.value, colorIndex: index, unit: item.unit)
         }
         .sorted { lhs, rhs in
             if lhs.value != rhs.value { return lhs.value > rhs.value }
@@ -73,6 +84,8 @@ private struct ChartLines: View, Equatable {
     let series: [MetricSeries]
 
     var body: some View {
+        let unit = SeriesChartView.sharedUnit(in: series)
+        let byteScale = SeriesChartView.byteScale(in: series, unit: unit)
         Chart {
             ForEach(Array(series.enumerated()), id: \.element.id) { index, item in
                 ForEach(item.datapoints) { point in
@@ -102,7 +115,7 @@ private struct ChartLines: View, Equatable {
                     .foregroundStyle(InstrumentTheme.hairline)
                 AxisValueLabel {
                     if let number = value.as(Double.self) {
-                        Text(ChartPaneView.formatY(number))
+                        Text(ChartPaneView.formatY(number, unit: unit, byteScale: byteScale))
                             .font(InstrumentTheme.mono)
                             .foregroundStyle(InstrumentTheme.inkMuted)
                     }
@@ -174,6 +187,8 @@ private struct ChartHoverLayer: View {
 
     private func hoverTooltip(at date: Date) -> some View {
         let rows = hoverRows(at: date)
+        let unit = SeriesChartView.sharedUnit(in: series)
+        let byteScale = SeriesChartView.byteScale(in: series, unit: unit)
         return VStack(alignment: .leading, spacing: 4) {
             Text(date.formatted(date: .abbreviated, time: .standard))
                 .font(InstrumentTheme.caption)
@@ -191,7 +206,7 @@ private struct ChartHoverLayer: View {
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                             Spacer(minLength: 8)
-                            Text(ChartPaneView.formatY(row.value))
+                            Text(ChartPaneView.formatY(row.value, unit: row.unit ?? unit, byteScale: byteScale))
                                 .font(InstrumentTheme.mono)
                                 .foregroundStyle(InstrumentTheme.ink)
                         }
@@ -235,6 +250,7 @@ struct HoverRow: Identifiable, Equatable {
     var label: String
     var value: Double
     var colorIndex: Int
+    var unit: String?
 }
 
 struct SeriesLegendView: View {
