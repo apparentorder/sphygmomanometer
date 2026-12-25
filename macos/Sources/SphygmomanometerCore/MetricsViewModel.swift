@@ -61,6 +61,10 @@ public final class MetricsViewModel {
     public var credentialMessage: String?
     public var chartEpoch: Int = 0
     public var selectedDashboardID: String?
+    public var dashboardTab: DashboardTab = .builtIn
+    public var cloudWatchDashboards: [CloudWatchDashboardEntry] = []
+    public var cloudWatchDashboardState: MetricsLoadState = .idle
+    public var openedCloudWatchDashboard: DashboardDefinition?
     public var focusedDashboardPanelID: String?
     public var dashboardPanels: [DashboardPanelResult] = []
     public var dashboardState: MetricsLoadState = .idle
@@ -100,7 +104,11 @@ public final class MetricsViewModel {
     }
 
     public var selectedDashboard: DashboardDefinition? {
-        selectedDashboardID.flatMap(DashboardCatalog.dashboard(id:))
+        guard let selectedDashboardID else { return nil }
+        if CloudWatchDashboardParser.dashboardName(from: selectedDashboardID) != nil {
+            return openedCloudWatchDashboard
+        }
+        return DashboardCatalog.dashboard(id: selectedDashboardID)
     }
 
     public var focusedDashboardPanel: DashboardPanelResult? {
@@ -142,6 +150,7 @@ public final class MetricsViewModel {
             }
             syncSession()
             await reloadMetrics()
+            await reloadCloudWatchDashboards()
         } catch {
             handle(error, catalog: true)
         }
@@ -158,6 +167,7 @@ public final class MetricsViewModel {
         focusedDashboardPanelID = nil
         syncSession()
         await reloadMetrics()
+        await reloadCloudWatchDashboards()
         if selectedDashboardID != nil {
             await refreshDashboard()
         }
@@ -171,6 +181,7 @@ public final class MetricsViewModel {
         focusedDashboardPanelID = nil
         syncSession()
         await reloadMetrics()
+        await reloadCloudWatchDashboards()
         if selectedDashboardID != nil {
             await refreshDashboard()
         }
@@ -178,10 +189,30 @@ public final class MetricsViewModel {
 
     public func showMetrics() {
         selectedDashboardID = nil
+        openedCloudWatchDashboard = nil
         focusedDashboardPanelID = nil
         dashboardPanels = []
         dashboardState = .idle
         visibleDashboardPanelIDs = []
+    }
+
+    public func selectDashboardTab(_ tab: DashboardTab) async {
+        dashboardTab = tab
+        if tab == .cloudWatch, cloudWatchDashboardState == .idle || cloudWatchDashboards.isEmpty {
+            await reloadCloudWatchDashboards()
+        }
+    }
+
+    public func reloadCloudWatchDashboards() async {
+        cloudWatchDashboardState = .loading
+        do {
+            cloudWatchDashboards = try await client.listDashboards()
+                .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            cloudWatchDashboardState = cloudWatchDashboards.isEmpty ? .empty : .loaded
+        } catch {
+            cloudWatchDashboards = []
+            cloudWatchDashboardState = .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+        }
     }
 
     public func focusDashboardPanel(_ id: String) {
@@ -213,9 +244,26 @@ public final class MetricsViewModel {
 
     public func openDashboard(_ id: String) async {
         selectedDashboardID = id
+        openedCloudWatchDashboard = nil
         focusedDashboardPanelID = nil
         visibleDashboardPanelIDs = []
         await refreshDashboard()
+    }
+
+    public func openCloudWatchDashboard(_ name: String) async {
+        selectedDashboardID = CloudWatchDashboardParser.dashboardID(name: name)
+        focusedDashboardPanelID = nil
+        visibleDashboardPanelIDs = []
+        dashboardState = .loading
+        do {
+            let document = try await client.getDashboard(name: name)
+            openedCloudWatchDashboard = try CloudWatchDashboardParser.definition(name: document.name, body: document.body)
+            await refreshDashboard()
+        } catch {
+            openedCloudWatchDashboard = nil
+            dashboardPanels = []
+            dashboardState = .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+        }
     }
 
     private func syncSession() {
@@ -325,14 +373,30 @@ public final class MetricsViewModel {
                 if refreshingVisible && !visibleDashboardPanelIDs.contains(panel.id) {
                     continue
                 }
-                let matched = DashboardCatalog.metrics(for: panel, in: metrics)
-                guard !matched.isEmpty else {
+                if let text = panel.bodyText {
                     store(
                         DashboardPanelResult(
                             id: panel.id,
                             title: panel.title,
                             statistic: panel.statistic,
-                            state: .empty
+                            statisticTitle: panel.statisticTitle,
+                            state: .loaded,
+                            bodyText: text
+                        ),
+                        in: &panels
+                    )
+                    continue
+                }
+                let planned = plannedQueries(for: panel)
+                guard !planned.isEmpty else {
+                    store(
+                        DashboardPanelResult(
+                            id: panel.id,
+                            title: panel.title,
+                            statistic: panel.statistic,
+                            statisticTitle: panel.statisticTitle,
+                            state: .empty,
+                            note: panel.unsupportedNote
                         ),
                         in: &panels
                     )
@@ -340,17 +404,11 @@ public final class MetricsViewModel {
                 }
                 var series: [MetricSeries] = []
                 var panelRequests = 0
-                for chunk in matched.chunked(into: 500) {
-                    let query = QueryBuilder.makeRequest(
-                        metrics: chunk,
-                        statistic: panel.statistic,
-                        period: period,
-                        range: timeRange,
-                        now: clock.now
-                    )
+                for chunk in planned.chunked(into: 500) {
+                    let query = metricRequest(for: chunk)
                     panelRequests += query.queries.count
                     let response = try await client.getMetricData(query: query)
-                    series.append(contentsOf: response.series)
+                    series.append(contentsOf: labeled(response.series, queries: query.queries, planned: chunk))
                 }
                 issued += panelRequests
                 let empty = series.allSatisfy(\.datapoints.isEmpty)
@@ -358,9 +416,11 @@ public final class MetricsViewModel {
                     id: panel.id,
                     title: panel.title,
                     statistic: panel.statistic,
+                    statisticTitle: panel.statisticTitle,
                     series: series,
                     state: empty ? .empty : .loaded,
-                    metricRequests: panelRequests
+                    metricRequests: panelRequests,
+                    note: panel.unsupportedNote
                 )
                 store(result, in: &panels)
             }
@@ -389,6 +449,46 @@ public final class MetricsViewModel {
         period = .auto
         timeRange = .last1h
         await openDashboard("alb")
+    }
+
+    private func plannedQueries(for panel: DashboardPanel) -> [DashboardPanelQuery] {
+        if !panel.queries.isEmpty { return panel.queries }
+        return DashboardCatalog.metrics(for: panel, in: metrics).map {
+            DashboardPanelQuery(metric: $0, statistic: panel.statistic.cloudWatchName)
+        }
+    }
+
+    private func metricRequest(for queries: [DashboardPanelQuery]) -> MetricDataQueryRequest {
+        let window = QueryBuilder.bounds(for: timeRange, now: clock.now)
+        let step = QueryBuilder.resolvedPeriod(period, range: timeRange, now: clock.now)
+        let built = queries.enumerated().map { index, item in
+            MetricQuery(
+                id: "q\(index)",
+                namespace: item.metric.namespace,
+                metricName: item.metric.name,
+                dimensions: item.metric.dimensions,
+                stat: item.statistic,
+                period: step
+            )
+        }
+        return MetricDataQueryRequest(startTime: window.start, endTime: window.end, queries: built)
+    }
+
+    private func labeled(
+        _ series: [MetricSeries],
+        queries: [MetricQuery],
+        planned: [DashboardPanelQuery]
+    ) -> [MetricSeries] {
+        series.map { item in
+            guard let index = queries.firstIndex(where: { $0.id == item.id }),
+                  index < planned.count,
+                  let label = planned[index].label,
+                  !label.isEmpty
+            else { return item }
+            var copy = item
+            copy.label = label
+            return copy
+        }
     }
 
     private func store(_ result: DashboardPanelResult, in panels: inout [DashboardPanelResult]) {

@@ -114,18 +114,30 @@ struct DashboardView: View {
                     .font(InstrumentTheme.title)
                     .foregroundStyle(InstrumentTheme.ink)
                 Spacer()
-                Text(panel.statistic.title)
-                    .font(InstrumentTheme.caption)
-                    .foregroundStyle(InstrumentTheme.inkMuted)
+                if !panel.statisticTitle.isEmpty {
+                    Text(panel.statisticTitle)
+                        .font(InstrumentTheme.caption)
+                        .foregroundStyle(InstrumentTheme.inkMuted)
+                }
             }
-            if panel.state == .empty || panel.series.isEmpty {
-                Text("No matching metrics")
+            if let text = panel.bodyText {
+                Text(text)
+                    .font(InstrumentTheme.body)
+                    .foregroundStyle(InstrumentTheme.ink)
+                    .frame(maxWidth: .infinity, minHeight: chartHeight, alignment: .topLeading)
+            } else if panel.state == .empty || panel.series.isEmpty {
+                Text(panel.note ?? "No matching metrics")
                     .font(InstrumentTheme.caption)
                     .foregroundStyle(InstrumentTheme.inkMuted)
                     .frame(maxWidth: .infinity, minHeight: chartHeight)
             } else {
                 panelChart(panel.series)
                     .frame(height: chartHeight)
+                if let note = panel.note {
+                    Text(note)
+                        .font(InstrumentTheme.caption)
+                        .foregroundStyle(InstrumentTheme.inkMuted)
+                }
             }
         }
         .padding(12)

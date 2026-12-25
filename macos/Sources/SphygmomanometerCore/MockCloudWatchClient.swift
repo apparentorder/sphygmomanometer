@@ -8,7 +8,7 @@ public final class MockCloudWatchClient: CloudWatchClient, @unchecked Sendable {
 
     public init(session: ClientSession = ClientSession(), expireSSO: Bool = true) {
         self.session = session
-        self.catalog = (try? MetricCatalog.load()) ?? MetricCatalog(profiles: [], metrics: [], series: [:], anchor: FixtureAnchor.date)
+        self.catalog = (try? MetricCatalog.load()) ?? MetricCatalog(profiles: [], metrics: [], series: [:], anchor: FixtureAnchor.date, dashboards: [])
         self.expiredSSOProfiles = expireSSO ? Set(catalog.profiles.filter(\.isSSO).map(\.name)) : []
     }
 
@@ -50,6 +50,19 @@ public final class MockCloudWatchClient: CloudWatchClient, @unchecked Sendable {
             return MetricSeries(id: item.id, label: template.label, datapoints: points)
         }
         return MetricDataResponse(series: series)
+    }
+
+    public func listDashboards() async throws -> [CloudWatchDashboardEntry] {
+        try checkCredentials()
+        return catalog.dashboards.map { CloudWatchDashboardEntry(name: $0.name) }
+    }
+
+    public func getDashboard(name: String) async throws -> CloudWatchDashboardDocument {
+        try checkCredentials()
+        guard let dashboard = catalog.dashboards.first(where: { $0.name == name }) else {
+            throw CloudWatchClientError.decoding("dashboard \(name) is missing")
+        }
+        return CloudWatchDashboardDocument(name: dashboard.name, body: dashboard.body)
     }
 
     public func refreshCredentials() async throws {
@@ -153,17 +166,84 @@ struct FixtureMetricDataFile: Codable, Sendable {
     var series: [FixtureMetricSeries]
 }
 
+struct FixtureDashboard: Decodable, Sendable {
+    var name: String
+    var body: FixtureDashboardBody
+
+    var bodyJSON: String { body.json }
+}
+
+struct FixtureDashboardBody: Decodable, Sendable {
+    var json: String
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let text = try? container.decode(String.self) {
+            json = text
+            return
+        }
+        let object = try container.decode(JSONValue.self)
+        let data = try JSONEncoder().encode(object)
+        json = String(decoding: data, as: UTF8.self)
+    }
+}
+
+enum JSONValue: Codable, Sendable {
+    case string(String)
+    case number(Double)
+    case bool(Bool)
+    case object([String: JSONValue])
+    case array([JSONValue])
+    case null
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() { self = .null; return }
+        if let value = try? container.decode(Bool.self) { self = .bool(value); return }
+        if let value = try? container.decode(Double.self) { self = .number(value); return }
+        if let value = try? container.decode(String.self) { self = .string(value); return }
+        if let value = try? container.decode([String: JSONValue].self) { self = .object(value); return }
+        if let value = try? container.decode([JSONValue].self) { self = .array(value); return }
+        throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unsupported JSON value")
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        switch self {
+        case .string(let value): try container.encode(value)
+        case .number(let value): try container.encode(value)
+        case .bool(let value): try container.encode(value)
+        case .object(let value): try container.encode(value)
+        case .array(let value): try container.encode(value)
+        case .null: try container.encodeNil()
+        }
+    }
+}
+
+struct FixtureDashboardDocument: Sendable {
+    var name: String
+    var body: String
+}
+
 struct MetricCatalog: Sendable {
     var profiles: [AwsProfile]
     var metrics: [MetricDescriptor]
     var series: [String: FixtureMetricSeries]
     var anchor: Date
+    var dashboards: [FixtureDashboardDocument]
 
     static func load() throws -> MetricCatalog {
         let profiles = try FixtureStore.decode([AwsProfile].self, named: "profiles.json")
         let metrics = try FixtureStore.decode([MetricDescriptor].self, named: "metrics.json")
         let data = try FixtureStore.decode(FixtureMetricDataFile.self, named: "metric-data.json")
+        let dashboards = (try? FixtureStore.decode([FixtureDashboard].self, named: "dashboards.json")) ?? []
         let series = Dictionary(uniqueKeysWithValues: data.series.map { ($0.id, $0) })
-        return MetricCatalog(profiles: profiles, metrics: metrics, series: series, anchor: data.anchor)
+        return MetricCatalog(
+            profiles: profiles,
+            metrics: metrics,
+            series: series,
+            anchor: data.anchor,
+            dashboards: dashboards.map { FixtureDashboardDocument(name: $0.name, body: $0.bodyJSON) }
+        )
     }
 }

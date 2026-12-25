@@ -72,13 +72,71 @@ struct MetricBrowserView: View {
             dashboardButton(title: "Metrics", selected: model.selectedDashboardID == nil) {
                 model.showMetrics()
             }
-            ForEach(DashboardCatalog.all) { dashboard in
-                dashboardButton(title: dashboard.title, selected: model.selectedDashboardID == dashboard.id) {
-                    Task { await model.openDashboard(dashboard.id) }
+            dashboardTabs
+            switch model.dashboardTab {
+            case .builtIn:
+                ForEach(DashboardCatalog.all) { dashboard in
+                    dashboardButton(title: dashboard.title, selected: model.selectedDashboardID == dashboard.id) {
+                        Task { await model.openDashboard(dashboard.id) }
+                    }
                 }
+            case .cloudWatch:
+                cloudWatchDashboardRows
             }
         }
         .padding(.horizontal, 14)
+    }
+
+    private var dashboardTabs: some View {
+        HStack(spacing: 4) {
+            ForEach(DashboardTab.allCases, id: \.self) { tab in
+                let selected = model.dashboardTab == tab
+                Button {
+                    Task { await model.selectDashboardTab(tab) }
+                } label: {
+                    Text(tab.title)
+                        .font(InstrumentTheme.caption)
+                        .foregroundStyle(selected ? InstrumentTheme.tealBright : InstrumentTheme.inkMuted)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                        .background(selected ? InstrumentTheme.teal.opacity(0.18) : Color.clear)
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(plainCatalog)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var cloudWatchDashboardRows: some View {
+        switch model.cloudWatchDashboardState {
+        case .loading, .idle:
+            Text("Loading dashboards…")
+                .font(InstrumentTheme.caption)
+                .foregroundStyle(InstrumentTheme.inkMuted)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+        case .failed(let message):
+            Text(message)
+                .font(InstrumentTheme.caption)
+                .foregroundStyle(InstrumentTheme.cuff)
+                .padding(.horizontal, 8)
+        case .empty:
+            Text("No CloudWatch dashboards.")
+                .font(InstrumentTheme.caption)
+                .foregroundStyle(InstrumentTheme.inkMuted)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+        case .loaded:
+            ForEach(model.cloudWatchDashboards) { dashboard in
+                let id = CloudWatchDashboardParser.dashboardID(name: dashboard.name)
+                dashboardButton(title: dashboard.name, selected: model.selectedDashboardID == id) {
+                    Task { await model.openCloudWatchDashboard(dashboard.name) }
+                }
+            }
+        }
     }
 
     private func dashboardButton(title: String, selected: Bool, action: @escaping () -> Void) -> some View {

@@ -239,6 +239,93 @@ pub fn sph_get_metric_data(
     }
 }
 
+@export("sph_list_dashboards")
+pub fn sph_list_dashboards(
+    handle: u64,
+    req_ptr: [u8],
+    mut out: [u8],
+    mut written: u64,
+    mut err: [u8],
+) -> i32 {
+    written = 0
+    let _ = req_ptr
+    provide { std.sys.Host } {
+        match std.hot.try_with_box<Session, Session>(handle, |s: Session| -> Session { clone_session(s) }) {
+            .Some(state) => {
+                let result = try {
+                    let creds = session_creds(state)?
+                    let config = session_config(state)
+                    provide {
+                        aws.crt.Native,
+                        aws.CredentialsProvider.Static(creds),
+                        aws.crt.Live.WithProvider(aws.crt.Options.from_env()),
+                        aws.Call.Live(config),
+                        sphygmomanometer.cloudwatch.CloudWatch.Live,
+                    } {
+                        sphygmomanometer.api.list_dashboards_json()?
+                    }
+                } catch {
+                    e => {
+                        write_err(mut err, e.describe())
+                        return if e.kind == .Credentials { 2 } else { 1 }
+                    },
+                }
+                write_str(std.json.encode(result), mut out, mut written)
+                0
+            },
+            .None => { write_err(mut err, "bad session handle"); 1 },
+        }
+    }
+}
+
+@export("sph_get_dashboard")
+pub fn sph_get_dashboard(
+    handle: u64,
+    req_ptr: [u8],
+    mut out: [u8],
+    mut written: u64,
+    mut err: [u8],
+) -> i32 {
+    written = 0
+    let req_text = match utf8_in(req_ptr) {
+        .Ok(s) => s,
+        .Err(m) => { write_err(mut err, m); return 1 },
+    }
+    let req = try { std.json.decode<sphygmomanometer.api.GetDashboardJsonRequest>(req_text)? } catch {
+        std.json.Bad { .. } => {
+            write_err(mut err, "get_dashboard request JSON was malformed")
+            return 1
+        },
+    }
+    provide { std.sys.Host } {
+        match std.hot.try_with_box<Session, Session>(handle, |s: Session| -> Session { clone_session(s) }) {
+            .Some(state) => {
+                let result = try {
+                    let creds = session_creds(state)?
+                    let config = session_config(state)
+                    provide {
+                        aws.crt.Native,
+                        aws.CredentialsProvider.Static(creds),
+                        aws.crt.Live.WithProvider(aws.crt.Options.from_env()),
+                        aws.Call.Live(config),
+                        sphygmomanometer.cloudwatch.CloudWatch.Live,
+                    } {
+                        sphygmomanometer.api.get_dashboard_json(req)?
+                    }
+                } catch {
+                    e => {
+                        write_err(mut err, e.describe())
+                        return if e.kind == .Credentials { 2 } else { 1 }
+                    },
+                }
+                write_str(std.json.encode(result), mut out, mut written)
+                0
+            },
+            .None => { write_err(mut err, "bad session handle"); 1 },
+        }
+    }
+}
+
 /// Build-root symbol for `blood build … --staticlib --emit-header`.
 pub fn c_entry() {
     ()

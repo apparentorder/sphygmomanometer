@@ -22,7 +22,7 @@ scripts/        install, Linux gate, macOS build helpers
   resolve credentials via `aws configure export-credentials --format process`.
 - **FFI:** `backend/schema.binding` + `c_api.blood` expose JSON string APIs for
   `blood-swift` (`sph_list_profiles`, `sph_list_regions`, session open/refresh/close,
-  `sph_list_metrics`, `sph_get_metric_data`).
+  `sph_list_metrics`, `sph_get_metric_data`, `sph_list_dashboards`, `sph_get_dashboard`).
 - **SwiftUI:** profile + region pickers, metric browser with multi-select, query bar
   (statistic, single-click period and range presets), Swift Charts multi-series graph.
   Previews and tests use `MockCloudWatchClient` (no live AWS).
@@ -30,9 +30,13 @@ scripts/        install, Linux gate, macOS build helpers
   period. This app chooses 1 min for ranges up to 1 day, 5 min up to 4 weeks,
   15 min up to 63 days, and 1 hour after that. The period row outlines that
   choice while Auto is selected.
-- **Dashboards:** fixed multi-panel views for ALB, CloudFront, EC2, Lambda, RDS, and a short
-  service overview. Each dashboard row is clickable across the full line. Click a
-  panel to show only that panel; **All panels** returns to the grid. No dashboard editor.
+- **Dashboards:** the menu has a Built-in tab, selected first, and a CloudWatch tab.
+  Built-in views are ALB, CloudFront, EC2, Lambda, RDS, and a short service overview.
+  The CloudWatch tab lists dashboards from `ListDashboards` and draws the panels in
+  each `GetDashboard` body: metric widgets with explicit metrics, and text widgets.
+  Expressions, alarms, logs, and other widget types are shown as not plotted yet.
+  Each dashboard row is clickable across the full line. Click a panel to show only
+  that panel; **All panels** returns to the grid. No dashboard editor.
   CloudFront publishes its metrics only in `us-east-1`.
 - **Range:** 1h, 3h, 6h, 12h, 1d, 3d, 1w, 4w, 3mo, and 6mo. `3mo` and `6mo` are
   90 and 180 days. Periods rise when CloudWatch no longer keeps the finer points:
@@ -101,7 +105,7 @@ Full CI-style macOS build (Blood cdylib + Swift + `.app`):
 
 ```
 backend/
-  cloudwatch.blood          ListMetrics / GetMetricData (awsQuery)
+  cloudwatch.blood          ListMetrics / GetMetricData / ListDashboards / GetDashboard
   profiles.blood            ~/.aws/config + region catalog
   credentials_export.blood  export-credentials process JSON
   filter.blood / query.blood client-side filter + query builder

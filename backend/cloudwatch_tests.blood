@@ -211,6 +211,77 @@ test "GetMetricData encodes nested MetricStat and decodes multi-series results" 
     }
 }
 
+priv const LIST_DASHBOARDS_XML: str = """
+<ListDashboardsResponse xmlns="http://monitoring.amazonaws.com/doc/2010-08-01/">
+  <ListDashboardsResult>
+    <DashboardEntries>
+      <member>
+        <DashboardName>ward-clinic</DashboardName>
+        <DashboardArn>arn:aws:cloudwatch::123456789012:dashboard/ward-clinic</DashboardArn>
+      </member>
+    </DashboardEntries>
+    <NextToken>page-2</NextToken>
+  </ListDashboardsResult>
+</ListDashboardsResponse>
+"""
+
+priv const LIST_DASHBOARDS_PAGE2_XML: str = """
+<ListDashboardsResponse xmlns="http://monitoring.amazonaws.com/doc/2010-08-01/">
+  <ListDashboardsResult>
+    <DashboardEntries>
+      <member>
+        <DashboardName>ward-edge</DashboardName>
+      </member>
+    </DashboardEntries>
+  </ListDashboardsResult>
+</ListDashboardsResponse>
+"""
+
+priv const GET_DASHBOARD_XML: str = """
+<GetDashboardResponse xmlns="http://monitoring.amazonaws.com/doc/2010-08-01/">
+  <GetDashboardResult>
+    <DashboardName>ward-clinic</DashboardName>
+    <DashboardBody>{"widgets":[]}</DashboardBody>
+  </GetDashboardResult>
+</GetDashboardResponse>
+"""
+
+test "ListDashboards encodes the action and decodes dashboard names" {
+    provide { Scripted([ok(LIST_DASHBOARDS_XML)]), CloudWatch.Live } {
+        let out = CloudWatch.list_dashboards(ListDashboardsRequest {})?
+        let entries = out.dashboard_entries ?? []
+        assert entries.len() == 1
+        assert entries[0].dashboard_name == .Some("ward-clinic")
+        assert out.next_token == .Some("page-2")
+        let body = std.text.from_utf8_lossy(Sent.requests()[0].body)
+        assert body.starts_with("Action=ListDashboards&Version=2010-08-01")
+    }
+}
+
+test "list_dashboards_all follows NextToken pages" {
+    provide {
+        Scripted([ok(LIST_DASHBOARDS_XML), ok(LIST_DASHBOARDS_PAGE2_XML)]),
+        CloudWatch.Live,
+    } {
+        let all = list_dashboards_all(ListDashboardsRequest {})?
+        assert all.len() == 2
+        assert all[1].dashboard_name == .Some("ward-edge")
+        let second = std.text.from_utf8_lossy(Sent.requests()[1].body)
+        assert second.contains("NextToken=page-2")
+    }
+}
+
+test "GetDashboard encodes the name and returns the body" {
+    provide { Scripted([ok(GET_DASHBOARD_XML)]), CloudWatch.Live } {
+        let out = CloudWatch.get_dashboard(GetDashboardRequest { dashboard_name: "ward-clinic" })?
+        assert out.dashboard_name == .Some("ward-clinic")
+        assert out.dashboard_body == .Some("{\"widgets\":[]}")
+        let body = std.text.from_utf8_lossy(Sent.requests()[0].body)
+        assert body.starts_with("Action=GetDashboard&Version=2010-08-01")
+        assert body.contains("DashboardName=ward-clinic")
+    }
+}
+
 test "CloudWatch service errors surface code and status" {
     provide { Scripted([refused(403, "AccessDenied")]), CloudWatch.Live } {
         let outcome = try CloudWatch.list_metrics(ListMetricsRequest {})

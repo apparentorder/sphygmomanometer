@@ -230,6 +230,61 @@ pub fn list_metrics_json(
     metrics_to_json(filtered)
 }
 
+@derive(std.Json, Default)
+pub struct JsonDashboard {
+    @std.Json(rename: "name")
+    pub name: str = ""
+}
+
+@derive(std.Json, Default)
+pub struct ListDashboardsJsonResponse {
+    @std.Json(rename: "dashboards")
+    pub dashboards: Vec<JsonDashboard> = []
+}
+
+@derive(std.Json, Default)
+pub struct GetDashboardJsonRequest {
+    @std.Json(rename: "name")
+    pub name: str = ""
+}
+
+@derive(std.Json, Default)
+pub struct GetDashboardJsonResponse {
+    @std.Json(rename: "name")
+    pub name: str = ""
+    @std.Json(rename: "body")
+    pub body: str = ""
+}
+
+pub fn list_dashboards_json() -> ListDashboardsJsonResponse needs { sphygmomanometer.cloudwatch.CloudWatch } fails { aws.Error } {
+    let entries = sphygmomanometer.cloudwatch.list_dashboards_all(sphygmomanometer.cloudwatch.ListDashboardsRequest {})?
+    let dashboards: Vec<JsonDashboard> = []
+    for entry in entries {
+        let name = (entry.dashboard_name ?? "").clone()
+        if !name.is_empty() {
+            dashboards.push(JsonDashboard { name: name.clone() })
+        }
+    }
+    ListDashboardsJsonResponse { dashboards: dashboards }
+}
+
+pub fn get_dashboard_json(req: GetDashboardJsonRequest) -> GetDashboardJsonResponse needs { sphygmomanometer.cloudwatch.CloudWatch } fails { aws.Error } {
+    if req.name.is_empty() {
+        fail aws.Error {
+            kind: .Config,
+            code: "BadDashboard",
+            message: "dashboard name is required",
+        }
+    }
+    let resp = sphygmomanometer.cloudwatch.CloudWatch.get_dashboard(sphygmomanometer.cloudwatch.GetDashboardRequest {
+        dashboard_name: req.name.clone(),
+    })?
+    GetDashboardJsonResponse {
+        name: resp.dashboard_name ?? req.name.clone(),
+        body: resp.dashboard_body ?? "",
+    }
+}
+
 pub fn get_metric_data_json(
     req: GetMetricDataJsonRequest,
     now: aws.Timestamp,

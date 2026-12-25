@@ -1,24 +1,60 @@
 import Foundation
 
+public enum DashboardTab: String, Hashable, Sendable, CaseIterable {
+    case builtIn
+    case cloudWatch
+
+    public var title: String {
+        switch self {
+        case .builtIn: "Built-in"
+        case .cloudWatch: "CloudWatch"
+        }
+    }
+}
+
+public struct DashboardPanelQuery: Hashable, Sendable {
+    public var metric: MetricDescriptor
+    public var statistic: String
+    public var label: String?
+
+    public init(metric: MetricDescriptor, statistic: String, label: String? = nil) {
+        self.metric = metric
+        self.statistic = statistic
+        self.label = label
+    }
+}
+
 public struct DashboardPanel: Hashable, Sendable, Identifiable {
     public var id: String
     public var title: String
     public var namespace: String
     public var metricName: String
     public var statistic: Statistic
+    public var statisticTitle: String
+    public var queries: [DashboardPanelQuery]
+    public var bodyText: String?
+    public var unsupportedNote: String?
 
     public init(
         id: String,
         title: String,
         namespace: String,
         metricName: String,
-        statistic: Statistic
+        statistic: Statistic,
+        statisticTitle: String? = nil,
+        queries: [DashboardPanelQuery] = [],
+        bodyText: String? = nil,
+        unsupportedNote: String? = nil
     ) {
         self.id = id
         self.title = title
         self.namespace = namespace
         self.metricName = metricName
         self.statistic = statistic
+        self.statisticTitle = statisticTitle ?? statistic.title
+        self.queries = queries
+        self.bodyText = bodyText
+        self.unsupportedNote = unsupportedNote
     }
 }
 
@@ -155,23 +191,32 @@ public struct DashboardPanelResult: Hashable, Sendable, Identifiable {
     public var id: String
     public var title: String
     public var statistic: Statistic
+    public var statisticTitle: String
     public var series: [MetricSeries]
     public var state: MetricsLoadState
     public var metricRequests: Int
+    public var bodyText: String?
+    public var note: String?
 
     public init(
         id: String,
         title: String,
         statistic: Statistic,
+        statisticTitle: String? = nil,
         series: [MetricSeries] = [],
         state: MetricsLoadState = .idle,
-        metricRequests: Int = 0
+        metricRequests: Int = 0,
+        bodyText: String? = nil,
+        note: String? = nil
     ) {
         self.id = id
         self.title = title
         self.statistic = statistic
+        self.statisticTitle = statisticTitle ?? statistic.title
         self.series = series
         self.state = state
         self.metricRequests = metricRequests
+        self.bodyText = bodyText
+        self.note = note
     }
 }

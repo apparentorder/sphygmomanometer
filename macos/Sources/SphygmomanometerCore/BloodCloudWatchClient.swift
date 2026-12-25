@@ -70,6 +70,19 @@ public final class BloodCloudWatchClient: CloudWatchClient, @unchecked Sendable 
         return MetricDataResponse(series: matched.isEmpty ? series : matched)
     }
 
+    public func listDashboards() async throws -> [CloudWatchDashboardEntry] {
+        let payload = try decodeStub([FixtureDashboard].self, file: "dashboards.json", method: "listDashboards")
+        return payload.map { CloudWatchDashboardEntry(name: $0.name) }
+    }
+
+    public func getDashboard(name: String) async throws -> CloudWatchDashboardDocument {
+        let payload = try decodeStub([FixtureDashboard].self, file: "dashboards.json", method: "getDashboard")
+        guard let dashboard = payload.first(where: { $0.name == name }) else {
+            throw CloudWatchClientError.decoding("dashboard \(name) is missing")
+        }
+        return CloudWatchDashboardDocument(name: dashboard.name, body: dashboard.bodyJSON)
+    }
+
     public func refreshCredentials() async throws {
         if stubDirectory == nil && FixtureStore.locate("profiles.json") == nil {
             throw CloudWatchClientError.unimplemented("refreshCredentials")
