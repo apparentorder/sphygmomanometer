@@ -494,5 +494,215 @@
         "value": "Global"
       }
     ]
+  },
+  {
+    "namespace": "AWS/RDS",
+    "name": "FreeableMemory",
+    "dimensions": [
+      {
+        "name": "DBInstanceIdentifier",
+        "value": "chart-primary"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/RDS",
+    "name": "ReadLatency",
+    "dimensions": [
+      {
+        "name": "DBInstanceIdentifier",
+        "value": "chart-primary"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/RDS",
+    "name": "WriteLatency",
+    "dimensions": [
+      {
+        "name": "DBInstanceIdentifier",
+        "value": "chart-primary"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/RDS",
+    "name": "ReadIOPS",
+    "dimensions": [
+      {
+        "name": "DBInstanceIdentifier",
+        "value": "chart-primary"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/RDS",
+    "name": "WriteIOPS",
+    "dimensions": [
+      {
+        "name": "DBInstanceIdentifier",
+        "value": "chart-primary"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/RDS",
+    "name": "DiskQueueDepth",
+    "dimensions": [
+      {
+        "name": "DBInstanceIdentifier",
+        "value": "chart-primary"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/RDS",
+    "name": "SwapUsage",
+    "dimensions": [
+      {
+        "name": "DBInstanceIdentifier",
+        "value": "chart-primary"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/DynamoDB",
+    "name": "ConsumedReadCapacityUnits",
+    "dimensions": [
+      {
+        "name": "TableName",
+        "value": "ward-vitals"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/DynamoDB",
+    "name": "ConsumedWriteCapacityUnits",
+    "dimensions": [
+      {
+        "name": "TableName",
+        "value": "ward-vitals"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/DynamoDB",
+    "name": "ReadThrottleEvents",
+    "dimensions": [
+      {
+        "name": "TableName",
+        "value": "ward-vitals"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/DynamoDB",
+    "name": "WriteThrottleEvents",
+    "dimensions": [
+      {
+        "name": "TableName",
+        "value": "ward-vitals"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/DynamoDB",
+    "name": "ConditionalCheckFailedRequests",
+    "dimensions": [
+      {
+        "name": "TableName",
+        "value": "ward-vitals"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/AuroraDSQL",
+    "name": "TotalTransactions",
+    "dimensions": [
+      {
+        "name": "ClusterId",
+        "value": "dsql-ward"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/AuroraDSQL",
+    "name": "CommitLatency",
+    "dimensions": [
+      {
+        "name": "ClusterId",
+        "value": "dsql-ward"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/AuroraDSQL",
+    "name": "OccConflicts",
+    "dimensions": [
+      {
+        "name": "ClusterId",
+        "value": "dsql-ward"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/AuroraDSQL",
+    "name": "QueryTimeouts",
+    "dimensions": [
+      {
+        "name": "ClusterId",
+        "value": "dsql-ward"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/AuroraDSQL",
+    "name": "ReadDPU",
+    "dimensions": [
+      {
+        "name": "ClusterId",
+        "value": "dsql-ward"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/AuroraDSQL",
+    "name": "WriteDPU",
+    "dimensions": [
+      {
+        "name": "ClusterId",
+        "value": "dsql-ward"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/AuroraDSQL",
+    "name": "ComputeDPU",
+    "dimensions": [
+      {
+        "name": "ClusterId",
+        "value": "dsql-ward"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/AuroraDSQL",
+    "name": "ClusterConnectionCount",
+    "dimensions": [
+      {
+        "name": "ClusterId",
+        "value": "dsql-ward"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/AuroraDSQL",
+    "name": "ClusterStorageSize",
+    "dimensions": [
+      {
+        "name": "ClusterId",
+        "value": "dsql-ward"
+      }
+    ]
   }
 ]

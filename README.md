@@ -40,14 +40,14 @@ scripts/        install, Linux gate, macOS build, CI app fetch
   15 min up to 1 week, and 1 hour after that. The period row outlines that
   choice while Auto is selected.
 - **Dashboards:** the menu has a Built-in tab, selected first, and a CloudWatch tab.
-  Built-in views are ALB, CloudFront, EC2, Lambda, RDS, and a short service overview.
+  Built-in views are ALB, CloudFront, DynamoDB, DSQL, EC2, Lambda, RDS, and a short service overview.
   The CloudWatch tab lists dashboards from `ListDashboards`, opens the previously
   selected dashboard or the first one, and draws the panels in each `GetDashboard`
   body: metric widgets with explicit metrics, and text widgets.
   Expressions, alarms, logs, and other widget types are shown as not plotted yet.
   Each dashboard row is clickable across the full line. Click a panel to show only
   that panel; **All panels** returns to the grid. No dashboard editor.
-  CloudFront publishes its metrics only in `us-east-1`.
+  CloudFront publishes its metrics in the partition's primary region, `us-east-1` on commercial AWS. The CloudFront dashboard, and CloudFront panels on the service overview, query that region even when another region is selected.
 - **Range:** 1h, 3h, 6h, 12h, 1d, 3d, 1w, 4w, 3mo, and 6mo. `3mo` and `6mo` are
   90 and 180 days. Periods rise when CloudWatch no longer keeps the finer points:
   5 minutes after 15 days, 1 hour after 63 days.

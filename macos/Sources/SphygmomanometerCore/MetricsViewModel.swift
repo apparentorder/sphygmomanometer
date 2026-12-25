@@ -424,7 +424,7 @@ public final class MetricsViewModel {
                     )
                     continue
                 }
-                let planned = plannedQueries(for: panel)
+                let planned = try await plannedQueries(for: panel)
                 guard !planned.isEmpty else {
                     store(
                         DashboardPanelResult(
@@ -442,25 +442,33 @@ public final class MetricsViewModel {
                 pending.append((panel, planned))
             }
 
-            var flat: [(panelID: String, query: DashboardPanelQuery)] = []
+            var flat: [(panelID: String, query: DashboardPanelQuery, region: String?)] = []
             for item in pending {
+                let region = metricsRegion(for: item.panel)
                 for query in item.planned {
-                    flat.append((item.panel.id, query))
+                    flat.append((item.panel.id, query, region))
                 }
             }
             var seriesByPanel: [String: [MetricSeries]] = [:]
             var requestsByPanel: [String: Int] = [:]
-            for chunk in flat.chunked(into: 500) {
-                let planned = chunk.map(\.query)
-                let query = metricRequest(for: planned)
-                issued += query.queries.count
-                let response = try await client.getMetricData(query: query)
-                let labeledSeries = labeled(response.series, queries: query.queries, planned: planned)
-                for (index, item) in chunk.enumerated() {
-                    requestsByPanel[item.panelID, default: 0] += 1
-                    let queryID = query.queries[index].id
-                    if let series = labeledSeries.first(where: { $0.id == queryID }) {
-                        seriesByPanel[item.panelID, default: []].append(series)
+            let regions = Array(Set(flat.map { $0.region ?? "" })).sorted()
+            for region in regions {
+                let group = flat.filter { ($0.region ?? "") == region }
+                for chunk in group.chunked(into: 500) {
+                    let planned = chunk.map(\.query)
+                    let query = metricRequest(for: planned)
+                    issued += query.queries.count
+                    let response = try await client.getMetricData(
+                        query: query,
+                        region: region.isEmpty ? nil : region
+                    )
+                    let labeledSeries = labeled(response.series, queries: query.queries, planned: planned)
+                    for (index, item) in chunk.enumerated() {
+                        requestsByPanel[item.panelID, default: 0] += 1
+                        let queryID = query.queries[index].id
+                        if let series = labeledSeries.first(where: { $0.id == queryID }) {
+                            seriesByPanel[item.panelID, default: []].append(series)
+                        }
                     }
                 }
             }
@@ -518,11 +526,26 @@ public final class MetricsViewModel {
         await openDashboard("alb")
     }
 
-    private func plannedQueries(for panel: DashboardPanel) -> [DashboardPanelQuery] {
+    private func plannedQueries(for panel: DashboardPanel) async throws -> [DashboardPanelQuery] {
         if !panel.queries.isEmpty { return panel.queries }
-        return DashboardCatalog.metrics(for: panel, in: metrics).map {
+        let catalog: [MetricDescriptor]
+        if let region = metricsRegion(for: panel) {
+            catalog = try await client.listMetrics(
+                filter: MetricFilter(namespace: panel.namespace),
+                region: region
+            )
+        } else {
+            catalog = metrics
+        }
+        return DashboardCatalog.metrics(for: panel, in: catalog).map {
             DashboardPanelQuery(metric: $0, statistic: panel.statistic.cloudWatchName)
         }
+    }
+
+    /// CloudFront metrics are stored in the partition's primary region.
+    private func metricsRegion(for panel: DashboardPanel) -> String? {
+        guard panel.namespace == "AWS/CloudFront" else { return nil }
+        return RegionCatalog.cloudFrontRegion(for: selectedRegionId)
     }
 
     private func metricRequest(for queries: [DashboardPanelQuery]) -> MetricDataQueryRequest {

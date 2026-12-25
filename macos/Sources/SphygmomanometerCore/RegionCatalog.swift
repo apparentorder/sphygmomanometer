@@ -16,4 +16,14 @@ public enum RegionCatalog {
     public static func region(id: String) -> AwsRegion? {
         all.first { $0.id == id }
     }
+
+    /// CloudFront publishes metrics in the partition's primary region.
+    public static func cloudFrontRegion(for regionID: String?) -> String {
+        switch regionID.flatMap({ region(id: $0)?.partition }) ?? .commercial {
+        case .commercial: "us-east-1"
+        case .eusc: "eusc-de-east-1"
+        case .china: "cn-north-1"
+        case .usGov: "us-gov-west-1"
+        }
+    }
 }

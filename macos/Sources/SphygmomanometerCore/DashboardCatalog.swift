@@ -76,6 +76,8 @@ public enum DashboardCatalog {
     public static let all: [DashboardDefinition] = [
         alb,
         cloudfront,
+        dynamodb,
+        dsql,
         ec2,
         lambda,
         rds,
@@ -109,7 +111,7 @@ public enum DashboardCatalog {
     public static let cloudfront = DashboardDefinition(
         id: "cloudfront",
         title: "CloudFront",
-        summary: "Requests, bytes, and error rates by distribution. CloudWatch stores these in us-east-1.",
+        summary: "Requests, bytes, and error rates by distribution. Queries the partition's primary region, us-east-1 on commercial AWS.",
         panels: [
             panel("cloudfront-requests", "Requests", "AWS/CloudFront", "Requests", .sum),
             panel("cloudfront-bytes-down", "Bytes downloaded", "AWS/CloudFront", "BytesDownloaded", .sum),
@@ -117,6 +119,36 @@ public enum DashboardCatalog {
             panel("cloudfront-4xx", "4xx error rate", "AWS/CloudFront", "4xxErrorRate", .average),
             panel("cloudfront-5xx", "5xx error rate", "AWS/CloudFront", "5xxErrorRate", .average),
             panel("cloudfront-errors", "Total error rate", "AWS/CloudFront", "TotalErrorRate", .average),
+        ]
+    )
+
+    public static let dynamodb = DashboardDefinition(
+        id: "dynamodb",
+        title: "DynamoDB",
+        summary: "Consumed capacity, throttles, and failed conditional writes by table",
+        panels: [
+            panel("dynamodb-read", "Consumed read capacity", "AWS/DynamoDB", "ConsumedReadCapacityUnits", .sum),
+            panel("dynamodb-write", "Consumed write capacity", "AWS/DynamoDB", "ConsumedWriteCapacityUnits", .sum),
+            panel("dynamodb-read-throttle", "Read throttle events", "AWS/DynamoDB", "ReadThrottleEvents", .sum),
+            panel("dynamodb-write-throttle", "Write throttle events", "AWS/DynamoDB", "WriteThrottleEvents", .sum),
+            panel("dynamodb-conditional", "Conditional check failures", "AWS/DynamoDB", "ConditionalCheckFailedRequests", .sum),
+        ]
+    )
+
+    public static let dsql = DashboardDefinition(
+        id: "dsql",
+        title: "DSQL",
+        summary: "Transactions, latency, conflicts, DPU usage, and storage by cluster",
+        panels: [
+            panel("dsql-transactions", "Total transactions", "AWS/AuroraDSQL", "TotalTransactions", .sum),
+            panel("dsql-commit", "Commit latency", "AWS/AuroraDSQL", "CommitLatency", .average),
+            panel("dsql-conflicts", "OCC conflicts", "AWS/AuroraDSQL", "OccConflicts", .sum),
+            panel("dsql-timeouts", "Query timeouts", "AWS/AuroraDSQL", "QueryTimeouts", .sum),
+            panel("dsql-read-dpu", "Read DPU", "AWS/AuroraDSQL", "ReadDPU", .sum),
+            panel("dsql-write-dpu", "Write DPU", "AWS/AuroraDSQL", "WriteDPU", .sum),
+            panel("dsql-compute-dpu", "Compute DPU", "AWS/AuroraDSQL", "ComputeDPU", .sum),
+            panel("dsql-connections", "Connections", "AWS/AuroraDSQL", "ClusterConnectionCount", .average),
+            panel("dsql-storage", "Cluster storage", "AWS/AuroraDSQL", "ClusterStorageSize", .average),
         ]
     )
 
@@ -148,11 +180,18 @@ public enum DashboardCatalog {
     public static let rds = DashboardDefinition(
         id: "rds",
         title: "RDS",
-        summary: "Database CPU, connections, and free storage",
+        summary: "CPU, connections, memory, storage, latency, and I/O",
         panels: [
             panel("rds-cpu", "CPU utilization", "AWS/RDS", "CPUUtilization", .average),
             panel("rds-connections", "Connections", "AWS/RDS", "DatabaseConnections", .average),
+            panel("rds-memory", "Freeable memory", "AWS/RDS", "FreeableMemory", .average),
             panel("rds-storage", "Free storage", "AWS/RDS", "FreeStorageSpace", .average),
+            panel("rds-read-latency", "Read latency", "AWS/RDS", "ReadLatency", .average),
+            panel("rds-write-latency", "Write latency", "AWS/RDS", "WriteLatency", .average),
+            panel("rds-read-iops", "Read IOPS", "AWS/RDS", "ReadIOPS", .average),
+            panel("rds-write-iops", "Write IOPS", "AWS/RDS", "WriteIOPS", .average),
+            panel("rds-queue", "Disk queue depth", "AWS/RDS", "DiskQueueDepth", .average),
+            panel("rds-swap", "Swap usage", "AWS/RDS", "SwapUsage", .average),
         ]
     )
 

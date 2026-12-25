@@ -9,6 +9,9 @@ public final class BloodCloudWatchClient: CloudWatchClient, @unchecked Sendable 
     private var handle: UInt64 = 0
     private var openedProfile = ""
     private var openedRegion = ""
+    private var extraHandle: UInt64 = 0
+    private var extraProfile = ""
+    private var extraRegion = ""
 
     public init(session: ClientSession = ClientSession(), libraryPath: String? = nil) throws {
         self.session = session
@@ -24,6 +27,9 @@ public final class BloodCloudWatchClient: CloudWatchClient, @unchecked Sendable 
     deinit {
         if handle != 0 {
             library.sessionClose(handle)
+        }
+        if extraHandle != 0 {
+            library.sessionClose(extraHandle)
         }
     }
 
@@ -51,8 +57,27 @@ public final class BloodCloudWatchClient: CloudWatchClient, @unchecked Sendable 
     }
 
     public func getMetricData(query: MetricDataQueryRequest) async throws -> MetricDataResponse {
+        try await getMetricData(query: query, region: nil)
+    }
+
+    public func listMetrics(filter: MetricFilter, region: String?) async throws -> [MetricDescriptor] {
         try await ffi {
-            let sessionHandle = try self.openSession()
+            let sessionHandle = try self.openSession(region: region)
+            var request: [String: String] = [:]
+            if let namespace = filter.namespace, !namespace.isEmpty { request["namespace"] = namespace }
+            if let search = filter.search, !search.isEmpty { request["query"] = search }
+            let payload = try self.library.listMetrics(
+                session: sessionHandle,
+                request: try JSONEncoder().encode(request),
+                profile: self.session.profileName
+            )
+            return try BloodFFIJSON.metrics(payload)
+        }
+    }
+
+    public func getMetricData(query: MetricDataQueryRequest, region: String?) async throws -> MetricDataResponse {
+        try await ffi {
+            let sessionHandle = try self.openSession(region: region)
             let payload = try self.library.getMetricData(
                 session: sessionHandle,
                 request: try BloodFFIJSON.encodeMetricData(query),
@@ -86,6 +111,9 @@ public final class BloodCloudWatchClient: CloudWatchClient, @unchecked Sendable 
         try await ffi {
             let sessionHandle = try self.openSession()
             try self.library.sessionRefresh(sessionHandle, profile: self.session.profileName)
+            if self.extraHandle != 0 {
+                try self.library.sessionRefresh(self.extraHandle, profile: self.session.profileName)
+            }
         }
     }
 
@@ -101,11 +129,24 @@ public final class BloodCloudWatchClient: CloudWatchClient, @unchecked Sendable 
         }
     }
 
-    private func openSession() throws -> UInt64 {
+    private func openSession(region override: String? = nil) throws -> UInt64 {
         lock.lock()
         defer { lock.unlock() }
         let profile = session.profileName
-        let region = session.regionId
+        let region = override ?? session.regionId
+        if region != session.regionId {
+            if extraHandle != 0, profile == extraProfile, region == extraRegion {
+                return extraHandle
+            }
+            if extraHandle != 0 {
+                library.sessionClose(extraHandle)
+                extraHandle = 0
+            }
+            extraHandle = try library.sessionOpen(profile: profile, region: region)
+            extraProfile = profile
+            extraRegion = region
+            return extraHandle
+        }
         if handle != 0, profile == openedProfile, region == openedRegion {
             return handle
         }

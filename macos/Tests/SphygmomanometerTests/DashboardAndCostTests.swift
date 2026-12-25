@@ -5,9 +5,12 @@ import XCTest
 final class DashboardAndCostTests: XCTestCase {
     func testCatalogIncludesRequestedDashboards() {
         let ids = DashboardCatalog.all.map(\.id)
-        XCTAssertEqual(ids, ["alb", "cloudfront", "ec2", "lambda", "rds", "overview"])
+        XCTAssertEqual(ids, ["alb", "cloudfront", "dynamodb", "dsql", "ec2", "lambda", "rds", "overview"])
         XCTAssertEqual(DashboardCatalog.alb.panels.count, 7)
         XCTAssertEqual(DashboardCatalog.cloudfront.panels.count, 6)
+        XCTAssertEqual(DashboardCatalog.rds.panels.count, 10)
+        XCTAssertFalse(DashboardCatalog.dynamodb.panels.isEmpty)
+        XCTAssertFalse(DashboardCatalog.dsql.panels.isEmpty)
         XCTAssertFalse(DashboardCatalog.ec2.panels.isEmpty)
         XCTAssertFalse(DashboardCatalog.lambda.panels.isEmpty)
     }
@@ -70,6 +73,44 @@ final class DashboardAndCostTests: XCTestCase {
         XCTAssertEqual(model.dashboardPanels.count, DashboardCatalog.cloudfront.panels.count)
         XCTAssertTrue(model.dashboardPanels.allSatisfy { $0.state == .loaded && !$0.series.isEmpty })
         XCTAssertEqual(model.lastMetricRequests, 12)
+    }
+
+    func testCloudFrontDashboardQueriesThePrimaryRegion() async {
+        let session = ClientSession()
+        let inner = MockCloudWatchClient(session: session, expireSSO: false)
+        let client = RegionRecordingClient(inner: inner)
+        let model = MetricsViewModel(
+            client: client,
+            clock: FixedClock(now: FixtureAnchor.date),
+            session: session
+        )
+        await model.bootstrap()
+        await model.selectRegion("eu-west-1")
+        await model.openDashboard("cloudfront")
+        XCTAssertEqual(model.selectedRegionId, "eu-west-1")
+        XCTAssertEqual(model.dashboardState, .loaded)
+        XCTAssertFalse(client.listedRegions.isEmpty)
+        XCTAssertTrue(client.listedRegions.allSatisfy { $0 == "us-east-1" })
+        XCTAssertFalse(client.queriedRegions.isEmpty)
+        XCTAssertTrue(client.queriedRegions.allSatisfy { $0 == "us-east-1" })
+    }
+
+    func testOpeningDatabaseDashboardsLoadsFixtureSeries() async throws {
+        let session = ClientSession()
+        let client = MockCloudWatchClient(session: session, expireSSO: false)
+        let model = MetricsViewModel(
+            client: client,
+            clock: FixedClock(now: FixtureAnchor.date),
+            session: session
+        )
+        await model.bootstrap()
+        for id in ["rds", "dynamodb", "dsql"] {
+            let dashboard = try XCTUnwrap(DashboardCatalog.dashboard(id: id))
+            await model.openDashboard(id)
+            XCTAssertEqual(model.dashboardState, .loaded, id)
+            XCTAssertEqual(model.dashboardPanels.count, dashboard.panels.count, id)
+            XCTAssertTrue(model.dashboardPanels.allSatisfy { $0.state == .loaded && !$0.series.isEmpty }, id)
+        }
     }
 
     func testChartRefreshAddsGetMetricDataRequests() async {
@@ -172,5 +213,56 @@ final class DashboardAndCostTests: XCTestCase {
         let afterChart = model.sessionMetricRequests
         await model.refreshIfWindowActive()
         XCTAssertEqual(model.sessionMetricRequests, afterChart)
+    }
+}
+
+private final class RegionRecordingClient: CloudWatchClient, @unchecked Sendable {
+    private let inner: MockCloudWatchClient
+    private let lock = NSLock()
+    private var listed: [String] = []
+    private var queried: [String] = []
+
+    init(inner: MockCloudWatchClient) {
+        self.inner = inner
+    }
+
+    var listedRegions: [String] {
+        lock.lock(); defer { lock.unlock() }
+        return listed
+    }
+
+    var queriedRegions: [String] {
+        lock.lock(); defer { lock.unlock() }
+        return queried
+    }
+
+    func listProfiles() async throws -> [AwsProfile] { try await inner.listProfiles() }
+    func listRegions() -> [AwsRegion] { inner.listRegions() }
+    func listMetrics(filter: MetricFilter) async throws -> [MetricDescriptor] {
+        try await inner.listMetrics(filter: filter)
+    }
+    func getMetricData(query: MetricDataQueryRequest) async throws -> MetricDataResponse {
+        try await inner.getMetricData(query: query)
+    }
+    func listMetrics(filter: MetricFilter, region: String?) async throws -> [MetricDescriptor] {
+        if let region { recordListed(region) }
+        return try await inner.listMetrics(filter: filter)
+    }
+    func getMetricData(query: MetricDataQueryRequest, region: String?) async throws -> MetricDataResponse {
+        if let region { recordQueried(region) }
+        return try await inner.getMetricData(query: query)
+    }
+    func listDashboards() async throws -> [CloudWatchDashboardEntry] { try await inner.listDashboards() }
+    func getDashboard(name: String) async throws -> CloudWatchDashboardDocument {
+        try await inner.getDashboard(name: name)
+    }
+    func refreshCredentials() async throws { try await inner.refreshCredentials() }
+
+    private func recordListed(_ region: String) {
+        lock.lock(); listed.append(region); lock.unlock()
+    }
+
+    private func recordQueried(_ region: String) {
+        lock.lock(); queried.append(region); lock.unlock()
     }
 }

@@ -11409,6 +11409,5424 @@
           "value": 1.847
         }
       ]
+    },
+    {
+      "id": "AWS/RDS|FreeableMemory|DBInstanceIdentifier=chart-primary",
+      "label": "FreeableMemory (DBInstanceIdentifier=chart-primary)",
+      "namespace": "AWS/RDS",
+      "name": "FreeableMemory",
+      "dimensions": [
+        {
+          "name": "DBInstanceIdentifier",
+          "value": "chart-primary"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 1823840319.695
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 1836003102.323
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 1847771427.428
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 1859016358.777
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 1869614694.55
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 1879450317.161
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 1888415465.471
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 1896411915.44
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 1903352056.287
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 1909159850.378
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 1913771666.305
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 1917136976.048
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 1919218908.568
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 1919994653.778
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 1919455712.451
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 1917607989.341
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 1914471728.488
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 1910081291.423
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 1904484780.694
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 1897743512.842
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 1889931346.61
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 1881133873.724
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 1871447481.14
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 1860978295.001
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 1849841017.901
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 1838157672.18
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 1826056263.017
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 1813669375.984
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 1801132724.407
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 1788583662.464
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 1776159680.305
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 1763996897.677
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 1752228572.572
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 1740983641.223
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 1730385305.45
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 1720549682.839
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 1711584534.529
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 1703588084.56
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 1696647943.713
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 1690840149.622
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 1686228333.695
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 1682863023.952
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 1680781091.432
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 1680005346.222
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 1680544287.549
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 1682392010.659
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 1685528271.512
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 1689918708.577
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 1695515219.306
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 1702256487.158
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 1710068653.39
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 1718866126.276
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 1728552518.86
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 1739021704.999
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 1750158982.099
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 1761842327.82
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 1773943736.983
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 1786330624.016
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 1798867275.593
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 1811416337.536
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 1823840319.695
+        }
+      ]
+    },
+    {
+      "id": "AWS/RDS|ReadLatency|DBInstanceIdentifier=chart-primary",
+      "label": "ReadLatency (DBInstanceIdentifier=chart-primary)",
+      "namespace": "AWS/RDS",
+      "name": "ReadLatency",
+      "dimensions": [
+        {
+          "name": "DBInstanceIdentifier",
+          "value": "chart-primary"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 0.004
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 0.004
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 0.004
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 0.004
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 0.004
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 0.004
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 0.004
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 0.004
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 0.004
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 0.004
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 0.004
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 0.004
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 0.004
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 0.004
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 0.005
+        }
+      ]
+    },
+    {
+      "id": "AWS/RDS|WriteLatency|DBInstanceIdentifier=chart-primary",
+      "label": "WriteLatency (DBInstanceIdentifier=chart-primary)",
+      "namespace": "AWS/RDS",
+      "name": "WriteLatency",
+      "dimensions": [
+        {
+          "name": "DBInstanceIdentifier",
+          "value": "chart-primary"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 0.008
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 0.009
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 0.009
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 0.009
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 0.009
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 0.009
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 0.009
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 0.009
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 0.009
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 0.009
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 0.009
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 0.009
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 0.009
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 0.009
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 0.009
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 0.008
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 0.008
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 0.008
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 0.008
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 0.008
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 0.007
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 0.007
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 0.007
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 0.007
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 0.007
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 0.006
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 0.006
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 0.006
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 0.006
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 0.006
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 0.006
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 0.006
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 0.006
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 0.006
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 0.006
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 0.006
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 0.007
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 0.007
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 0.007
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 0.007
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 0.007
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 0.008
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 0.008
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 0.008
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 0.008
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 0.008
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 0.008
+        }
+      ]
+    },
+    {
+      "id": "AWS/RDS|ReadIOPS|DBInstanceIdentifier=chart-primary",
+      "label": "ReadIOPS (DBInstanceIdentifier=chart-primary)",
+      "namespace": "AWS/RDS",
+      "name": "ReadIOPS",
+      "dimensions": [
+        {
+          "name": "DBInstanceIdentifier",
+          "value": "chart-primary"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 427.987
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 436.263
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 444.362
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 452.194
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 459.673
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 466.717
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 473.249
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 479.198
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 484.499
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 489.092
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 492.929
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 495.967
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 498.172
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 499.521
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 499.999
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 499.6
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 498.329
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 496.2
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 493.236
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 489.47
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 484.943
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 479.704
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 473.81
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 467.328
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 460.327
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 452.884
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 445.08
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 437.002
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 428.738
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 420.378
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 412.013
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 403.737
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 395.638
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 387.806
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 380.327
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 373.283
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 366.751
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 360.802
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 355.501
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 350.908
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 347.071
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 344.033
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 341.828
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 340.479
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 340.001
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 340.4
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 341.671
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 343.8
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 346.764
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 350.53
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 355.057
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 360.296
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 366.19
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 372.672
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 379.673
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 387.116
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 394.92
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 402.998
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 411.262
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 419.622
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 427.987
+        }
+      ]
+    },
+    {
+      "id": "AWS/RDS|WriteIOPS|DBInstanceIdentifier=chart-primary",
+      "label": "WriteIOPS (DBInstanceIdentifier=chart-primary)",
+      "namespace": "AWS/RDS",
+      "name": "WriteIOPS",
+      "dimensions": [
+        {
+          "name": "DBInstanceIdentifier",
+          "value": "chart-primary"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 215.648
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 217.35
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 218.642
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 219.51
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 219.946
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 219.944
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 219.505
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 218.632
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 217.337
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 215.632
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 213.537
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 211.075
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 208.272
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 205.159
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 201.771
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 198.144
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 194.318
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 190.336
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 186.24
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 182.076
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 177.889
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 173.725
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 169.63
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 165.649
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 161.825
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 158.2
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 154.813
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 151.703
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 148.903
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 146.444
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 144.352
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 142.65
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 141.358
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 140.49
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 140.054
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 140.056
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 140.495
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 141.368
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 142.663
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 144.368
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 146.463
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 148.925
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 151.728
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 154.841
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 158.229
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 161.856
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 165.682
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 169.664
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 173.76
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 177.924
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 182.111
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 186.275
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 190.37
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 194.351
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 198.175
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 201.8
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 205.187
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 208.297
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 211.097
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 213.556
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 215.648
+        }
+      ]
+    },
+    {
+      "id": "AWS/RDS|DiskQueueDepth|DBInstanceIdentifier=chart-primary",
+      "label": "DiskQueueDepth (DBInstanceIdentifier=chart-primary)",
+      "namespace": "AWS/RDS",
+      "name": "DiskQueueDepth",
+      "dimensions": [
+        {
+          "name": "DBInstanceIdentifier",
+          "value": "chart-primary"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 0.998
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 1.027
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 1.053
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 1.077
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 1.098
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 1.116
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 1.13
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 1.14
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 1.147
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 1.15
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 1.149
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 1.144
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 1.136
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 1.124
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 1.108
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 1.089
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 1.067
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 1.041
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 1.014
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 0.984
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 0.951
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 0.918
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 0.882
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 0.846
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 0.81
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 0.773
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 0.737
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 0.701
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 0.667
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 0.634
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 0.602
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 0.573
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 0.547
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 0.523
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 0.502
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 0.484
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 0.47
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 0.46
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 0.453
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 0.45
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 0.451
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 0.456
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 0.464
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 0.476
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 0.492
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 0.511
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 0.533
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 0.559
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 0.586
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 0.616
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 0.649
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 0.682
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 0.718
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 0.754
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 0.79
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 0.827
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 0.863
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 0.899
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 0.933
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 0.966
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 0.998
+        }
+      ]
+    },
+    {
+      "id": "AWS/RDS|SwapUsage|DBInstanceIdentifier=chart-primary",
+      "label": "SwapUsage (DBInstanceIdentifier=chart-primary)",
+      "namespace": "AWS/RDS",
+      "name": "SwapUsage",
+      "dimensions": [
+        {
+          "name": "DBInstanceIdentifier",
+          "value": "chart-primary"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 13970899.46
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 13995635.475
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 13998506.89
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 13979482.246
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 13938769.979
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 13876816.144
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 13794299.517
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 13692124.17
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 13571409.556
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 13433478.251
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 13279841.457
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 13112182.453
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 12932338.145
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 12742278.945
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 12544087.182
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 12339934.286
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 12132056.998
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 11922732.867
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 11714255.29
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 11508908.392
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 11308941.997
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 11116546.978
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 10933831.255
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 10762796.7
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 10605317.203
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 10463118.142
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 10337757.481
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 10230608.697
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 10142845.734
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 10075430.142
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 10029100.54
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 10004364.525
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 10001493.11
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 10020517.754
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 10061230.021
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 10123183.856
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 10205700.483
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 10307875.83
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 10428590.444
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 10566521.749
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 10720158.543
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 10887817.547
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 11067661.855
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 11257721.055
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 11455912.818
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 11660065.714
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 11867943.002
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 12077267.133
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 12285744.71
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 12491091.608
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 12691058.003
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 12883453.022
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 13066168.745
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 13237203.3
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 13394682.797
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 13536881.858
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 13662242.519
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 13769391.303
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 13857154.266
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 13924569.858
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 13970899.46
+        }
+      ]
+    },
+    {
+      "id": "AWS/DynamoDB|ConsumedReadCapacityUnits|TableName=ward-vitals",
+      "label": "ConsumedReadCapacityUnits (TableName=ward-vitals)",
+      "namespace": "AWS/DynamoDB",
+      "name": "ConsumedReadCapacityUnits",
+      "dimensions": [
+        {
+          "name": "TableName",
+          "value": "ward-vitals"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 191.821
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 195.75
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 199.508
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 203.051
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 206.342
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 209.344
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 212.025
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 214.354
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 216.308
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 217.863
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 219.004
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 219.718
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 219.996
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 219.836
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 219.24
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 218.213
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 216.769
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 214.921
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 212.69
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 210.102
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 207.183
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 203.967
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 200.488
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 196.785
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 192.898
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 188.87
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 184.744
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 180.566
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 176.383
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 172.238
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 168.179
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 164.25
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 160.492
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 156.949
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 153.658
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 150.656
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 147.975
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 145.646
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 143.692
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 142.137
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 140.996
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 140.282
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 140.004
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 140.164
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 140.76
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 141.787
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 143.231
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 145.079
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 147.31
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 149.898
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 152.817
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 156.033
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 159.512
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 163.215
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 167.102
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 171.13
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 175.256
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 179.434
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 183.617
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 187.762
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 191.821
+        }
+      ]
+    },
+    {
+      "id": "AWS/DynamoDB|ConsumedWriteCapacityUnits|TableName=ward-vitals",
+      "label": "ConsumedWriteCapacityUnits (TableName=ward-vitals)",
+      "namespace": "AWS/DynamoDB",
+      "name": "ConsumedWriteCapacityUnits",
+      "dimensions": [
+        {
+          "name": "TableName",
+          "value": "ward-vitals"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 109.583
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 111.1
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 112.386
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 113.427
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 114.211
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 114.73
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 114.977
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 114.952
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 114.652
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 114.083
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 113.25
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 112.162
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 110.831
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 109.272
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 107.502
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 105.54
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 103.408
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 101.129
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 98.728
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 96.232
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 93.667
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 91.062
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 88.445
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 85.845
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 83.291
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 80.811
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 78.431
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 76.177
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 74.076
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 72.149
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 70.417
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 68.9
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 67.614
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 66.573
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 65.789
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 65.27
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 65.023
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 65.048
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 65.348
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 65.917
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 66.75
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 67.838
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 69.169
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 70.728
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 72.498
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 74.46
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 76.592
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 78.871
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 81.272
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 83.768
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 86.333
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 88.938
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 91.555
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 94.155
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 96.709
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 99.189
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 101.569
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 103.823
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 105.924
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 107.851
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 109.583
+        }
+      ]
+    },
+    {
+      "id": "AWS/DynamoDB|ReadThrottleEvents|TableName=ward-vitals",
+      "label": "ReadThrottleEvents (TableName=ward-vitals)",
+      "namespace": "AWS/DynamoDB",
+      "name": "ReadThrottleEvents",
+      "dimensions": [
+        {
+          "name": "TableName",
+          "value": "ward-vitals"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 0.479
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 0.52
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 0.559
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 0.597
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 0.632
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 0.665
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 0.695
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 0.721
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 0.745
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 0.764
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 0.779
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 0.79
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 0.797
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 0.8
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 0.798
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 0.792
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 0.782
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 0.767
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 0.748
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 0.726
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 0.7
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 0.67
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 0.638
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 0.603
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 0.566
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 0.527
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 0.487
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 0.446
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 0.404
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 0.362
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 0.321
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 0.28
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 0.241
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 0.203
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 0.168
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 0.135
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 0.105
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 0.079
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 0.055
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 0.036
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 0.021
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 0.01
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 0
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 0.002
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 0.008
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 0.018
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 0.033
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 0.052
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 0.074
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 0.1
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 0.13
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 0.162
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 0.197
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 0.234
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 0.273
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 0.313
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 0.354
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 0.396
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 0.438
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 0.479
+        }
+      ]
+    },
+    {
+      "id": "AWS/DynamoDB|WriteThrottleEvents|TableName=ward-vitals",
+      "label": "WriteThrottleEvents (TableName=ward-vitals)",
+      "namespace": "AWS/DynamoDB",
+      "name": "WriteThrottleEvents",
+      "dimensions": [
+        {
+          "name": "TableName",
+          "value": "ward-vitals"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 0.368
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 0.379
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 0.387
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 0.393
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 0.398
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 0.4
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 0.4
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 0.397
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 0.393
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 0.386
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 0.378
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 0.367
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 0.355
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 0.341
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 0.325
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 0.308
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 0.29
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 0.271
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 0.251
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 0.23
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 0.209
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 0.189
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 0.168
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 0.147
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 0.127
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 0.108
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 0.09
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 0.073
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 0.058
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 0.044
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 0.032
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 0.021
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 0.013
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 0.007
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 0.002
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 0
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 0
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 0.003
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 0.007
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 0.014
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 0.022
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 0.033
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 0.045
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 0.059
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 0.075
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 0.092
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 0.11
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 0.129
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 0.149
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 0.17
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 0.191
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 0.211
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 0.232
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 0.253
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 0.273
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 0.292
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 0.31
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 0.327
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 0.342
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 0.356
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 0.368
+        }
+      ]
+    },
+    {
+      "id": "AWS/DynamoDB|ConditionalCheckFailedRequests|TableName=ward-vitals",
+      "label": "ConditionalCheckFailedRequests (TableName=ward-vitals)",
+      "namespace": "AWS/DynamoDB",
+      "name": "ConditionalCheckFailedRequests",
+      "dimensions": [
+        {
+          "name": "TableName",
+          "value": "ward-vitals"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 2.075
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 2.182
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 2.282
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 2.373
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 2.454
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 2.525
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 2.584
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 2.632
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 2.668
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 2.69
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 2.7
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 2.696
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 2.679
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 2.65
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 2.607
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 2.553
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 2.487
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 2.41
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 2.324
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 2.228
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 2.124
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 2.014
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 1.898
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 1.777
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 1.654
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 1.528
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 1.403
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 1.278
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 1.156
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 1.038
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 0.925
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 0.818
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 0.718
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 0.627
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 0.546
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 0.475
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 0.416
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 0.368
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 0.332
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 0.31
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 0.3
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 0.304
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 0.321
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 0.35
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 0.393
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 0.447
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 0.513
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 0.59
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 0.676
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 0.772
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 0.876
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 0.986
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 1.102
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 1.223
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 1.346
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 1.472
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 1.597
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 1.722
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 1.844
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 1.962
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 2.075
+        }
+      ]
+    },
+    {
+      "id": "AWS/AuroraDSQL|TotalTransactions|ClusterId=dsql-ward",
+      "label": "TotalTransactions (ClusterId=dsql-ward)",
+      "namespace": "AWS/AuroraDSQL",
+      "name": "TotalTransactions",
+      "dimensions": [
+        {
+          "name": "ClusterId",
+          "value": "dsql-ward"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 2499.335
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 2550.013
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 2599.048
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 2645.901
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 2690.061
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 2731.043
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 2768.398
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 2801.716
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 2830.634
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 2854.833
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 2874.049
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 2888.071
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 2896.745
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 2899.978
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 2897.732
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 2890.033
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 2876.966
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 2858.672
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 2835.353
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 2807.265
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 2774.714
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 2738.058
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 2697.698
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 2654.076
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 2607.671
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 2558.99
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 2508.568
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 2456.956
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 2404.72
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 2352.432
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 2300.665
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 2249.987
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 2200.952
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 2154.099
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 2109.939
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 2068.957
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 2031.602
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 1998.284
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 1969.366
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 1945.167
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 1925.951
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 1911.929
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 1903.255
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 1900.022
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 1902.268
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 1909.967
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 1923.034
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 1941.328
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 1964.647
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 1992.735
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 2025.286
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 2061.942
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 2102.302
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 2145.924
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 2192.329
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 2241.01
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 2291.432
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 2343.044
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 2395.28
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 2447.568
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 2499.335
+        }
+      ]
+    },
+    {
+      "id": "AWS/AuroraDSQL|CommitLatency|ClusterId=dsql-ward",
+      "label": "CommitLatency (ClusterId=dsql-ward)",
+      "namespace": "AWS/AuroraDSQL",
+      "name": "CommitLatency",
+      "dimensions": [
+        {
+          "name": "ClusterId",
+          "value": "dsql-ward"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 9.66
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 9.797
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 9.92
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 10.028
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 10.119
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 10.193
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 10.247
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 10.283
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 10.299
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 10.295
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 10.272
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 10.229
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 10.168
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 10.088
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 9.99
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 9.877
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 9.748
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 9.606
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 9.451
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 9.286
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 9.112
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 8.932
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 8.747
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 8.559
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 8.371
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 8.184
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 8.001
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 7.823
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 7.652
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 7.491
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 7.34
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 7.203
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 7.08
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 6.972
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 6.881
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 6.807
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 6.753
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 6.717
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 6.701
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 6.705
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 6.728
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 6.771
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 6.832
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 6.912
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 7.01
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 7.123
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 7.252
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 7.394
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 7.549
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 7.714
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 7.888
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 8.068
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 8.253
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 8.441
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 8.629
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 8.816
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 8.999
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 9.177
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 9.348
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 9.509
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 9.66
+        }
+      ]
+    },
+    {
+      "id": "AWS/AuroraDSQL|OccConflicts|ClusterId=dsql-ward",
+      "label": "OccConflicts (ClusterId=dsql-ward)",
+      "namespace": "AWS/AuroraDSQL",
+      "name": "OccConflicts",
+      "dimensions": [
+        {
+          "name": "ClusterId",
+          "value": "dsql-ward"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 4.864
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 4.93
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 4.974
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 4.997
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 4.998
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 4.977
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 4.934
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 4.87
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 4.786
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 4.682
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 4.56
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 4.42
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 4.265
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 4.096
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 3.916
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 3.725
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 3.526
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 3.321
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 3.113
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 2.904
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 2.696
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 2.491
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 2.291
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 2.1
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 1.918
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 1.748
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 1.592
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 1.451
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 1.327
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 1.222
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 1.136
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 1.07
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 1.026
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 1.003
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 1.002
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 1.023
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 1.066
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 1.13
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 1.214
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 1.318
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 1.44
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 1.58
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 1.735
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 1.904
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 2.084
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 2.275
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 2.474
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 2.679
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 2.887
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 3.096
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 3.304
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 3.509
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 3.709
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 3.9
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 4.082
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 4.252
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 4.408
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 4.549
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 4.673
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 4.778
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 4.864
+        }
+      ]
+    },
+    {
+      "id": "AWS/AuroraDSQL|QueryTimeouts|ClusterId=dsql-ward",
+      "label": "QueryTimeouts (ClusterId=dsql-ward)",
+      "namespace": "AWS/AuroraDSQL",
+      "name": "QueryTimeouts",
+      "dimensions": [
+        {
+          "name": "ClusterId",
+          "value": "dsql-ward"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 0.417
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 0.445
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 0.472
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 0.496
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 0.519
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 0.539
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 0.557
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 0.572
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 0.584
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 0.592
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 0.598
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 0.6
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 0.599
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 0.595
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 0.587
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 0.576
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 0.563
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 0.546
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 0.527
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 0.505
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 0.481
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 0.455
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 0.427
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 0.398
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 0.368
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 0.337
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 0.306
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 0.274
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 0.243
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 0.213
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 0.183
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 0.155
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 0.128
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 0.104
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 0.081
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 0.061
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 0.043
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 0.028
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 0.016
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 0.008
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 0.002
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 0
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 0.001
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 0.005
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 0.013
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 0.024
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 0.037
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 0.054
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 0.073
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 0.095
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 0.119
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 0.145
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 0.173
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 0.202
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 0.232
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 0.263
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 0.294
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 0.326
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 0.357
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 0.387
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 0.417
+        }
+      ]
+    },
+    {
+      "id": "AWS/AuroraDSQL|ReadDPU|ClusterId=dsql-ward",
+      "label": "ReadDPU (ClusterId=dsql-ward)",
+      "namespace": "AWS/AuroraDSQL",
+      "name": "ReadDPU",
+      "dimensions": [
+        {
+          "name": "ClusterId",
+          "value": "dsql-ward"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 12.3
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 12.61
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 12.914
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 13.207
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 13.488
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 13.752
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 13.997
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 14.22
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 14.419
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 14.591
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 14.735
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 14.849
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 14.931
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 14.982
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 15.0
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 14.985
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 14.937
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 14.858
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 14.746
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 14.605
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 14.435
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 14.239
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 14.018
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 13.775
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 13.512
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 13.233
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 12.941
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 12.638
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 12.328
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 12.014
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 11.7
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 11.39
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 11.086
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 10.793
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 10.512
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 10.248
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 10.003
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 9.78
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 9.581
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 9.409
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 9.265
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 9.151
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 9.069
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 9.018
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 9.0
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 9.015
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 9.063
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 9.142
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 9.254
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 9.395
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 9.565
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 9.761
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 9.982
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 10.225
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 10.488
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 10.767
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 11.059
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 11.362
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 11.672
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 11.986
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 12.3
+        }
+      ]
+    },
+    {
+      "id": "AWS/AuroraDSQL|WriteDPU|ClusterId=dsql-ward",
+      "label": "WriteDPU (ClusterId=dsql-ward)",
+      "namespace": "AWS/AuroraDSQL",
+      "name": "WriteDPU",
+      "dimensions": [
+        {
+          "name": "ClusterId",
+          "value": "dsql-ward"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 8.435
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 8.573
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 8.693
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 8.795
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 8.877
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 8.939
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 8.98
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 8.999
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 8.996
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 8.971
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 8.924
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 8.856
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 8.769
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 8.661
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 8.536
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 8.393
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 8.236
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 8.065
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 7.882
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 7.689
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 7.489
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 7.284
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 7.075
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 6.866
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 6.658
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 6.454
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 6.256
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 6.066
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 5.886
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 5.719
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 5.565
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 5.427
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 5.307
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 5.205
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 5.123
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 5.061
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 5.02
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 5.001
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 5.004
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 5.029
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 5.076
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 5.144
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 5.231
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 5.339
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 5.464
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 5.607
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 5.764
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 5.935
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 6.118
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 6.311
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 6.511
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 6.716
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 6.925
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 7.134
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 7.342
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 7.546
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 7.744
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 7.934
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 8.114
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 8.281
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 8.435
+        }
+      ]
+    },
+    {
+      "id": "AWS/AuroraDSQL|ComputeDPU|ClusterId=dsql-ward",
+      "label": "ComputeDPU (ClusterId=dsql-ward)",
+      "namespace": "AWS/AuroraDSQL",
+      "name": "ComputeDPU",
+      "dimensions": [
+        {
+          "name": "ClusterId",
+          "value": "dsql-ward"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 21.99
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 21.998
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 21.962
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 21.882
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 21.76
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 21.597
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 21.394
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 21.154
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 20.88
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 20.574
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 20.24
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 19.881
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 19.502
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 19.106
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 18.698
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 18.283
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 17.864
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 17.447
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 17.036
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 16.636
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 16.25
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 15.884
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 15.54
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 15.224
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 14.938
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 14.686
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 14.47
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 14.293
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 14.156
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 14.061
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 14.01
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 14.002
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 14.038
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 14.118
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 14.24
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 14.403
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 14.606
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 14.846
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 15.12
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 15.426
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 15.76
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 16.119
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 16.498
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 16.894
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 17.302
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 17.717
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 18.136
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 18.553
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 18.964
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 19.364
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 19.75
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 20.116
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 20.46
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 20.776
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 21.062
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 21.314
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 21.53
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 21.707
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 21.844
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 21.939
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 21.99
+        }
+      ]
+    },
+    {
+      "id": "AWS/AuroraDSQL|ClusterConnectionCount|ClusterId=dsql-ward",
+      "label": "ClusterConnectionCount (ClusterId=dsql-ward)",
+      "namespace": "AWS/AuroraDSQL",
+      "name": "ClusterConnectionCount",
+      "dimensions": [
+        {
+          "name": "ClusterId",
+          "value": "dsql-ward"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 46.517
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 47.183
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 47.791
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 48.336
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 48.812
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 49.213
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 49.535
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 49.775
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 49.929
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 49.997
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 49.977
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 49.869
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 49.675
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 49.398
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 49.039
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 48.603
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 48.094
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 47.519
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 46.884
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 46.195
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 45.46
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 44.687
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 43.884
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 43.061
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 42.227
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 41.389
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 40.559
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 39.744
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 38.954
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 38.198
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 37.483
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 36.817
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 36.209
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 35.664
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 35.188
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 34.787
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 34.465
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 34.225
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 34.071
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 34.003
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 34.023
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 34.131
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 34.325
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 34.602
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 34.961
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 35.397
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 35.906
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 36.481
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 37.116
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 37.805
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 38.54
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 39.313
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 40.116
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 40.939
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 41.773
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 42.611
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 43.441
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 44.256
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 45.046
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 45.802
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 46.517
+        }
+      ]
+    },
+    {
+      "id": "AWS/AuroraDSQL|ClusterStorageSize|ClusterId=dsql-ward",
+      "label": "ClusterStorageSize (ClusterId=dsql-ward)",
+      "namespace": "AWS/AuroraDSQL",
+      "name": "ClusterStorageSize",
+      "dimensions": [
+        {
+          "name": "ClusterId",
+          "value": "dsql-ward"
+        }
+      ],
+      "datapoints": [
+        {
+          "timestamp": "2026-03-20T11:00:00Z",
+          "value": 8400000000.0
+        },
+        {
+          "timestamp": "2026-03-20T11:01:00Z",
+          "value": 8404181138.531
+        },
+        {
+          "timestamp": "2026-03-20T11:02:00Z",
+          "value": 8408316467.633
+        },
+        {
+          "timestamp": "2026-03-20T11:03:00Z",
+          "value": 8412360679.775
+        },
+        {
+          "timestamp": "2026-03-20T11:04:00Z",
+          "value": 8416269465.723
+        },
+        {
+          "timestamp": "2026-03-20T11:05:00Z",
+          "value": 8420000000.0
+        },
+        {
+          "timestamp": "2026-03-20T11:06:00Z",
+          "value": 8423511410.092
+        },
+        {
+          "timestamp": "2026-03-20T11:07:00Z",
+          "value": 8426765224.254
+        },
+        {
+          "timestamp": "2026-03-20T11:08:00Z",
+          "value": 8429725793.019
+        },
+        {
+          "timestamp": "2026-03-20T11:09:00Z",
+          "value": 8432360679.775
+        },
+        {
+          "timestamp": "2026-03-20T11:10:00Z",
+          "value": 8434641016.151
+        },
+        {
+          "timestamp": "2026-03-20T11:11:00Z",
+          "value": 8436541818.306
+        },
+        {
+          "timestamp": "2026-03-20T11:12:00Z",
+          "value": 8438042260.652
+        },
+        {
+          "timestamp": "2026-03-20T11:13:00Z",
+          "value": 8439125904.029
+        },
+        {
+          "timestamp": "2026-03-20T11:14:00Z",
+          "value": 8439780875.815
+        },
+        {
+          "timestamp": "2026-03-20T11:15:00Z",
+          "value": 8440000000.0
+        },
+        {
+          "timestamp": "2026-03-20T11:16:00Z",
+          "value": 8439780875.815
+        },
+        {
+          "timestamp": "2026-03-20T11:17:00Z",
+          "value": 8439125904.029
+        },
+        {
+          "timestamp": "2026-03-20T11:18:00Z",
+          "value": 8438042260.652
+        },
+        {
+          "timestamp": "2026-03-20T11:19:00Z",
+          "value": 8436541818.306
+        },
+        {
+          "timestamp": "2026-03-20T11:20:00Z",
+          "value": 8434641016.151
+        },
+        {
+          "timestamp": "2026-03-20T11:21:00Z",
+          "value": 8432360679.775
+        },
+        {
+          "timestamp": "2026-03-20T11:22:00Z",
+          "value": 8429725793.019
+        },
+        {
+          "timestamp": "2026-03-20T11:23:00Z",
+          "value": 8426765224.254
+        },
+        {
+          "timestamp": "2026-03-20T11:24:00Z",
+          "value": 8423511410.092
+        },
+        {
+          "timestamp": "2026-03-20T11:25:00Z",
+          "value": 8420000000.0
+        },
+        {
+          "timestamp": "2026-03-20T11:26:00Z",
+          "value": 8416269465.723
+        },
+        {
+          "timestamp": "2026-03-20T11:27:00Z",
+          "value": 8412360679.775
+        },
+        {
+          "timestamp": "2026-03-20T11:28:00Z",
+          "value": 8408316467.633
+        },
+        {
+          "timestamp": "2026-03-20T11:29:00Z",
+          "value": 8404181138.531
+        },
+        {
+          "timestamp": "2026-03-20T11:30:00Z",
+          "value": 8400000000.0
+        },
+        {
+          "timestamp": "2026-03-20T11:31:00Z",
+          "value": 8395818861.469
+        },
+        {
+          "timestamp": "2026-03-20T11:32:00Z",
+          "value": 8391683532.367
+        },
+        {
+          "timestamp": "2026-03-20T11:33:00Z",
+          "value": 8387639320.225
+        },
+        {
+          "timestamp": "2026-03-20T11:34:00Z",
+          "value": 8383730534.277
+        },
+        {
+          "timestamp": "2026-03-20T11:35:00Z",
+          "value": 8380000000.0
+        },
+        {
+          "timestamp": "2026-03-20T11:36:00Z",
+          "value": 8376488589.908
+        },
+        {
+          "timestamp": "2026-03-20T11:37:00Z",
+          "value": 8373234775.746
+        },
+        {
+          "timestamp": "2026-03-20T11:38:00Z",
+          "value": 8370274206.981
+        },
+        {
+          "timestamp": "2026-03-20T11:39:00Z",
+          "value": 8367639320.225
+        },
+        {
+          "timestamp": "2026-03-20T11:40:00Z",
+          "value": 8365358983.849
+        },
+        {
+          "timestamp": "2026-03-20T11:41:00Z",
+          "value": 8363458181.694
+        },
+        {
+          "timestamp": "2026-03-20T11:42:00Z",
+          "value": 8361957739.348
+        },
+        {
+          "timestamp": "2026-03-20T11:43:00Z",
+          "value": 8360874095.971
+        },
+        {
+          "timestamp": "2026-03-20T11:44:00Z",
+          "value": 8360219124.185
+        },
+        {
+          "timestamp": "2026-03-20T11:45:00Z",
+          "value": 8360000000.0
+        },
+        {
+          "timestamp": "2026-03-20T11:46:00Z",
+          "value": 8360219124.185
+        },
+        {
+          "timestamp": "2026-03-20T11:47:00Z",
+          "value": 8360874095.971
+        },
+        {
+          "timestamp": "2026-03-20T11:48:00Z",
+          "value": 8361957739.348
+        },
+        {
+          "timestamp": "2026-03-20T11:49:00Z",
+          "value": 8363458181.694
+        },
+        {
+          "timestamp": "2026-03-20T11:50:00Z",
+          "value": 8365358983.849
+        },
+        {
+          "timestamp": "2026-03-20T11:51:00Z",
+          "value": 8367639320.225
+        },
+        {
+          "timestamp": "2026-03-20T11:52:00Z",
+          "value": 8370274206.981
+        },
+        {
+          "timestamp": "2026-03-20T11:53:00Z",
+          "value": 8373234775.746
+        },
+        {
+          "timestamp": "2026-03-20T11:54:00Z",
+          "value": 8376488589.908
+        },
+        {
+          "timestamp": "2026-03-20T11:55:00Z",
+          "value": 8380000000.0
+        },
+        {
+          "timestamp": "2026-03-20T11:56:00Z",
+          "value": 8383730534.277
+        },
+        {
+          "timestamp": "2026-03-20T11:57:00Z",
+          "value": 8387639320.225
+        },
+        {
+          "timestamp": "2026-03-20T11:58:00Z",
+          "value": 8391683532.367
+        },
+        {
+          "timestamp": "2026-03-20T11:59:00Z",
+          "value": 8395818861.469
+        },
+        {
+          "timestamp": "2026-03-20T12:00:00Z",
+          "value": 8400000000.0
+        }
+      ]
     }
   ]
 }
