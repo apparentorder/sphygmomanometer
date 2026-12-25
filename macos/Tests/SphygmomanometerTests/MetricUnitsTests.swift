@@ -8,6 +8,8 @@ final class MetricUnitsTests: XCTestCase {
         XCTAssertEqual(MetricUnits.unit(namespace: "AWS/AuroraDSQL", metricName: "CommitLatency"), "Milliseconds")
         XCTAssertEqual(MetricUnits.unit(namespace: "AWS/RDS", metricName: "ReadLatency"), "Seconds")
         XCTAssertEqual(MetricUnits.unit(namespace: "AWS/EC2", metricName: "CPUUtilization"), "Percent")
+        XCTAssertEqual(MetricUnits.unit(namespace: "AWS/S3", metricName: "BucketSizeBytes"), "Bytes")
+        XCTAssertEqual(MetricUnits.unit(namespace: "AWS/S3", metricName: "FirstByteLatency"), "Milliseconds")
         XCTAssertNil(MetricUnits.unit(namespace: "Sphygmo/Monitor", metricName: "CuffPressure"))
     }
 

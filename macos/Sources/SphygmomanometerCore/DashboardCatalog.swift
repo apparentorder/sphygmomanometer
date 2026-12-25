@@ -82,6 +82,7 @@ public enum DashboardCatalog {
         ec2,
         lambda,
         rds,
+        s3,
         overview,
     ]
 
@@ -214,6 +215,25 @@ public enum DashboardCatalog {
             panel("rds-write-iops", "Write IOPS", "AWS/RDS", "WriteIOPS", .average),
             panel("rds-queue", "Disk queue depth", "AWS/RDS", "DiskQueueDepth", .average),
             panel("rds-swap", "Swap usage", "AWS/RDS", "SwapUsage", .average),
+        ]
+    )
+
+    public static let s3 = DashboardDefinition(
+        id: "s3",
+        title: "S3",
+        summary: "Bucket size, object count, requests, errors, bytes, and latency. Request metrics appear after a bucket metrics configuration is enabled. Storage metrics are published once a day.",
+        panels: [
+            panel("s3-size", "Bucket size", "AWS/S3", "BucketSizeBytes", .average),
+            panel("s3-objects", "Object count", "AWS/S3", "NumberOfObjects", .average),
+            panel("s3-requests", "All requests", "AWS/S3", "AllRequests", .sum),
+            panel("s3-get", "GET requests", "AWS/S3", "GetRequests", .sum),
+            panel("s3-put", "PUT requests", "AWS/S3", "PutRequests", .sum),
+            panel("s3-download", "Bytes downloaded", "AWS/S3", "BytesDownloaded", .sum),
+            panel("s3-upload", "Bytes uploaded", "AWS/S3", "BytesUploaded", .sum),
+            panel("s3-4xx", "4xx errors", "AWS/S3", "4xxErrors", .sum),
+            panel("s3-5xx", "5xx errors", "AWS/S3", "5xxErrors", .sum),
+            panel("s3-first-byte", "First byte latency", "AWS/S3", "FirstByteLatency", .average),
+            panel("s3-latency", "Total request latency", "AWS/S3", "TotalRequestLatency", .average),
         ]
     )
 

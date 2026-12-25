@@ -18,7 +18,7 @@ final class FixtureDecodingTests: XCTestCase {
     func testDecodesMultiNamespaceMetrics() throws {
         let metrics = try FixtureStore.decode([MetricDescriptor].self, named: "metrics.json")
         let namespaces = Set(metrics.map(\.namespace))
-        XCTAssertTrue(namespaces.isSuperset(of: ["AWS/EC2", "AWS/RDS", "AWS/Lambda", "AWS/CloudFront", "AWS/ApiGateway", "AWS/DynamoDB", "AWS/AuroraDSQL", "Sphygmo/Monitor"]))
+        XCTAssertTrue(namespaces.isSuperset(of: ["AWS/EC2", "AWS/RDS", "AWS/Lambda", "AWS/CloudFront", "AWS/ApiGateway", "AWS/DynamoDB", "AWS/AuroraDSQL", "AWS/S3", "Sphygmo/Monitor"]))
         XCTAssertGreaterThanOrEqual(metrics.count, 16)
         XCTAssertEqual(
             metrics.first { $0.name == "CuffPressure" && $0.dimensionSummary.contains("systolic") }?.id,

@@ -5,7 +5,8 @@ import XCTest
 final class DashboardAndCostTests: XCTestCase {
     func testCatalogIncludesRequestedDashboards() {
         let ids = DashboardCatalog.all.map(\.id)
-        XCTAssertEqual(ids, ["apigateway", "alb", "cloudfront", "dynamodb", "dsql", "ec2", "lambda", "rds", "overview"])
+        XCTAssertEqual(ids, ["apigateway", "alb", "cloudfront", "dynamodb", "dsql", "ec2", "lambda", "rds", "s3", "overview"])
+        XCTAssertEqual(DashboardCatalog.s3.panels.count, 11)
         XCTAssertEqual(DashboardCatalog.apigateway.panels.count, 13)
         XCTAssertEqual(DashboardCatalog.alb.panels.count, 7)
         XCTAssertEqual(DashboardCatalog.cloudfront.panels.count, 6)
@@ -105,7 +106,7 @@ final class DashboardAndCostTests: XCTestCase {
             session: session
         )
         await model.bootstrap()
-        for id in ["apigateway", "rds", "dynamodb", "dsql"] {
+        for id in ["apigateway", "rds", "dynamodb", "dsql", "s3"] {
             let dashboard = try XCTUnwrap(DashboardCatalog.dashboard(id: id))
             await model.openDashboard(id)
             XCTAssertEqual(model.dashboardState, .loaded, id)

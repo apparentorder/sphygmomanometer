@@ -942,5 +942,173 @@
         "value": "prod"
       }
     ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "BucketSizeBytes",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "StorageType",
+        "value": "StandardStorage"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "BucketSizeBytes",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "StorageType",
+        "value": "StandardIAStorage"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "NumberOfObjects",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "StorageType",
+        "value": "AllStorageTypes"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "AllRequests",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "FilterId",
+        "value": "EntireBucket"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "GetRequests",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "FilterId",
+        "value": "EntireBucket"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "PutRequests",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "FilterId",
+        "value": "EntireBucket"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "BytesDownloaded",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "FilterId",
+        "value": "EntireBucket"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "BytesUploaded",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "FilterId",
+        "value": "EntireBucket"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "4xxErrors",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "FilterId",
+        "value": "EntireBucket"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "5xxErrors",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "FilterId",
+        "value": "EntireBucket"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "FirstByteLatency",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "FilterId",
+        "value": "EntireBucket"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "TotalRequestLatency",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "FilterId",
+        "value": "EntireBucket"
+      }
+    ]
   }
 ]

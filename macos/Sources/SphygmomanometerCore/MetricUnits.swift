@@ -60,6 +60,12 @@ public enum MetricUnits {
             "ReadLatency": "Seconds", "SwapUsage": "Bytes", "WriteIOPS": "Count/Second",
             "WriteLatency": "Seconds",
         ],
+        "AWS/S3": [
+            "4xxErrors": "Count", "5xxErrors": "Count", "AllRequests": "Count",
+            "BucketSizeBytes": "Bytes", "BytesDownloaded": "Bytes", "BytesUploaded": "Bytes",
+            "FirstByteLatency": "Milliseconds", "GetRequests": "Count", "NumberOfObjects": "Count",
+            "PutRequests": "Count", "TotalRequestLatency": "Milliseconds",
+        ],
     ]
 }
 
