@@ -100,9 +100,11 @@ public enum Period: Hashable, Sendable, CaseIterable {
     case s300
     case s900
     case s3600
+    case s21600
+    case s86400
     case auto
 
-    public static var allCases: [Period] { [.s60, .s300, .s900, .s3600, .auto] }
+    public static var allCases: [Period] { [.s60, .s300, .s900, .s3600, .s21600, .s86400, .auto] }
 
     public var seconds: Int? {
         switch self {
@@ -110,6 +112,8 @@ public enum Period: Hashable, Sendable, CaseIterable {
         case .s300: 300
         case .s900: 900
         case .s3600: 3600
+        case .s21600: 21600
+        case .s86400: 86400
         case .auto: nil
         }
     }
@@ -120,8 +124,14 @@ public enum Period: Hashable, Sendable, CaseIterable {
         case .s300: "5 min"
         case .s900: "15 min"
         case .s3600: "1 hour"
+        case .s21600: "6h"
+        case .s86400: "1d"
         case .auto: "Auto"
         }
+    }
+
+    public static func matching(seconds: Int) -> Period? {
+        allCases.first { $0.seconds == seconds }
     }
 }
 

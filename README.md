@@ -24,8 +24,11 @@ scripts/        install, Linux gate, macOS build helpers
   `blood-swift` (`sph_list_profiles`, `sph_list_regions`, session open/refresh/close,
   `sph_list_metrics`, `sph_get_metric_data`).
 - **SwiftUI:** profile + region pickers, metric browser with multi-select, query bar
-  (statistic / period / single-click range presets), Swift Charts multi-series graph.
+  (statistic, single-click period and range presets), Swift Charts multi-series graph.
   Previews and tests use `MockCloudWatchClient` (no live AWS).
+- **Period:** 1 min, 5 min, 15 min, 1 hour, 6h, 1d, and Auto. CloudWatch has no Auto
+  period. This app chooses one from the selected range, and the period row outlines
+  that choice while Auto is selected.
 - **Dashboards:** fixed multi-panel views for ALB, EC2, Lambda, RDS, and a short
   service overview. Each dashboard row is clickable across the full line. Click a
   panel to show only that panel; **All panels** returns to the grid. No dashboard editor.
@@ -35,9 +38,10 @@ scripts/        install, Linux gate, macOS build helpers
 - **Cost:** the query bar shows a GetMetricData list-price estimate
   ($0.01 per 1,000 metrics requested) for the last refresh and for the session.
   GetMetricData is always billed. Auto-refresh defaults to every 5 minutes
-  (Off, 10 sec, 30 sec, 1 min, 5 min, or 15 min), requests only the metrics on
-  screen, and pauses while the window is inactive. A manual Refresh still reloads
-  the full view. Shorter intervals issue more GetMetricData requests.
+  and uses the same single-click chips: Off, 10 sec, 30 sec, 1 min, 5 min, or
+  15 min. It requests only the metrics on screen and pauses while the window
+  is inactive. A manual Refresh still reloads the full view. Shorter intervals
+  issue more GetMetricData requests.
 
 ## Requirements
 

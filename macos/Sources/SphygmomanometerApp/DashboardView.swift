@@ -29,23 +29,8 @@ struct DashboardView: View {
     private var queryBar: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
-                if snapshotLayout {
-                    snapshotControl("Period", model.period.title)
-                } else {
-                    Picker("Period", selection: $model.period) {
-                        ForEach(Period.allCases, id: \.self) { period in
-                            Text(period.title).tag(period)
-                        }
-                    }
-                    .frame(width: 120)
-                    .onChange(of: model.period) {
-                        Task { await model.refreshDashboard() }
-                    }
-                }
-
                 Spacer()
                 CostBadge(model: model)
-                RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
 
                 if snapshotLayout {
                     Text("Refresh")
@@ -64,9 +49,13 @@ struct DashboardView: View {
                     .tint(InstrumentTheme.teal)
                 }
             }
+            PeriodPicker(model: model, snapshotLayout: snapshotLayout) {
+                Task { await model.refreshDashboard() }
+            }
             TimeRangePicker(model: model, snapshotLayout: snapshotLayout) {
                 Task { await model.refreshDashboard() }
             }
+            RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
         }
         .font(InstrumentTheme.body)
         .foregroundStyle(InstrumentTheme.ink)

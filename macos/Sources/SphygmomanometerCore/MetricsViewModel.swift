@@ -305,7 +305,7 @@ public final class MetricsViewModel {
         ]
         selectedMetricIDs = Set(preferred.filter { id in metrics.contains { $0.id == id } })
         statistic = .average
-        period = .s60
+        period = .auto
         timeRange = .last1h
         await refreshChart()
     }
@@ -386,7 +386,7 @@ public final class MetricsViewModel {
 
     public func prepareDashboardSnapshot() async {
         await bootstrap()
-        period = .s60
+        period = .auto
         timeRange = .last1h
         await openDashboard("alb")
     }

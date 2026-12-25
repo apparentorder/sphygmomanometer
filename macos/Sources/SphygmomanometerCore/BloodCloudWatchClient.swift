@@ -19,7 +19,7 @@ import Foundation
 ///
 /// `sph_get_metric_data` request
 /// `{ "metrics": [{ "id", "namespace", "metricName", "dimensions", "label"? }],
-///    "statistic": "Average"|"Sum"|"p95"|"Maximum", "period": "60"|"300"|"900"|"3600"|"auto",
+///    "statistic": "Average"|"Sum"|"p95"|"Maximum", "period": "60"|"300"|"900"|"3600"|"21600"|"86400"|"auto",
 ///    "preset"?: "1h"|"3h"|"6h"|"12h"|"1d"|"3d"|"1w"|"4w"|"3mo"|"6mo", "startTime"?, "endTime"? }` →
 /// `{ "series": [{ "id", "label", "timestamps": [RFC3339], "values": [f64], "statusCode"? }] }`
 ///

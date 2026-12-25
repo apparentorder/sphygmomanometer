@@ -18,6 +18,11 @@ public enum QueryBuilder {
         return max(requested, minimumPeriod(for: duration))
     }
 
+    /// Period Auto resolves to for this range. The app chooses it; CloudWatch has no Auto period.
+    public static func autoSelectedPeriod(range: TimeRange, now: Date) -> Period? {
+        Period.matching(seconds: resolvedPeriod(.auto, range: range, now: now))
+    }
+
     /// CloudWatch keeps 1-minute points for 15 days and 5-minute points for 63 days.
     public static func minimumPeriod(for duration: TimeInterval) -> Int {
         if duration > 63 * 24 * 60 * 60 { return 3600 }

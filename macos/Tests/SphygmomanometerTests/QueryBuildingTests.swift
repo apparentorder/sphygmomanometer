@@ -27,6 +27,13 @@ final class QueryBuildingTests: XCTestCase {
         XCTAssertEqual(QueryBuilder.resolvedPeriod(.s60, range: .last4w, now: now), 300)
         XCTAssertEqual(QueryBuilder.resolvedPeriod(.s60, range: .last6mo, now: now), 3600)
         XCTAssertEqual(QueryBuilder.resolvedPeriod(.s300, range: .last1d, now: now), 300)
+        XCTAssertEqual(QueryBuilder.resolvedPeriod(.s21600, range: .last1d, now: now), 21600)
+        XCTAssertEqual(QueryBuilder.resolvedPeriod(.s86400, range: .last6mo, now: now), 86400)
+        XCTAssertEqual(QueryBuilder.autoSelectedPeriod(range: .last1h, now: now), .s60)
+        XCTAssertEqual(QueryBuilder.autoSelectedPeriod(range: .last6h, now: now), .s300)
+        XCTAssertEqual(QueryBuilder.autoSelectedPeriod(range: .last1d, now: now), .s900)
+        XCTAssertEqual(QueryBuilder.autoSelectedPeriod(range: .last6mo, now: now), .s3600)
+        XCTAssertEqual(Period.allCases.map(\.title), ["1 min", "5 min", "15 min", "1 hour", "6h", "1d", "Auto"])
     }
 
     func testMakeRequestUsesSelectionAndStatistic() {

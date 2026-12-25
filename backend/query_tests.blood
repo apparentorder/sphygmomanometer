@@ -4,6 +4,10 @@ test "Statistic and PeriodChoice parsing" {
     assert Statistic.parse("p95") == .Some(.P95)
     assert Statistic.wire(.P95) == "p95"
     assert PeriodChoice.parse("300s") == .Some(.Seconds300)
+    assert PeriodChoice.parse("6h") == .Some(.Seconds21600)
+    assert PeriodChoice.parse("1d") == .Some(.Seconds86400)
+    assert PeriodChoice.seconds(.Seconds21600, 3600) == 21600
+    assert PeriodChoice.seconds(.Seconds86400, 3600) == 86400
     assert PeriodChoice.seconds(.Auto, 10 * 60) == 60
     assert PeriodChoice.seconds(.Auto, 2 * 3600) == 300
     assert PeriodChoice.seconds(.Auto, 12 * 3600) == 900

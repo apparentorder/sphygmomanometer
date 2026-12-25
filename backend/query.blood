@@ -35,6 +35,8 @@ pub enum PeriodChoice {
     Seconds300
     Seconds900
     Seconds3600
+    Seconds21600
+    Seconds86400
     @std.Default(default)
     Auto
 }
@@ -45,6 +47,8 @@ pub fn PeriodChoice.seconds(p: PeriodChoice, range_seconds: i64) -> i32 {
         .Seconds300 => 300,
         .Seconds900 => 900,
         .Seconds3600 => 3600,
+        .Seconds21600 => 21600,
+        .Seconds86400 => 86400,
         .Auto => {
             if range_seconds <= 15 * 60 { 60 }
             else if range_seconds <= 6 * 3600 { 300 }
@@ -64,6 +68,8 @@ pub fn PeriodChoice.parse(text: str) -> Option<PeriodChoice> {
         "300" | "300s" | "5m" => .Some(.Seconds300),
         "900" | "900s" | "15m" => .Some(.Seconds900),
         "3600" | "3600s" | "1h" => .Some(.Seconds3600),
+        "21600" | "21600s" | "6h" => .Some(.Seconds21600),
+        "86400" | "86400s" | "1d" => .Some(.Seconds86400),
         "auto" | "Auto" => .Some(.Auto),
         _ => .None,
     }

@@ -24,7 +24,6 @@ struct ChartPaneView: View {
             HStack(spacing: 12) {
                 if snapshotLayout {
                     snapshotControl("Statistic", model.statistic.title)
-                    snapshotControl("Period", model.period.title)
                 } else {
                     Picker("Statistic", selection: $model.statistic) {
                         ForEach(Statistic.allCases, id: \.self) { stat in
@@ -32,18 +31,10 @@ struct ChartPaneView: View {
                         }
                     }
                     .frame(width: 140)
-
-                    Picker("Period", selection: $model.period) {
-                        ForEach(Period.allCases, id: \.self) { period in
-                            Text(period.title).tag(period)
-                        }
-                    }
-                    .frame(width: 120)
                 }
 
                 Spacer()
                 CostBadge(model: model)
-                RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
 
                 if snapshotLayout {
                     Text("Refresh")
@@ -62,9 +53,13 @@ struct ChartPaneView: View {
                     .tint(InstrumentTheme.teal)
                 }
             }
+            PeriodPicker(model: model, snapshotLayout: snapshotLayout) {
+                Task { await model.refreshChart() }
+            }
             TimeRangePicker(model: model, snapshotLayout: snapshotLayout) {
                 Task { await model.refreshChart() }
             }
+            RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
         }
         .font(InstrumentTheme.body)
         .foregroundStyle(InstrumentTheme.ink)
