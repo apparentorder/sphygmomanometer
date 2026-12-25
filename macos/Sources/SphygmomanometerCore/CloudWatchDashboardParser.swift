@@ -77,7 +77,7 @@ public enum CloudWatchDashboardParser {
         var previous: [String] = []
         var sawExpression = false
         for item in rawMetrics {
-            if let expression = item as? [String: Any], expression["expression"] != nil {
+            if isExpression(item) {
                 sawExpression = true
                 continue
             }
@@ -140,6 +140,14 @@ public enum CloudWatchDashboardParser {
         if stats.count == 1, let only = stats.first { return only }
         if queries.isEmpty { return fallback }
         return "Mixed"
+    }
+
+    private static func isExpression(_ item: Any) -> Bool {
+        if let object = item as? [String: Any], object["expression"] != nil { return true }
+        if let parts = item as? [Any], let object = parts.first as? [String: Any], object["expression"] != nil {
+            return true
+        }
+        return false
     }
 
     private static func isHidden(_ value: Any?) -> Bool {
