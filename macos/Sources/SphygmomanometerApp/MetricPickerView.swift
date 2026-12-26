@@ -123,9 +123,11 @@ struct MetricPickerView: View {
                 .font(InstrumentTheme.caption)
                 .foregroundStyle(InstrumentTheme.inkMuted)
                 .frame(width: MetricColumns.statistic, alignment: .leading)
+            columnDivider
             Text("Axis")
                 .font(InstrumentTheme.caption)
                 .foregroundStyle(InstrumentTheme.inkMuted)
+                .padding(.leading, MetricColumns.axisInset)
                 .frame(width: MetricColumns.axis, alignment: .leading)
         }
         .padding(.horizontal, 6)
@@ -183,6 +185,7 @@ struct MetricPickerView: View {
             .buttonStyle(.plain)
             .frame(maxWidth: .infinity, alignment: .leading)
             statisticControl(metric, selection: selection)
+            columnDivider
             axisControl(metric, selection: selection)
         }
         .padding(.horizontal, 6)
@@ -239,7 +242,15 @@ struct MetricPickerView: View {
                 }
             }
         }
+        .padding(.leading, MetricColumns.axisInset)
         .frame(width: MetricColumns.axis, alignment: .leading)
+    }
+
+    private var columnDivider: some View {
+        Rectangle()
+            .fill(InstrumentTheme.hairline)
+            .frame(width: 1)
+            .padding(.vertical, 2)
     }
 
     @ViewBuilder
@@ -272,6 +283,7 @@ struct MetricPickerView: View {
 
 private enum MetricColumns {
     static let check: CGFloat = 28
-    static let statistic: CGFloat = 90
-    static let axis: CGFloat = 52
+    static let statistic: CGFloat = 98
+    static let axisInset: CGFloat = 8
+    static let axis: CGFloat = 60
 }
