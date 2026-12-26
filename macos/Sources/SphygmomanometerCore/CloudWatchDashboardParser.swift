@@ -166,6 +166,5 @@ public enum CloudWatchDashboardParser {
 extension Statistic {
     public static func matching(cloudWatchName: String) -> Statistic? {
         allCases.first { $0.cloudWatchName.caseInsensitiveCompare(cloudWatchName) == .orderedSame }
-            ?? (cloudWatchName == "p95" ? .p95 : nil)
     }
 }

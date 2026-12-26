@@ -5,26 +5,32 @@ namespace sphygmomanometer.query
 pub enum Statistic {
     @std.Default(default)
     Average
+    Minimum
+    Maximum
     Sum
     P95
-    Maximum
+    P99
 }
 
 pub fn Statistic.wire(s: Statistic) -> str {
     match s {
         .Average => "Average",
+        .Minimum => "Minimum",
+        .Maximum => "Maximum",
         .Sum => "Sum",
         .P95 => "p95",
-        .Maximum => "Maximum",
+        .P99 => "p99",
     }
 }
 
 pub fn Statistic.parse(text: str) -> Option<Statistic> {
     match text {
         "Average" | "average" => .Some(.Average),
+        "Minimum" | "minimum" => .Some(.Minimum),
+        "Maximum" | "maximum" => .Some(.Maximum),
         "Sum" | "sum" => .Some(.Sum),
         "p95" | "P95" => .Some(.P95),
-        "Maximum" | "maximum" => .Some(.Maximum),
+        "p99" | "P99" => .Some(.P99),
         _ => .None,
     }
 }

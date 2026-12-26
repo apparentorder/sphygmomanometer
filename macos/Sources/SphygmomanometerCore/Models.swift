@@ -150,6 +150,13 @@ public enum YAxisSide: String, Codable, Sendable, Hashable, CaseIterable {
         case .right: "Right"
         }
     }
+
+    public var symbolName: String {
+        switch self {
+        case .left: "arrow.left.to.line"
+        case .right: "arrow.right.to.line"
+        }
+    }
 }
 
 public struct MetricSelection: Hashable, Identifiable, Sendable {
@@ -230,25 +237,41 @@ public struct ChartAxisScale: Equatable, Sendable {
 
 public enum Statistic: String, Codable, Sendable, CaseIterable, Hashable {
     case average
+    case minimum
+    case maximum
     case sum
     case p95
-    case maximum
+    case p99
 
     public var cloudWatchName: String {
         switch self {
         case .average: "Average"
+        case .minimum: "Minimum"
+        case .maximum: "Maximum"
         case .sum: "Sum"
         case .p95: "p95"
-        case .maximum: "Maximum"
+        case .p99: "p99"
         }
     }
 
-    public var title: String {
+    public var title: String { cloudWatchName }
+
+    /// SF Symbol when one exists. Percentiles and average use a short mark instead.
+    public var symbolName: String? {
         switch self {
-        case .average: "Average"
-        case .sum: "Sum"
+        case .minimum: "arrow.down.to.line"
+        case .maximum: "arrow.up.to.line"
+        case .sum: "sum"
+        case .average, .p95, .p99: nil
+        }
+    }
+
+    public var mark: String {
+        switch self {
+        case .average: "avg"
         case .p95: "p95"
-        case .maximum: "Maximum"
+        case .p99: "p99"
+        case .minimum, .maximum, .sum: ""
         }
     }
 }

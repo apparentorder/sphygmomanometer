@@ -88,11 +88,11 @@ struct MetricPickerView: View {
 
     private var metricTable: some View {
         let split = MetricTableRows.pinned(selected: model.selectedMetrics, matches: model.filteredMetrics)
-        let rest = MetricTableColumns.sorted(split.rest, by: sort, ascending: ascending)
+        let rows = split.pinned + MetricTableColumns.sorted(split.rest, by: sort, ascending: ascending)
         return VStack(spacing: 0) {
             header
                 .fixedSize(horizontal: false, vertical: true)
-            if split.pinned.isEmpty && rest.isEmpty {
+            if rows.isEmpty {
                 Text("No metrics match.")
                     .font(InstrumentTheme.caption)
                     .foregroundStyle(InstrumentTheme.inkMuted)
@@ -101,10 +101,7 @@ struct MetricPickerView: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(split.pinned) { metric in
-                            metricRow(metric)
-                        }
-                        ForEach(rest) { metric in
+                        ForEach(rows) { metric in
                             metricRow(metric)
                         }
                     }
@@ -118,21 +115,18 @@ struct MetricPickerView: View {
 
     private var header: some View {
         HStack(spacing: 0) {
-            Color.clear.frame(width: 28)
+            Color.clear.frame(width: MetricColumns.check)
             headerButton("Namespace", sort: .namespace)
-                .frame(minWidth: 120, maxWidth: .infinity, alignment: .leading)
             headerButton("Metric", sort: .name)
-                .frame(minWidth: 120, maxWidth: .infinity, alignment: .leading)
             headerButton("Dimensions", sort: .dimensions)
-                .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
-            Text("Statistic")
+            Text("Stat")
                 .font(InstrumentTheme.caption)
                 .foregroundStyle(InstrumentTheme.inkMuted)
-                .frame(width: 92, alignment: .leading)
-            Text("Y axis")
+                .frame(width: MetricColumns.statistic, alignment: .leading)
+            Text("Axis")
                 .font(InstrumentTheme.caption)
                 .foregroundStyle(InstrumentTheme.inkMuted)
-                .frame(width: 64, alignment: .leading)
+                .frame(width: MetricColumns.axis, alignment: .leading)
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 5)
@@ -179,21 +173,19 @@ struct MetricPickerView: View {
                     Image(systemName: selected ? "checkmark.square.fill" : "square")
                         .font(.system(size: 12))
                         .foregroundStyle(selected ? InstrumentTheme.accent : InstrumentTheme.inkMuted)
-                        .frame(width: 28, alignment: .leading)
+                        .frame(width: MetricColumns.check, alignment: .leading)
                     cell(metric.namespace, selected: selected)
-                        .frame(minWidth: 120, maxWidth: .infinity, alignment: .leading)
                     cell(metric.name, selected: selected)
-                        .frame(minWidth: 120, maxWidth: .infinity, alignment: .leading)
                     cell(metric.dimensionLabel, selected: selected, mono: true)
-                        .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .frame(maxWidth: .infinity, alignment: .leading)
             statisticControl(metric, selection: selection)
-                .frame(width: 92, alignment: .leading)
+                .frame(width: MetricColumns.statistic, alignment: .leading)
             axisControl(metric, selection: selection)
-                .frame(width: 64, alignment: .leading)
+                .frame(width: MetricColumns.axis, alignment: .leading)
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 4)
@@ -206,21 +198,21 @@ struct MetricPickerView: View {
     @ViewBuilder
     private func statisticControl(_ metric: MetricDescriptor, selection: MetricSelection?) -> some View {
         if let selection {
-            if snapshotLayout {
-                Text(selection.statistic.title)
-                    .font(InstrumentTheme.caption)
-                    .foregroundStyle(InstrumentTheme.ink)
-            } else {
-                Menu(selection.statistic.title) {
-                    ForEach(Statistic.allCases, id: \.self) { statistic in
-                        Button(statistic.title) {
-                            model.setStatistic(statistic, for: metric.id)
-                            Task { await model.refreshChart() }
-                        }
+            HStack(spacing: 2) {
+                ForEach(Statistic.allCases, id: \.self) { statistic in
+                    Button {
+                        guard !snapshotLayout else { return }
+                        model.setStatistic(statistic, for: metric.id)
+                        Task { await model.refreshChart() }
+                    } label: {
+                        statisticMark(statistic, selected: selection.statistic == statistic)
                     }
+                    .buttonStyle(.plain)
+                    .disabled(snapshotLayout)
+                    .help(statistic.title)
+                    .accessibilityLabel(statistic.title)
+                    .accessibilityAddTraits(selection.statistic == statistic ? .isSelected : [])
                 }
-                .font(InstrumentTheme.caption)
-                .menuStyle(.borderlessButton)
             }
         }
     }
@@ -228,22 +220,44 @@ struct MetricPickerView: View {
     @ViewBuilder
     private func axisControl(_ metric: MetricDescriptor, selection: MetricSelection?) -> some View {
         if let selection {
-            if snapshotLayout {
-                Text(selection.axis.title)
-                    .font(InstrumentTheme.caption)
-                    .foregroundStyle(InstrumentTheme.ink)
-            } else {
-                Menu(selection.axis.title) {
-                    ForEach(YAxisSide.allCases, id: \.self) { axis in
-                        Button(axis.title) {
-                            model.setAxis(axis, for: metric.id)
-                        }
+            HStack(spacing: 2) {
+                ForEach(YAxisSide.allCases, id: \.self) { axis in
+                    Button {
+                        guard !snapshotLayout else { return }
+                        model.setAxis(axis, for: metric.id)
+                    } label: {
+                        Image(systemName: axis.symbolName)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(selection.axis == axis ? InstrumentTheme.slate : InstrumentTheme.inkMuted)
+                            .frame(width: 22, height: 18)
+                            .background(selection.axis == axis ? InstrumentTheme.accent : Color.clear)
+                            .clipShape(RoundedRectangle(cornerRadius: 3))
                     }
+                    .buttonStyle(.plain)
+                    .disabled(snapshotLayout)
+                    .help("\(axis.title) axis")
+                    .accessibilityLabel("\(axis.title) axis")
+                    .accessibilityAddTraits(selection.axis == axis ? .isSelected : [])
                 }
-                .font(InstrumentTheme.caption)
-                .menuStyle(.borderlessButton)
             }
         }
+    }
+
+    @ViewBuilder
+    private func statisticMark(_ statistic: Statistic, selected: Bool) -> some View {
+        Group {
+            if let symbol = statistic.symbolName {
+                Image(systemName: symbol)
+                    .font(.system(size: 10, weight: .semibold))
+            } else {
+                Text(statistic.mark)
+                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+            }
+        }
+        .foregroundStyle(selected ? InstrumentTheme.slate : InstrumentTheme.inkMuted)
+        .frame(width: 22, height: 18)
+        .background(selected ? InstrumentTheme.accent : Color.clear)
+        .clipShape(RoundedRectangle(cornerRadius: 3))
     }
 
     private func cell(_ text: String, selected: Bool, mono: Bool = false) -> some View {
@@ -253,5 +267,12 @@ struct MetricPickerView: View {
             .lineLimit(1)
             .truncationMode(.middle)
             .padding(.trailing, 8)
+            .frame(minWidth: 80, maxWidth: .infinity, alignment: .leading)
     }
+}
+
+private enum MetricColumns {
+    static let check: CGFloat = 28
+    static let statistic: CGFloat = 148
+    static let axis: CGFloat = 52
 }

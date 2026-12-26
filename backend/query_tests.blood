@@ -3,6 +3,10 @@ namespace sphygmomanometer.query
 test "Statistic and PeriodChoice parsing" {
     assert Statistic.parse("p95") == .Some(.P95)
     assert Statistic.wire(.P95) == "p95"
+    assert Statistic.parse("Minimum") == .Some(.Minimum)
+    assert Statistic.wire(.Minimum) == "Minimum"
+    assert Statistic.parse("p99") == .Some(.P99)
+    assert Statistic.wire(.P99) == "p99"
     assert PeriodChoice.parse("300s") == .Some(.Seconds300)
     assert PeriodChoice.parse("6h") == .Some(.Seconds21600)
     assert PeriodChoice.parse("1d") == .Some(.Seconds86400)
