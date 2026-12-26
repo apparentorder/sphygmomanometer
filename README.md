@@ -94,8 +94,14 @@ cd backend && blood check && blood test
 
 ## macOS app
 
-Download `Sphygmomanometer-app` from the macOS CI job, unzip it, and open
-`Sphygmomanometer.app`. CI already builds the Blood library into that app.
+A version tag on `main`, such as `v0.1.0`, publishes a GitHub Release with
+`Sphygmomanometer.app.zip`. Download that zip, unzip it, and open
+`Sphygmomanometer.app`. The release build is ad-hoc signed, so the first launch
+may need Open from the Finder shortcut menu.
+
+Until a release exists, download `Sphygmomanometer-app` from the macOS CI job,
+unzip it, and open `Sphygmomanometer.app`. CI already builds the Blood library
+into that app.
 An SSO profile needs a session the user has already started. The app reads that
 cached session and does not start a login.
 

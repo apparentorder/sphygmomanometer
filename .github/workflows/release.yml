@@ -1,0 +1,66 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  BLOOD_VERSION: "0.0.23"
+
+jobs:
+  macos:
+    name: macOS app release
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      # v7+ is required: this repository uses SHA-256 object IDs.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Require the tag to be on main
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
+      - name: Install Blood
+        run: ./scripts/install-blood.sh
+        env:
+          BLOOD_VERSION: ${{ env.BLOOD_VERSION }}
+
+      - name: Cache blood-aws CRT
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/sphygmo-crt
+          key: crt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ensure-crt.sh', 'scripts/crt-pin') }}
+
+      - name: Build and test the app
+        env:
+          SPHYGMO_COMMIT: ${{ github.sha }}
+        run: |
+          export PATH="$HOME/.blood/bin:$PATH"
+          ./scripts/macos-build.sh
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip="${RUNNER_TEMP}/sphygmo-macos/Sphygmomanometer.app.zip"
+          gh release create "$GITHUB_REF_NAME" "$zip" \
+            --title "$GITHUB_REF_NAME" \
+            --notes "$(cat <<'EOF'
+macOS 15 or later, Apple Silicon.
+
+Download Sphygmomanometer.app.zip, unzip it, and open Sphygmomanometer.app. The app is ad-hoc signed, so the first launch may need Open from the Finder shortcut menu.
+
+An SSO profile needs a session that is already cached. The app does not start that session.
+EOF
+)"
