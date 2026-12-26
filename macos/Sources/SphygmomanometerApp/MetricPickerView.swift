@@ -91,26 +91,15 @@ struct MetricPickerView: View {
         let rows = split.pinned + MetricTableColumns.sorted(split.rest, by: sort, ascending: ascending)
         return VStack(spacing: 0) {
             if rows.isEmpty {
-                header
-                    .fixedSize(horizontal: false, vertical: true)
+                metricGrid(rows: [])
                 Text("No metrics match.")
                     .font(InstrumentTheme.caption)
                     .foregroundStyle(InstrumentTheme.inkMuted)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .padding(.top, 8)
             } else {
-                // Header and rows share the scroll view, so a scrollbar narrows both.
                 ScrollView {
-                    LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
-                        Section {
-                            ForEach(rows) { metric in
-                                metricRow(metric)
-                            }
-                        } header: {
-                            header
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
+                    metricGrid(rows: rows)
                 }
                 .frame(maxHeight: .infinity)
             }
@@ -119,26 +108,31 @@ struct MetricPickerView: View {
         .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 
-    private var header: some View {
-        HStack(spacing: 0) {
-            Color.clear.frame(width: MetricColumns.check)
-            headerButton("Namespace", sort: .namespace)
-            headerButton("Metric", sort: .name)
-            headerButton("Dimensions", sort: .dimensions)
-            Text("Stat")
-                .font(InstrumentTheme.caption)
-                .foregroundStyle(InstrumentTheme.inkMuted)
-                .frame(width: MetricColumns.statistic, alignment: .leading)
-            columnDivider
-            Text("Axis")
-                .font(InstrumentTheme.caption)
-                .foregroundStyle(InstrumentTheme.inkMuted)
-                .padding(.leading, MetricColumns.axisInset)
-                .frame(width: MetricColumns.axis, alignment: .leading)
+    private func metricGrid(rows: [MetricDescriptor]) -> some View {
+        Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
+            GridRow {
+                Color.clear
+                    .frame(width: MetricColumns.check)
+                headerButton("Namespace", sort: .namespace)
+                headerButton("Metric", sort: .name)
+                headerButton("Dimensions", sort: .dimensions)
+                Text("Stat")
+                    .font(InstrumentTheme.caption)
+                    .foregroundStyle(InstrumentTheme.inkMuted)
+                columnDivider
+                Text("Axis")
+                    .font(InstrumentTheme.caption)
+                    .foregroundStyle(InstrumentTheme.inkMuted)
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 5)
+            .background(InstrumentTheme.panel)
+
+            ForEach(rows) { metric in
+                metricGridRow(metric)
+            }
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 5)
-        .background(InstrumentTheme.panel)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func headerButton(_ title: String, sort column: MetricTableSort) -> some View {
@@ -169,27 +163,25 @@ struct MetricPickerView: View {
         .disabled(snapshotLayout)
     }
 
-    private func metricRow(_ metric: MetricDescriptor) -> some View {
+    private func metricGridRow(_ metric: MetricDescriptor) -> some View {
         let selection = model.selection(for: metric.id)
         let selected = selection != nil
-        return HStack(spacing: 0) {
-            Button {
-                model.toggleMetric(metric)
-                Task { await model.refreshChart() }
-            } label: {
-                HStack(spacing: 0) {
-                    Image(systemName: selected ? "checkmark.square.fill" : "square")
-                        .font(.system(size: 12))
-                        .foregroundStyle(selected ? InstrumentTheme.accent : InstrumentTheme.inkMuted)
-                        .frame(width: MetricColumns.check, alignment: .leading)
-                    cell(metric.namespace, selected: selected)
-                    cell(metric.name, selected: selected)
-                    cell(metric.dimensionLabel, selected: selected, mono: true)
-                }
-                .contentShape(Rectangle())
+        return GridRow {
+            toggleCell(metric) {
+                Image(systemName: selected ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 12))
+                    .foregroundStyle(selected ? InstrumentTheme.accent : InstrumentTheme.inkMuted)
+                    .frame(width: MetricColumns.check, alignment: .leading)
             }
-            .buttonStyle(.plain)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            toggleCell(metric) {
+                cell(metric.namespace, selected: selected)
+            }
+            toggleCell(metric) {
+                cell(metric.name, selected: selected)
+            }
+            toggleCell(metric) {
+                cell(metric.dimensionLabel, selected: selected, mono: true)
+            }
             statisticControl(metric, selection: selection)
             columnDivider
             axisControl(metric, selection: selection)
@@ -200,6 +192,18 @@ struct MetricPickerView: View {
         .accessibilityLabel(metric.name + (metric.dimensionSummary.isEmpty ? "" : ", \(metric.dimensionSummary)"))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .help(metric.dimensionSummary.isEmpty ? "\(metric.namespace) \(metric.name)" : "\(metric.namespace) \(metric.name) \(metric.dimensionSummary)")
+    }
+
+    private func toggleCell<Content: View>(_ metric: MetricDescriptor, @ViewBuilder content: () -> Content) -> some View {
+        Button {
+            model.toggleMetric(metric)
+            Task { await model.refreshChart() }
+        } label: {
+            content()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder
@@ -222,7 +226,7 @@ struct MetricPickerView: View {
                 }
             }
         }
-        .frame(width: MetricColumns.statistic, alignment: .leading)
+        .frame(minWidth: MetricColumns.statistic, alignment: .leading)
     }
 
     private func axisControl(_ metric: MetricDescriptor, selection: MetricSelection?) -> some View {
@@ -248,8 +252,7 @@ struct MetricPickerView: View {
                 }
             }
         }
-        .padding(.leading, MetricColumns.axisInset)
-        .frame(width: MetricColumns.axis, alignment: .leading)
+        .frame(minWidth: MetricColumns.axis, alignment: .leading)
     }
 
     private var columnDivider: some View {
@@ -290,6 +293,5 @@ struct MetricPickerView: View {
 private enum MetricColumns {
     static let check: CGFloat = 28
     static let statistic: CGFloat = 98
-    static let axisInset: CGFloat = 8
-    static let axis: CGFloat = 48
+    static let axis: CGFloat = 40
 }
