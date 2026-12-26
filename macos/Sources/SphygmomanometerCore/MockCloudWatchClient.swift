@@ -16,7 +16,7 @@ public final class MockCloudWatchClient: CloudWatchClient, @unchecked Sendable {
         catalog.profiles
     }
 
-    public func listRegions() -> [AwsRegion] {
+    public func listRegions() async -> [AwsRegion] {
         RegionCatalog.all
     }
 
@@ -29,6 +29,10 @@ public final class MockCloudWatchClient: CloudWatchClient, @unchecked Sendable {
             }
             return true
         }
+    }
+
+    public func listMetrics(filter: MetricFilter, region: String?) async throws -> [MetricDescriptor] {
+        try await listMetrics(filter: filter)
     }
 
     public func getMetricData(query: MetricDataQueryRequest) async throws -> MetricDataResponse {
@@ -50,6 +54,10 @@ public final class MockCloudWatchClient: CloudWatchClient, @unchecked Sendable {
             return MetricSeries(id: item.id, label: template.label, datapoints: points)
         }
         return MetricDataResponse(series: series)
+    }
+
+    public func getMetricData(query: MetricDataQueryRequest, region: String?) async throws -> MetricDataResponse {
+        try await getMetricData(query: query)
     }
 
     public func listDashboards() async throws -> [CloudWatchDashboardEntry] {

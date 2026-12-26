@@ -46,8 +46,6 @@ pub struct ListMetricsJsonRequest {
     pub r#namespace: Option<str> = .None
     @std.Json(rename: "metricName", omit_empty: true)
     pub metric_name: Option<str> = .None
-    @std.Json(rename: "query", omit_empty: true)
-    pub query: Option<str> = .None
     @std.Json(rename: "recentlyActive", omit_empty: true)
     pub recently_active: Option<str> = .None
 }
@@ -220,7 +218,7 @@ pub fn build_request_from_json(
     sphygmomanometer.query.build_get_metric_data(selected, stat, period, window.0, window.1)?
 }
 
-/// Lists metrics (all pages) then applies client-side filtering.
+/// Lists metrics (all pages). Search stays in the Swift catalog.
 pub fn list_metrics_json(
     req: ListMetricsJsonRequest,
 ) -> ListMetricsJsonResponse needs { aws.cloudwatch.CloudWatch } fails { aws.Error } {
@@ -233,12 +231,7 @@ pub fn list_metrics_json(
         metric_name: req.metric_name.clone(),
         recently_active: recently,
     })?
-    let filtered = sphygmomanometer.filter.filter_metrics(raw, sphygmomanometer.filter.MetricFilter {
-        query: req.query.clone() ?? "",
-        r#namespace: .None,
-        metric_name: .None,
-    })
-    metrics_to_json(filtered)
+    metrics_to_json(raw)
 }
 
 @derive(std.Json, Default)

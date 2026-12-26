@@ -37,23 +37,12 @@ public final class BloodCloudWatchClient: CloudWatchClient, @unchecked Sendable 
         try await ffi { try BloodFFIJSON.profiles(self.library.listProfiles()) }
     }
 
-    public func listRegions() -> [AwsRegion] {
+    public func listRegions() async -> [AwsRegion] {
         (try? BloodFFIJSON.regions(library.listRegions())) ?? RegionCatalog.all
     }
 
     public func listMetrics(filter: MetricFilter) async throws -> [MetricDescriptor] {
-        try await ffi {
-            let sessionHandle = try self.openSession()
-            var request: [String: String] = [:]
-            if let namespace = filter.namespace, !namespace.isEmpty { request["namespace"] = namespace }
-            if let search = filter.search, !search.isEmpty { request["query"] = search }
-            let payload = try self.library.listMetrics(
-                session: sessionHandle,
-                request: try JSONEncoder().encode(request),
-                profile: self.session.profileName
-            )
-            return try BloodFFIJSON.metrics(payload)
-        }
+        try await listMetrics(filter: filter, region: nil)
     }
 
     public func getMetricData(query: MetricDataQueryRequest) async throws -> MetricDataResponse {
@@ -65,7 +54,6 @@ public final class BloodCloudWatchClient: CloudWatchClient, @unchecked Sendable 
             let sessionHandle = try self.openSession(region: region)
             var request: [String: String] = [:]
             if let namespace = filter.namespace, !namespace.isEmpty { request["namespace"] = namespace }
-            if let search = filter.search, !search.isEmpty { request["query"] = search }
             let payload = try self.library.listMetrics(
                 session: sessionHandle,
                 request: try JSONEncoder().encode(request),
@@ -164,7 +152,9 @@ public final class BloodCloudWatchClient: CloudWatchClient, @unchecked Sendable 
 enum BloodFFIJSON {
     static func profiles(_ data: Data) throws -> [AwsProfile] {
         let rows = try decode([FFIProfile].self, data)
-        return rows.map { AwsProfile(name: $0.name, region: $0.region, isSSO: $0.sso) }
+        return rows.map {
+            AwsProfile(name: $0.name, region: $0.region, isSSO: $0.sso, credentialProcess: $0.credentialProcess)
+        }
     }
 
     static func regions(_ data: Data) throws -> [AwsRegion] {
@@ -174,7 +164,7 @@ enum BloodFFIJSON {
             return AwsRegion(
                 id: row.id,
                 partition: partition(row.partition),
-                displayName: known?.displayName ?? row.label
+                displayName: RegionCatalog.displayName(for: row.id, fallback: known?.displayName ?? row.label)
             )
         }
     }
@@ -192,7 +182,6 @@ enum BloodFFIJSON {
 
     static func encodeMetricData(_ query: MetricDataQueryRequest) throws -> Data {
         let statistic = query.queries.first?.stat ?? Statistic.average.cloudWatchName
-        let period = query.queries.first.map { String($0.period) } ?? "auto"
         let body = FFIMetricDataRequest(
             metrics: query.queries.map {
                 FFISelectedMetric(
@@ -204,9 +193,10 @@ enum BloodFFIJSON {
                 )
             },
             statistic: statistic,
-            period: period,
-            startTime: query.startTime.formatted(Date.ISO8601FormatStyle()),
-            endTime: query.endTime.formatted(Date.ISO8601FormatStyle())
+            period: query.period.ffiToken,
+            preset: query.preset,
+            startTime: query.preset == nil ? query.startTime.formatted(Date.ISO8601FormatStyle()) : nil,
+            endTime: query.preset == nil ? query.endTime.formatted(Date.ISO8601FormatStyle()) : nil
         )
         return try JSONEncoder().encode(body)
     }
@@ -219,7 +209,7 @@ enum BloodFFIJSON {
                 return Datapoint(timestamp: date, value: value)
             }
             .sorted { $0.timestamp < $1.timestamp }
-            return MetricSeries(id: row.id, label: row.label, datapoints: points)
+            return MetricSeries(id: row.id, label: row.label, datapoints: points, statusCode: row.statusCode)
         }
         return MetricDataResponse(series: series)
     }
@@ -261,6 +251,7 @@ private struct FFIProfile: Decodable {
     var name: String
     var region: String?
     var sso: Bool
+    var credentialProcess: String?
 }
 
 private struct FFIRegion: Decodable {
@@ -296,8 +287,9 @@ private struct FFIMetricDataRequest: Encodable {
     var metrics: [FFISelectedMetric]
     var statistic: String
     var period: String
-    var startTime: String
-    var endTime: String
+    var preset: String?
+    var startTime: String?
+    var endTime: String?
 }
 
 private struct FFISeries: Decodable {
@@ -305,6 +297,7 @@ private struct FFISeries: Decodable {
     var label: String
     var timestamps: [String]?
     var values: [Double]?
+    var statusCode: String?
 }
 
 private struct FFIMetricData: Decodable {

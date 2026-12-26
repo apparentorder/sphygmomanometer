@@ -168,7 +168,7 @@ public final class MetricsViewModel {
         catalogState = .loading
         do {
             profiles = try await client.listProfiles()
-            regions = client.listRegions()
+            regions = await client.listRegions()
             if selectedProfileName == nil {
                 selectedProfileName = profiles.first?.name
             }
@@ -603,7 +603,7 @@ public final class MetricsViewModel {
     /// CloudFront metrics are stored in the partition's primary region.
     private func metricsRegion(for panel: DashboardPanel) -> String? {
         guard panel.namespace == "AWS/CloudFront" else { return nil }
-        return RegionCatalog.cloudFrontRegion(for: selectedRegionId)
+        return RegionCatalog.cloudFrontRegion(for: selectedRegion?.partition ?? .commercial)
     }
 
     private func metricRequest(for queries: [DashboardPanelQuery]) -> MetricDataQueryRequest {
@@ -619,7 +619,17 @@ public final class MetricsViewModel {
                 period: step
             )
         }
-        return MetricDataQueryRequest(startTime: window.start, endTime: window.end, queries: built)
+        let preset: String? = {
+            if case .custom = timeRange { return nil }
+            return timeRange.presetTitle
+        }()
+        return MetricDataQueryRequest(
+            startTime: window.start,
+            endTime: window.end,
+            queries: built,
+            period: period,
+            preset: preset
+        )
     }
 
     private func labeled(

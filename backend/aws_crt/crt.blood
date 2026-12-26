@@ -86,6 +86,8 @@ pub shareable extern service Native {
 
     priv fn runtime_free(runtime: u64) = "blood_aws_runtime_free"
 
+    priv fn runtime_set_profile(runtime: u64, name: [u8]) -> i32 = "blood_aws_runtime_set_profile"
+
     priv fn http_start(
         runtime: u64,
         method: [u8],
@@ -286,6 +288,10 @@ pub struct Options {
     /// Connections kept per endpoint for the calls that are answered whole, and as many again
     /// for those that may be answered as they arrive, which have a pool of their own.
     pub max_connections: u32 = 16
+    /// Profile the credential chain reads. Empty follows `AWS_PROFILE`, then `default`.
+    pub profile: str = ""
+    /// An already-open runtime to reuse. 0 opens a new runtime for this layer.
+    pub held_runtime: u64 = 0
 }
 
 /// The defaults, trusting the bundle `AWS_CA_BUNDLE` names when it is set.
@@ -430,11 +436,36 @@ priv fn open_handle(options: Options) -> Handle needs { Native } fails { aws.Err
     if id == 0 {
         fail aws.Error { kind: .Config, code: "CrtStartFailed", message: err_text(err_buf, err_len.to_u64(), "the CRT did not start") }
     }
+    if !options.profile.is_empty() {
+        if Native.runtime_set_profile(id, std.bytes.of_str(options.profile).view_of()) != 0 {
+            Native.runtime_free(id)
+            fail aws.Error { kind: .Config, code: "InvalidProfile", message: "could not select profile `${options.profile}`" }
+        }
+    }
     Handle { id }
 }
 
 priv fn close_handle(h: Handle) needs { Native } {
     Native.runtime_free(h.id)
+}
+
+priv fn live_handle(options: Options) -> Handle needs { Native } fails { aws.Error } {
+    if options.held_runtime != 0 { return Handle { id: options.held_runtime } }
+    open_handle(options)?
+}
+
+priv fn live_close(options: Options, h: Handle) needs { Native } {
+    if options.held_runtime == 0 { close_handle(h) }
+}
+
+/// Opens a runtime that outlives one `Live` block. Pair with `release`.
+pub fn hold(options: Options) -> u64 needs { Native } fails { aws.Error } {
+    open_handle(options)?.id
+}
+
+/// Closes a runtime opened with `hold`.
+pub fn release(runtime: u64) needs { Native } {
+    if runtime != 0 { close_handle(Handle { id: runtime }) }
 }
 
 /// Starts a CRT. Close it with `Runtime.close`; the layers of this package do both.
@@ -1131,8 +1162,8 @@ pub fn error_text(code: i32) -> str needs { Native } {
 /// `aws sso login`. A call for an expired token blocks its worker like a lookup of
 /// credentials, for `Options.credentials_timeout_ms` at most.
 pub layer Live(options: Options): aws.Transport, aws.Signer, aws.CredentialsProvider, aws.TokenProvider needs { Native, std.sys.Clock, std.sys.Poll } fails { aws.Error } {
-    let handle: Handle = open_handle(options)?
-    defer close_handle(handle)
+    let handle: Handle = live_handle(options)?
+    defer live_close(options, handle)
 
     fn send(req: aws.HttpRequest) -> aws.HttpResponse fails { aws.Error } {
         send_on(handle, req, options.request_timeout_ms, .OnDescriptor)?
@@ -1229,8 +1260,8 @@ pub layer Live(options: Options): aws.Transport, aws.Signer, aws.CredentialsProv
 /// The CRT as transport and signer, signing with whatever `aws.CredentialsProvider` is provided:
 /// `aws.CredentialsProvider.Static(creds)` for an emulator, or a provider of your own.
 pub layer Live.WithProvider(options: Options): aws.Transport, aws.Signer needs { Native, aws.CredentialsProvider, std.sys.Clock, std.sys.Poll } fails { aws.Error } {
-    let handle: Handle = open_handle(options)?
-    defer close_handle(handle)
+    let handle: Handle = live_handle(options)?
+    defer live_close(options, handle)
 
     fn send(req: aws.HttpRequest) -> aws.HttpResponse fails { aws.Error } {
         send_on(handle, req, options.request_timeout_ms, .OnDescriptor)?

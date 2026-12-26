@@ -459,6 +459,8 @@ struct ba_runtime {
     struct aws_string *sso_profile;
     struct aws_string *sso_cache_dir;
     struct aws_string *sso_oidc_url;
+    /* Profile for the credential chain. NULL reads AWS_PROFILE, then default. */
+    struct aws_string *profile_name;
 };
 
 /* Guards the three variables below, and keeps a starting runtime apart from the final join. */
@@ -572,6 +574,34 @@ static void s_leave(struct ba_open *entry) {
     aws_mutex_unlock(&s_open_lock);
 }
 
+int32_t blood_aws_runtime_set_profile(uint64_t runtime, const uint8_t *name, size_t name_len) {
+    struct ba_open *open = s_enter(runtime);
+    if (open == NULL) {
+        return BA_ERR_CLOSED;
+    }
+    struct ba_runtime *rt = open->rt;
+    aws_mutex_lock(&rt->lock);
+    if (rt->provider != NULL) {
+        aws_mutex_unlock(&rt->lock);
+        s_leave(open);
+        return BA_ERR_INVALID_ARG;
+    }
+    aws_string_destroy(rt->profile_name);
+    rt->profile_name = NULL;
+    if (name != NULL && name_len > 0) {
+        struct aws_byte_cursor cur = s_cur(name, name_len);
+        rt->profile_name = aws_string_new_from_cursor(rt->alloc, &cur);
+        if (rt->profile_name == NULL) {
+            aws_mutex_unlock(&rt->lock);
+            s_leave(open);
+            return BA_ERR_INTERNAL;
+        }
+    }
+    aws_mutex_unlock(&rt->lock);
+    s_leave(open);
+    return BA_OK;
+}
+
 /* What a runtime keeps of an IAM Identity Center session: defined with the rest of it, below. */
 struct ba_sso_state;
 static void s_sso_state_destroy(struct aws_allocator *alloc, struct ba_sso_state *state);
@@ -594,6 +624,7 @@ static void s_runtime_destroy(struct ba_runtime *rt) {
     aws_string_destroy(rt->sso_profile);
     aws_string_destroy(rt->sso_cache_dir);
     aws_string_destroy(rt->sso_oidc_url);
+    aws_string_destroy(rt->profile_name);
     aws_mutex_clean_up(&rt->sso_lock);
     aws_condition_variable_clean_up(&rt->sso_cv);
     if (rt->tls_ctx != NULL) {
@@ -3701,7 +3732,8 @@ static int s_chain_kind(struct ba_runtime *rt, struct aws_string **login_session
     AWS_ZERO_STRUCT(none);
     struct aws_string *config_path = aws_get_config_file_path(rt->alloc, &none);
     struct aws_string *credentials_path = aws_get_credentials_file_path(rt->alloc, &none);
-    struct aws_string *name = aws_get_profile_name(rt->alloc, &none);
+    struct aws_byte_cursor profile_override = s_string_cur(rt->profile_name);
+    struct aws_string *name = aws_get_profile_name(rt->alloc, &profile_override);
     struct aws_string *web_identity_file = aws_get_env_nonempty(rt->alloc, "AWS_WEB_IDENTITY_TOKEN_FILE");
     struct aws_string *web_identity_role = aws_get_env_nonempty(rt->alloc, "AWS_ROLE_ARN");
     struct aws_profile_collection *config =
@@ -4788,7 +4820,9 @@ static int32_t s_sso_session_get(
 
     AWS_ZERO_STRUCT(*out);
     struct aws_byte_cursor config_override = s_string_cur(rt->sso_config_file);
-    struct aws_byte_cursor profile_override = s_string_cur(rt->sso_profile);
+    struct aws_byte_cursor profile_override = rt->sso_profile != NULL
+        ? s_string_cur(rt->sso_profile)
+        : s_string_cur(rt->profile_name);
     struct aws_string *config_path = aws_get_config_file_path(rt->alloc, &config_override);
     struct aws_string *name = aws_get_profile_name(rt->alloc, &profile_override);
     int32_t code = BA_ERR_CREDENTIALS;
@@ -5390,11 +5424,13 @@ static struct aws_credentials_provider *s_session_chain(
         sso_options.bootstrap = rt->bootstrap;
         sso_options.tls_ctx = rt->tls_ctx;
         sso_options.proxy_ev_settings = proxy_env;
+        sso_options.profile_name_override = s_string_cur(rt->profile_name);
         members[1] = aws_credentials_provider_new_sso(rt->alloc, &sso_options);
     } else if (members[0] != NULL) {
         struct aws_credentials_provider_login_options login_options;
         AWS_ZERO_STRUCT(login_options);
         login_options.login_session = s_string_cur(login_session);
+        login_options.profile_name_override = s_string_cur(rt->profile_name);
         login_options.bootstrap = rt->bootstrap;
         login_options.tls_ctx = rt->tls_ctx;
         login_options.proxy_ev_settings = proxy_env;
@@ -5453,6 +5489,7 @@ static struct aws_credentials_provider *s_provider(struct ba_runtime *rt) {
         options.bootstrap = rt->bootstrap;
         options.tls_ctx = rt->tls_ctx;
         options.proxy_ev_settings = &proxy_env;
+        options.profile_name_override = s_string_cur(rt->profile_name);
         rt->provider = rt->chain_kind == BA_CHAIN_DEFAULT
                            ? aws_credentials_provider_new_chain_default(rt->alloc, &options)
                            : s_session_chain(rt, &proxy_env, login_session);

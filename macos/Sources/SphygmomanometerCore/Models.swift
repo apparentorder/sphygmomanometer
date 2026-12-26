@@ -4,13 +4,15 @@ public struct AwsProfile: Hashable, Identifiable, Codable, Sendable {
     public var name: String
     public var region: String?
     public var isSSO: Bool
+    public var credentialProcess: String?
 
     public var id: String { name }
 
-    public init(name: String, region: String? = nil, isSSO: Bool = false) {
+    public init(name: String, region: String? = nil, isSSO: Bool = false, credentialProcess: String? = nil) {
         self.name = name
         self.region = region
         self.isSSO = isSSO
+        self.credentialProcess = credentialProcess
     }
 }
 
@@ -311,6 +313,12 @@ public enum Period: Hashable, Sendable, CaseIterable {
     public static func matching(seconds: Int) -> Period? {
         allCases.first { $0.seconds == seconds }
     }
+
+    /// Token the Blood GetMetricData builder accepts: `auto` or a second count.
+    public var ffiToken: String {
+        if let seconds { return String(seconds) }
+        return "auto"
+    }
 }
 
 public enum TimeRange: Hashable, Sendable {
@@ -415,11 +423,42 @@ public struct MetricDataQueryRequest: Hashable, Codable, Sendable {
     public var startTime: Date
     public var endTime: Date
     public var queries: [MetricQuery]
+    public var period: Period
+    public var preset: String?
 
-    public init(startTime: Date, endTime: Date, queries: [MetricQuery]) {
+    public init(
+        startTime: Date,
+        endTime: Date,
+        queries: [MetricQuery],
+        period: Period = .auto,
+        preset: String? = nil
+    ) {
         self.startTime = startTime
         self.endTime = endTime
         self.queries = queries
+        self.period = period
+        self.preset = preset
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        startTime = try container.decode(Date.self, forKey: .startTime)
+        endTime = try container.decode(Date.self, forKey: .endTime)
+        queries = try container.decode([MetricQuery].self, forKey: .queries)
+        period = .auto
+        preset = try container.decodeIfPresent(String.self, forKey: .preset)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(startTime, forKey: .startTime)
+        try container.encode(endTime, forKey: .endTime)
+        try container.encode(queries, forKey: .queries)
+        try container.encodeIfPresent(preset, forKey: .preset)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case startTime, endTime, queries, preset
     }
 }
 
@@ -441,13 +480,22 @@ public struct MetricSeries: Hashable, Codable, Sendable, Identifiable {
     public var datapoints: [Datapoint]
     public var unit: String?
     public var axis: YAxisSide
+    public var statusCode: String?
 
-    public init(id: String, label: String, datapoints: [Datapoint], unit: String? = nil, axis: YAxisSide = .left) {
+    public init(
+        id: String,
+        label: String,
+        datapoints: [Datapoint],
+        unit: String? = nil,
+        axis: YAxisSide = .left,
+        statusCode: String? = nil
+    ) {
         self.id = id
         self.label = label
         self.datapoints = datapoints
         self.unit = unit
         self.axis = axis
+        self.statusCode = statusCode
     }
 
     public init(from decoder: Decoder) throws {
@@ -457,6 +505,7 @@ public struct MetricSeries: Hashable, Codable, Sendable, Identifiable {
         datapoints = try container.decode([Datapoint].self, forKey: .datapoints)
         unit = try container.decodeIfPresent(String.self, forKey: .unit)
         axis = try container.decodeIfPresent(YAxisSide.self, forKey: .axis) ?? .left
+        statusCode = try container.decodeIfPresent(String.self, forKey: .statusCode)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -466,10 +515,11 @@ public struct MetricSeries: Hashable, Codable, Sendable, Identifiable {
         try container.encode(datapoints, forKey: .datapoints)
         try container.encodeIfPresent(unit, forKey: .unit)
         try container.encode(axis, forKey: .axis)
+        try container.encodeIfPresent(statusCode, forKey: .statusCode)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, label, datapoints, unit, axis
+        case id, label, datapoints, unit, axis, statusCode
     }
 }
 
@@ -483,7 +533,6 @@ public struct MetricDataResponse: Hashable, Codable, Sendable {
 
 public enum CloudWatchClientError: Error, Equatable, Sendable, LocalizedError {
     case credentialsExpired(profile: String, message: String = "")
-    case unimplemented(String)
     case fixtureMissing(String)
     case decoding(String)
     case libraryMissing(String)
@@ -497,8 +546,6 @@ public enum CloudWatchClientError: Error, Equatable, Sendable, LocalizedError {
             } else {
                 message
             }
-        case .unimplemented(let method):
-            "Blood FFI is not linked yet (\(method))."
         case .fixtureMissing(let name):
             "Fixture \(name) is missing."
         case .decoding(let detail):

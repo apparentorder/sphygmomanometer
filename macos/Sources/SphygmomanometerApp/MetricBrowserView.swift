@@ -41,13 +41,13 @@ struct MetricBrowserView: View {
             } else {
                 Picker("Profile", selection: profileBinding) {
                     ForEach(model.profiles) { profile in
-                        Text(profile.isSSO ? "\(profile.name) · SSO" : profile.name)
+                        Text(profileLabel(profile))
                             .tag(Optional(profile.name))
                     }
                 }
                 Picker("Region", selection: regionBinding) {
                     ForEach(model.regions) { region in
-                        Text(region.partition == .eusc ? "\(region.id) · eusc" : region.id)
+                        Text(region.displayName)
                             .tag(Optional(region.id))
                     }
                 }
@@ -73,7 +73,9 @@ struct MetricBrowserView: View {
     }
 
     private func profileLabel(_ profile: AwsProfile) -> String {
-        profile.isSSO ? "\(profile.name) · SSO" : profile.name
+        if profile.isSSO { return "\(profile.name) · SSO" }
+        if profile.credentialProcess != nil { return "\(profile.name) · process" }
+        return profile.name
     }
 
     private var metricsButton: some View {

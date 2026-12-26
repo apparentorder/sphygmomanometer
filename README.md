@@ -25,9 +25,11 @@ scripts/        install, Linux gate, macOS build, CI app fetch
 - **Profiles:** `~/.aws/config` parsing for the profile picker. The selected profile's
   credentials are read from the files and caches already on the machine, including an
   SSO session the user has already started. The app does not start that session.
-- **FFI:** `backend/schema.binding` + `c_api.blood` expose JSON string APIs for
-  `blood-swift` (`sph_list_profiles`, `sph_list_regions`, session open/refresh/close,
+- **FFI:** `c_api.blood` exposes JSON string APIs over a C slice ABI
+  (`sph_list_profiles`, `sph_list_regions`, session open/refresh/close,
   `sph_list_metrics`, `sph_get_metric_data`, `sph_list_dashboards`, `sph_get_dashboard`).
+  `schema.binding` lists those symbols for header checks. Failures return `ApiError` JSON.
+  A session keeps one CRT runtime for its profile and region.
 - **SwiftUI:** profile + region pickers, metric browser with multi-select, query bar
   (single-click period and range presets), Swift Charts multi-series graph.
   Profile, region, and dashboards stay in the left column. Metric search and selection
@@ -156,10 +158,9 @@ backend/
   cloudwatch.blood          paging / merge over generated ListMetrics, GetMetricData, dashboards
   aws_cloudwatch/           generated aws.cloudwatch client (Smithy 2010-08-01)
   profiles.blood            ~/.aws/config + region catalog
-  profile_env.c             selects AWS_PROFILE for the credential chain
-  filter.blood / query.blood client-side filter + query builder
+  query.blood               GetMetricData builder (period, presets, retention)
   api.blood / c_api.blood   JSON DTOs + @export FFI
-  schema.binding            blood-swift schema
+  schema.binding            FFI symbol list
   aws/                      vendored blood-aws v0.7.0 protocol package
   aws_crt/                  vendored aws.crt v0.7.0
 macos/

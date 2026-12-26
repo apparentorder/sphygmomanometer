@@ -110,12 +110,19 @@ struct ChartPaneView: View {
                 }
             }
             .overlay(alignment: .bottom) {
-                if let message = model.refreshMessage {
-                    Text(message)
-                        .font(InstrumentTheme.caption)
-                        .foregroundStyle(InstrumentTheme.cuff)
-                        .padding(8)
+                VStack(spacing: 4) {
+                    if model.series.contains(where: { $0.statusCode == "PartialData" }) {
+                        Text("CloudWatch returned partial data for this window.")
+                            .font(InstrumentTheme.caption)
+                            .foregroundStyle(InstrumentTheme.cuff)
+                    }
+                    if let message = model.refreshMessage {
+                        Text(message)
+                            .font(InstrumentTheme.caption)
+                            .foregroundStyle(InstrumentTheme.cuff)
+                    }
                 }
+                .padding(8)
             }
     }
 
