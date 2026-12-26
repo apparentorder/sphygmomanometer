@@ -3,13 +3,14 @@
 /// The libraries are looked for in two places, in this order. `vendor/`, inside this package,
 /// is where `scripts/build-crt.sh` puts them for work on this workspace. A program that depends
 /// on this package from Git gets a copy that holds only what the repository holds, so
-/// `scripts/install-crt.sh` copies them to `/usr/local/include/blood-aws-crt` and
-/// `/usr/local/lib/blood-aws-crt`: Blood lets a package name directories outside itself only
-/// under a few system trees, and these two are of their own so that the headers of AWS-LC,
-/// which are named like OpenSSL's, stay out of every other build on the machine.
+/// `scripts/install-crt.sh` puts them into `/usr/local/include/blood-aws-crt` and
+/// `/usr/local/lib/blood-aws-crt`, from a build of the machine or from the archive a release
+/// carries: Blood lets a package name directories outside itself only under a few system
+/// trees, and these two are of their own so that the headers of AWS-LC, which are named like
+/// OpenSSL's, stay out of every other build on the machine.
 Package {
     name: "aws.crt"
-    version: "0.6.0"
+    version: "0.7.0"
     caps: [.Clock, .Env, .Random]
     test_caps: [.Fs, .Net, .Scheduler]
     deps: [Dep { name: "aws", caps: [.Clock, .Env, .Random] }]
@@ -32,6 +33,11 @@ Package {
         }
         // On Windows the CRT rests on the system: Schannel for TLS, BCrypt for hashes. There is
         // no s2n-tls and no AWS-LC to link, and the system's libraries take their place.
+        //
+        // `vendor/` is the only place here, so on Windows a program is built in a clone of this
+        // repository, and one that depends on this package from Git does not link: Blood
+        // 0.0.23 refuses `/usr/local/include/blood-aws-crt` there ("include directory
+        // C:/usr/local/include/blood-aws-crt resolves outside package root").
         windows: Link {
             c_sources: ["shim.c"]
             c_flags: ["-std=c11", "-Wall", "-Wextra", "-O2", "-Ivendor/include"]
