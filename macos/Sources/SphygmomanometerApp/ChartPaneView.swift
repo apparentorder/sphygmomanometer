@@ -17,21 +17,26 @@ struct ChartPaneView: View {
     }
 
     private var queryBar: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 12) {
-                Spacer()
-                VStack(alignment: .trailing, spacing: 6) {
-                    HStack(alignment: .center, spacing: 12) {
-                        if model.isRefreshingChart {
-                            ProgressView()
-                                .controlSize(.small)
-                        }
-                        CostBadge(model: model)
-                        refreshButton
-                    }
-                    RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
-                }
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 16) {
+                rangeControls
+                Spacer(minLength: 12)
+                refreshControls
             }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Spacer()
+                    refreshControls
+                }
+                rangeControls
+            }
+        }
+        .font(InstrumentTheme.body)
+        .foregroundStyle(InstrumentTheme.ink)
+    }
+
+    private var rangeControls: some View {
+        VStack(alignment: .leading, spacing: 8) {
             PeriodPicker(model: model, snapshotLayout: snapshotLayout) {
                 Task { await model.refreshChart() }
             }
@@ -39,8 +44,20 @@ struct ChartPaneView: View {
                 Task { await model.refreshChart() }
             }
         }
-        .font(InstrumentTheme.body)
-        .foregroundStyle(InstrumentTheme.ink)
+    }
+
+    private var refreshControls: some View {
+        VStack(alignment: .trailing, spacing: 6) {
+            HStack(alignment: .center, spacing: 12) {
+                if model.isRefreshingChart {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+                CostBadge(model: model)
+                refreshButton
+            }
+            RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
+        }
     }
 
     @ViewBuilder

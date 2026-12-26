@@ -8,6 +8,7 @@ public struct MetricsRootView: View {
     @AppStorage("sphygmo.metricTableHeight") private var metricTableHeight = 240.0
     @State private var tableDragStart: Double?
     @FocusState private var searchFocused: Bool
+    @State private var slashSearch = SlashSearchHotkey()
     private let snapshotLayout: Bool
     private let animateChart: Bool
 
@@ -38,16 +39,16 @@ public struct MetricsRootView: View {
             }
         }
         .background { InstrumentBackground() }
-        .background {
-            if !snapshotLayout {
-                Button("Search metrics") { focusMetricSearch() }
-                    .keyboardShortcut("/", modifiers: [])
-                    .disabled(searchFocused)
-                    .opacity(0)
-                    .accessibilityHidden(true)
-            }
-        }
         .preferredColorScheme(.dark)
+        .onAppear {
+            guard !snapshotLayout else { return }
+            slashSearch.onSlash = { focusMetricSearch() }
+            slashSearch.install()
+            focusMetricSearch()
+        }
+        .onDisappear {
+            slashSearch.remove()
+        }
         .task {
             if model.catalogState == .idle {
                 await model.bootstrap()
@@ -95,7 +96,10 @@ public struct MetricsRootView: View {
         if model.selectedDashboardID != nil {
             model.showMetrics()
         }
+        searchFocused = true
+        // The split view can take focus again after the first layout.
         Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(50))
             searchFocused = true
         }
     }
@@ -151,6 +155,37 @@ public struct MetricsRootView: View {
             }
         }
         .frame(width: 1280, height: 800)
+    }
+}
+
+/// `/` focuses metric search unless a text field is already editing.
+@MainActor
+final class SlashSearchHotkey {
+    var onSlash: () -> Void = {}
+    private var token: Any?
+
+    func install() {
+        guard token == nil else { return }
+        token = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self else { return event }
+            guard event.modifierFlags.intersection([.command, .option, .control]).isEmpty else { return event }
+            guard event.charactersIgnoringModifiers == "/" else { return event }
+            if Self.textIsEditing { return event }
+            self.onSlash()
+            return nil
+        }
+    }
+
+    func remove() {
+        if let token {
+            NSEvent.removeMonitor(token)
+            self.token = nil
+        }
+    }
+
+    private static var textIsEditing: Bool {
+        guard let responder = NSApp.keyWindow?.firstResponder else { return false }
+        return responder is NSTextView || responder is NSTextField
     }
 }
 
