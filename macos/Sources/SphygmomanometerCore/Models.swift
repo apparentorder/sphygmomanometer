@@ -349,7 +349,7 @@ public enum CloudWatchClientError: Error, Equatable, Sendable, LocalizedError {
         switch self {
         case .credentialsExpired(let profile, let message):
             if message.isEmpty {
-                "Credentials for \(profile) expired. Refresh SSO to continue."
+                "No credentials are available for \(profile)."
             } else {
                 message
             }

@@ -4,7 +4,7 @@ import AppKit
 final class SphygmomanometerDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
-        // Finder launches with a short PATH. The Blood client shells out to `aws`.
+        // Finder launches with a short PATH. A profile's credential_process may need `aws`.
         prependToolPaths()
     }
 

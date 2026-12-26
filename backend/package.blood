@@ -2,7 +2,17 @@ Package {
     name: "sphygmomanometer"
     version: "0.1.0"
     entry: "sphygmomanometer.main"
-    ffi: Ffi { symbols: ["sph_*"] }
+    ffi: Ffi {
+        symbols: ["sph_*", "sphygmo_set_profile"]
+        linux: Link {
+            c_sources: ["profile_env.c"]
+            c_flags: ["-std=c11", "-Wall", "-Wextra"]
+        }
+        macos: Link {
+            c_sources: ["profile_env.c"]
+            c_flags: ["-std=c11", "-Wall", "-Wextra"]
+        }
+    }
     deps: [
         Dep {
             name: "aws"

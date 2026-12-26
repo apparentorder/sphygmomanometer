@@ -63,6 +63,38 @@ final class BloodFFILiveTests: XCTestCase {
         XCTAssertEqual(profiles.first { $0.name == "work" }?.isSSO, true)
     }
 
+    func testSessionOpenUsesStaticKeysWithoutStartingLogin() throws {
+        let library = try requireLibrary()
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("sphygmo-session-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let config = dir.appendingPathComponent("config")
+        let credentials = dir.appendingPathComponent("credentials")
+        try """
+        [profile keys]
+        region = eu-west-1
+        """.write(to: config, atomically: true, encoding: .utf8)
+        try """
+        [keys]
+        aws_access_key_id = AKIACI
+        aws_secret_access_key = secret
+        """.write(to: credentials, atomically: true, encoding: .utf8)
+
+        setenv("AWS_CONFIG_FILE", config.path, 1)
+        setenv("AWS_SHARED_CREDENTIALS_FILE", credentials.path, 1)
+        setenv("AWS_EC2_METADATA_DISABLED", "true", 1)
+        defer {
+            unsetenv("AWS_CONFIG_FILE")
+            unsetenv("AWS_SHARED_CREDENTIALS_FILE")
+            unsetenv("AWS_EC2_METADATA_DISABLED")
+        }
+
+        let handle = try library.sessionOpen(profile: "keys", region: "eu-west-1")
+        library.sessionClose(handle)
+    }
+
     func testBufferGrowsWhenWrittenExceedsCapacity() throws {
         let library = try requireLibrary()
         // Start with a tiny buffer so the first write truncates; SphygmoLibrary must retry.

@@ -2,7 +2,7 @@
 
 Download `Sphygmomanometer-app` from the macOS CI job, unzip it, and open `Sphygmomanometer.app`. That bundle already contains `libsphygmo.dylib`. `./scripts/fetch-ci-app.sh` finds the latest successful CI run, downloads that artifact, and replaces the local app.
 
-SSO profiles need a current `aws sso login`. The app searches `/opt/homebrew/bin`, `/usr/local/bin`, and `~/.local/bin` for the AWS CLI.
+An SSO profile needs a session the user has already started. The app reads that cached session and does not start a login.
 
 A local rebuild is only needed while changing the app:
 
@@ -26,4 +26,4 @@ The mock path uses fixture data. SSO profiles (`lab-sso`, `eusc-ward`) start exp
 
 ## Live AWS
 
-`BloodCloudWatchClient` loads `libsphygmo.dylib` from the app bundle and calls CloudWatch. Credentials come from `aws configure export-credentials`.
+`BloodCloudWatchClient` loads `libsphygmo.dylib` from the app bundle and calls CloudWatch. Credentials come from the selected profile's existing files and caches.

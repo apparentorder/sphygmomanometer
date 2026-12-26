@@ -22,8 +22,9 @@ scripts/        install, Linux gate, macOS build, CI app fetch
   `eusc-*` classic `amazonaws.eu`). `cloudwatch.blood` follows the generated
   paginators, with a page cap, and keeps GetMetricData merge and status handling.
   Live calls use the SDK standard retry strategy.
-- **Profiles:** `~/.aws/config` parsing for the profile picker; SSO / process profiles
-  resolve credentials via `aws configure export-credentials --format process`.
+- **Profiles:** `~/.aws/config` parsing for the profile picker. The selected profile's
+  credentials are read from the files and caches already on the machine, including an
+  SSO session the user has already started. The app does not start that session.
 - **FFI:** `backend/schema.binding` + `c_api.blood` expose JSON string APIs for
   `blood-swift` (`sph_list_profiles`, `sph_list_regions`, session open/refresh/close,
   `sph_list_metrics`, `sph_get_metric_data`, `sph_list_dashboards`, `sph_get_dashboard`).
@@ -68,7 +69,7 @@ scripts/        install, Linux gate, macOS build, CI app fetch
 | Blood | `0.0.23` |
 | blood-aws CRT | `scripts/ensure-crt.sh` builds once into `backend/aws_crt/vendor` and reuses `~/.cache/sphygmo-crt`; CI restores that cache |
 | macOS app | macOS 15+, Apple Silicon, full Xcode and Swift 6. Command Line Tools alone cannot compile SwiftUI `@State` on the macOS 27 SDK. |
-| AWS CLI | for SSO `export-credentials` on live sessions |
+| Credentials | a profile the user has already made usable: static keys, or an SSO session already cached |
 
 ## Backend (Linux)
 
@@ -88,8 +89,8 @@ cd backend && blood check && blood test
 
 Download `Sphygmomanometer-app` from the macOS CI job, unzip it, and open
 `Sphygmomanometer.app`. CI already builds the Blood library into that app.
-SSO profiles need a current `aws sso login`. The app looks for the AWS CLI in
-`/opt/homebrew/bin`, `/usr/local/bin`, and `~/.local/bin` as well as `PATH`.
+An SSO profile needs a session the user has already started. The app reads that
+cached session and does not start a login.
 
 To fetch the latest successful CI build and replace the local app:
 
@@ -130,7 +131,7 @@ Full CI-style macOS build (Blood cdylib + Swift + `.app`):
 - `blood-aws` v0.6.0 vendors `aws` and `aws.crt` under `backend/aws` and `backend/aws_crt`.
   The CRT build from that tag patches aws-c-http and installs into
   `backend/aws_crt/vendor`. `scripts/ensure-crt.sh` rebuilds when the pin changes.
-- Live AWS calls need a working AWS CLI profile (`aws sso login` for SSO/EUSC).
+- Live AWS calls need credentials already available for the selected profile. Starting an SSO session is the user's responsibility. A missing session is reported as unavailable credentials.
 - Dual-stack endpoints are requested by default (`use_dual_stack: true`).
 
 ## Layout
@@ -140,7 +141,7 @@ backend/
   cloudwatch.blood          paging / merge over generated ListMetrics, GetMetricData, dashboards
   aws_cloudwatch/           generated aws.cloudwatch client (Smithy 2010-08-01)
   profiles.blood            ~/.aws/config + region catalog
-  credentials_export.blood  export-credentials process JSON
+  profile_env.c             selects AWS_PROFILE for the credential chain
   filter.blood / query.blood client-side filter + query builder
   api.blood / c_api.blood   JSON DTOs + @export FFI
   schema.binding            blood-swift schema

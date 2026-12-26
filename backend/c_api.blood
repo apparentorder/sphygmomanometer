@@ -1,6 +1,10 @@
 /// C ABI for blood-swift: JSON request/response strings across FFI.
 namespace sphygmomanometer.c_api
 
+extern service ProfileEnv {
+    fn set_profile(name: [u8]) -> i32 = "sphygmo_set_profile"
+}
+
 priv fn write_err(mut err: [u8], msg: str) {
     let bytes = std.bytes.of_str(msg)
     let n = if err.len() == 0 { 0 } else { std.num.min(bytes.len(), err.len() - 1) }
@@ -35,75 +39,57 @@ priv fn utf8_in(ptr: [u8]) -> Result<str, str> {
 priv struct Session {
     profile: str
     r#region: str
-    sso: bool = false
-    access_key_id: str = ""
-    secret_access_key: str = ""
-    session_token: str = ""
-    expiration: Option<aws.Timestamp> = .None
 }
 
 priv fn clone_session(s: Session) -> Session {
     Session {
         profile: s.profile.clone(),
         r#region: s.r#region.clone(),
-        sso: s.sso,
-        access_key_id: s.access_key_id.clone(),
-        secret_access_key: s.secret_access_key.clone(),
-        session_token: s.session_token.clone(),
-        expiration: s.expiration,
     }
 }
 
-priv fn store_creds(mut state: Session, exported: sphygmomanometer.credentials_export.ExportedCredentials) {
-    state.access_key_id = exported.credentials.access_key_id.clone()
-    state.secret_access_key = exported.credentials.secret_access_key.clone()
-    state.session_token = exported.credentials.session_token.clone()
-    state.expiration = exported.expiration
-}
-
-priv fn cached_creds(state: Session) -> aws.Credentials {
-    aws.Credentials {
-        access_key_id: state.access_key_id.clone(),
-        secret_access_key: state.secret_access_key.clone(),
-        session_token: state.session_token.clone(),
+/// The CRT chain reads the profile from `AWS_PROFILE`.
+priv fn select_profile(profile: str) -> () needs { ProfileEnv } fails { aws.Error } {
+    if ProfileEnv.set_profile(std.bytes.of_str(profile).view_of()) != 0 {
+        fail aws.Error {
+            kind: .Credentials,
+            code: "NoCredentials",
+            message: "could not select profile `${profile}`",
+        }
     }
 }
 
-/// Reuses cached credentials until close to Expiration, then re-exports.
-priv fn session_creds(mut state: Session) -> aws.Credentials needs { std.sys.Process, std.sys.Env, std.sys.Clock } fails { aws.Error } {
-    let now = aws.Timestamp.from_time(std.sys.Clock.wall())
-    if !state.access_key_id.is_empty()
-        && sphygmomanometer.credentials_export.still_fresh(state.expiration, now)
-    {
-        return cached_creds(state)
+/// Drops the credential library's login instruction. Starting a session is the user's step.
+priv fn credential_detail(message: str) -> str {
+    try { std.text.split_once(message, ": run `aws sso login")?.before } catch {
+        _ => message.clone(),
     }
-    let exported = sphygmomanometer.credentials_export.export_credentials_for(
-        state.profile.clone(),
-        state.sso,
-    )?
-    store_creds(mut state, exported)
-    cached_creds(state)
 }
 
-priv fn persist_session(handle: u64, state: Session) {
-    let _ = std.hot.try_with_box_mut<Session, bool>(handle, |mut slot: Session| -> bool {
-        slot.access_key_id = state.access_key_id.clone()
-        slot.secret_access_key = state.secret_access_key.clone()
-        slot.session_token = state.session_token.clone()
-        slot.expiration = state.expiration
-        slot.sso = state.sso
-        true
-    })
+priv fn credential_failure(profile: str, e: aws.Error) -> aws.Error {
+    if e.kind == .Credentials {
+        let detail = credential_detail(e.message.clone())
+        return aws.Error {
+            kind: .Credentials,
+            code: e.code.clone(),
+            message: "profile `${profile}` has no usable credentials: ${detail}",
+        }
+    }
+    e.clone()
 }
 
-priv fn profile_is_sso(name: str) -> bool needs { std.sys.Env, std.sys.Fs } {
-    let profiles = try { sphygmomanometer.profiles.load_profiles()? } catch {
-        _ => return false,
+/// Resolves credentials already available for the profile. Starting an SSO session is left to the user.
+priv fn resolve_profile(profile: str) -> () needs { ProfileEnv, aws.crt.Native, std.sys.Env, std.sys.Clock, std.sys.Poll } fails { aws.Error } {
+    select_profile(profile.clone())?
+    try {
+        provide {
+            aws.crt.Live(aws.crt.Options.from_env()),
+        } {
+            let _ = aws.CredentialsProvider.credentials()?
+        }
+    } catch {
+        e => fail credential_failure(profile.clone(), e),
     }
-    for p in profiles {
-        if p.name == name { return p.sso }
-    }
-    false
 }
 
 /// Lists profiles from `~/.aws/config` and `~/.aws/credentials` as a JSON array.
@@ -132,7 +118,7 @@ pub fn sph_list_regions(mut out: [u8], mut written: u64, mut err: [u8]) -> i32 {
 }
 
 /// Opens a session handle for a profile + region.
-/// Credentials are resolved via `aws configure export-credentials` (SSO, process, static).
+/// Credentials come from the CRT chain for that profile.
 @export("sph_session_open")
 pub fn sph_session_open(
     profile_ptr: [u8],
@@ -157,10 +143,9 @@ pub fn sph_session_open(
         write_err(mut err, "`${region_name}` is not a region name")
         return 1
     }
-    provide { std.sys.Host } {
-        let sso = profile_is_sso(profile.clone())
-        let exported = try {
-            sphygmomanometer.credentials_export.export_credentials_for(profile.clone(), sso)?
+    provide { std.sys.Host, ProfileEnv, aws.crt.Native } {
+        try {
+            resolve_profile(profile.clone())?
         } catch {
             e => {
                 write_err(mut err, e.describe())
@@ -170,9 +155,7 @@ pub fn sph_session_open(
         let state = Session {
             profile: profile.clone(),
             r#region: region_name.clone(),
-            sso: sso,
         }
-        store_creds(mut state, exported)
         match std.hot.try_box_new_shared<Session>(state) {
             .Ok(h) => { out_handle = h; 0 },
             .Err(_) => { write_err(mut err, "session table full"); 1 },
@@ -185,17 +168,14 @@ pub fn sph_session_close(handle: u64) {
     let _ = std.hot.try_box_into_inner<Session>(handle)
 }
 
-/// Refresh credentials for a session (re-runs export-credentials).
+/// Refresh credentials for a session by resolving the profile again.
 @export("sph_session_refresh")
 pub fn sph_session_refresh(handle: u64, mut err: [u8]) -> i32 {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, ProfileEnv, aws.crt.Native } {
         match std.hot.try_with_box<Session, Session>(handle, |s: Session| -> Session { clone_session(s) }) {
             .Some(state) => {
-                state.expiration = .None
-                state.access_key_id = ""
                 try {
-                    let _ = session_creds(mut state)?
-                    persist_session(handle, state)
+                    resolve_profile(state.profile.clone())?
                     0
                 } catch {
                     e => { write_err(mut err, e.describe()); 2 },
@@ -225,16 +205,15 @@ pub fn sph_list_metrics(
             return 1
         },
     }
-    provide { std.sys.Host } {
+    provide { std.sys.Host, ProfileEnv } {
         match std.hot.try_with_box<Session, Session>(handle, |s: Session| -> Session { clone_session(s) }) {
             .Some(state) => {
                 let result = try {
-                    let creds = session_creds(mut state)?
+                    select_profile(state.profile.clone())?
                     let config = sphygmomanometer.endpoints.cloudwatch_config(state.r#region)?
                     provide {
                         aws.crt.Native,
-                        aws.CredentialsProvider.Static(creds),
-                        aws.crt.Live.WithProvider(aws.crt.Options.from_env()),
+                        aws.crt.Live(aws.crt.Options.from_env()),
                         aws.Call.Live(config),
                         aws.Call.Retry.Standard(aws.RetryStrategy {}),
                         aws.cloudwatch.CloudWatch.Live,
@@ -243,11 +222,11 @@ pub fn sph_list_metrics(
                     }
                 } catch {
                     e => {
-                        write_err(mut err, e.describe())
-                        return if e.kind == .Credentials { 2 } else { 1 }
+                        let shown = credential_failure(state.profile.clone(), e)
+                        write_err(mut err, shown.describe())
+                        return if shown.kind == .Credentials { 2 } else { 1 }
                     },
                 }
-                persist_session(handle, state)
                 write_str(std.json.encode(result), mut out, mut written)
                 0
             },
@@ -275,17 +254,16 @@ pub fn sph_get_metric_data(
             return 1
         },
     }
-    provide { std.sys.Host } {
+    provide { std.sys.Host, ProfileEnv } {
         match std.hot.try_with_box<Session, Session>(handle, |s: Session| -> Session { clone_session(s) }) {
             .Some(state) => {
                 let now = aws.Timestamp.from_time(std.sys.Clock.wall())
                 let result = try {
-                    let creds = session_creds(mut state)?
+                    select_profile(state.profile.clone())?
                     let config = sphygmomanometer.endpoints.cloudwatch_config(state.r#region)?
                     provide {
                         aws.crt.Native,
-                        aws.CredentialsProvider.Static(creds),
-                        aws.crt.Live.WithProvider(aws.crt.Options.from_env()),
+                        aws.crt.Live(aws.crt.Options.from_env()),
                         aws.Call.Live(config),
                         aws.Call.Retry.Standard(aws.RetryStrategy {}),
                         aws.cloudwatch.CloudWatch.Live,
@@ -294,11 +272,11 @@ pub fn sph_get_metric_data(
                     }
                 } catch {
                     e => {
-                        write_err(mut err, e.describe())
-                        return if e.kind == .Credentials { 2 } else { 1 }
+                        let shown = credential_failure(state.profile.clone(), e)
+                        write_err(mut err, shown.describe())
+                        return if shown.kind == .Credentials { 2 } else { 1 }
                     },
                 }
-                persist_session(handle, state)
                 write_str(std.json.encode(result), mut out, mut written)
                 0
             },
@@ -317,16 +295,15 @@ pub fn sph_list_dashboards(
 ) -> i32 {
     written = 0
     let _ = req_ptr
-    provide { std.sys.Host } {
+    provide { std.sys.Host, ProfileEnv } {
         match std.hot.try_with_box<Session, Session>(handle, |s: Session| -> Session { clone_session(s) }) {
             .Some(state) => {
                 let result = try {
-                    let creds = session_creds(mut state)?
+                    select_profile(state.profile.clone())?
                     let config = sphygmomanometer.endpoints.cloudwatch_config(state.r#region)?
                     provide {
                         aws.crt.Native,
-                        aws.CredentialsProvider.Static(creds),
-                        aws.crt.Live.WithProvider(aws.crt.Options.from_env()),
+                        aws.crt.Live(aws.crt.Options.from_env()),
                         aws.Call.Live(config),
                         aws.Call.Retry.Standard(aws.RetryStrategy {}),
                         aws.cloudwatch.CloudWatch.Live,
@@ -335,11 +312,11 @@ pub fn sph_list_dashboards(
                     }
                 } catch {
                     e => {
-                        write_err(mut err, e.describe())
-                        return if e.kind == .Credentials { 2 } else { 1 }
+                        let shown = credential_failure(state.profile.clone(), e)
+                        write_err(mut err, shown.describe())
+                        return if shown.kind == .Credentials { 2 } else { 1 }
                     },
                 }
-                persist_session(handle, state)
                 write_str(std.json.encode(result), mut out, mut written)
                 0
             },
@@ -367,16 +344,15 @@ pub fn sph_get_dashboard(
             return 1
         },
     }
-    provide { std.sys.Host } {
+    provide { std.sys.Host, ProfileEnv } {
         match std.hot.try_with_box<Session, Session>(handle, |s: Session| -> Session { clone_session(s) }) {
             .Some(state) => {
                 let result = try {
-                    let creds = session_creds(mut state)?
+                    select_profile(state.profile.clone())?
                     let config = sphygmomanometer.endpoints.cloudwatch_config(state.r#region)?
                     provide {
                         aws.crt.Native,
-                        aws.CredentialsProvider.Static(creds),
-                        aws.crt.Live.WithProvider(aws.crt.Options.from_env()),
+                        aws.crt.Live(aws.crt.Options.from_env()),
                         aws.Call.Live(config),
                         aws.Call.Retry.Standard(aws.RetryStrategy {}),
                         aws.cloudwatch.CloudWatch.Live,
@@ -385,11 +361,11 @@ pub fn sph_get_dashboard(
                     }
                 } catch {
                     e => {
-                        write_err(mut err, e.describe())
-                        return if e.kind == .Credentials { 2 } else { 1 }
+                        let shown = credential_failure(state.profile.clone(), e)
+                        write_err(mut err, shown.describe())
+                        return if shown.kind == .Credentials { 2 } else { 1 }
                     },
                 }
-                persist_session(handle, state)
                 write_str(std.json.encode(result), mut out, mut written)
                 0
             },
