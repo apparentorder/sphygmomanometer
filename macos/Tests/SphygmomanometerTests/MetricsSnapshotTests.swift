@@ -55,6 +55,34 @@ final class MetricsSnapshotTests: XCTestCase {
         XCTAssertGreaterThan(inkPixels(in: image, x: 240, width: 1040), 800, "dashboard panels rendered without traces or labels")
     }
 
+    func testWritesLegendHighlightSnapshot() async throws {
+        let model = await AppClients.snapshotModel()
+        let highlighted = try XCTUnwrap(model.series.first?.id)
+        XCTAssertGreaterThanOrEqual(model.series.count, 2)
+
+        let view = SeriesChartView(
+            series: model.series,
+            period: model.chartPeriodSeconds,
+            plotHeight: 280,
+            highlightedSeriesID: highlighted
+        )
+        .padding(16)
+        .background(InstrumentTheme.slate)
+        .frame(width: 900, height: 360)
+
+        guard let image = renderBitmap(view, size: CGSize(width: 900, height: 360)) else {
+            XCTFail("NSHostingView produced no bitmap")
+            return
+        }
+
+        let directory = snapshotDirectory()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appendingPathComponent("legend-highlight.png")
+        try writePNG(image, to: url)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertGreaterThan(inkPixels(in: image, x: 0, width: 900), 400, "highlighted chart rendered without traces or labels")
+    }
+
     private func inkPixels(in image: CGImage, x: Int, width: Int) -> Int {
         let sampleWidth = min(width, image.width - x)
         let sampleHeight = image.height

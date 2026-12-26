@@ -7,18 +7,26 @@ struct SeriesChartView: View {
     var period: Int
     var plotHeight: CGFloat? = nil
     var showsLegend: Bool = true
+    var highlightedSeriesID: String? = nil
     var onZoom: ((Date, Date) -> Void)? = nil
+    @State private var hoveredSeriesID: String?
+
+    private var activeHighlight: String? {
+        hoveredSeriesID ?? highlightedSeriesID
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ChartLines(series: series, period: period)
+            ChartLines(series: series, period: period, highlightedID: activeHighlight)
                 .equatable()
                 .chartOverlay { proxy in
                     ChartHoverLayer(series: series, proxy: proxy, onZoom: onZoom)
                 }
                 .frame(height: plotHeight)
             if showsLegend, !series.isEmpty {
-                SeriesLegendView(series: series)
+                SeriesLegendView(series: series, highlightedID: activeHighlight) { id in
+                    hoveredSeriesID = id
+                }
             }
         }
         .frame(
@@ -67,6 +75,16 @@ struct SeriesChartView: View {
         return MetricValueFormat.byteScale(for: series.flatMap { $0.datapoints.map(\.value) })
     }
 
+    nonisolated static func lineOpacity(seriesID: String, highlightedID: String?) -> Double {
+        guard let highlightedID else { return 1 }
+        return seriesID == highlightedID ? 1 : 0.2
+    }
+
+    nonisolated static func lineWidth(seriesID: String, highlightedID: String?) -> CGFloat {
+        guard let highlightedID else { return 2 }
+        return seriesID == highlightedID ? 2.5 : 1.5
+    }
+
     /// Highest value first, so the tooltip's capped list starts with the top series.
     nonisolated static func hoverRows(in series: [MetricSeries], at date: Date) -> [HoverRow] {
         series.enumerated().compactMap { index, item in
@@ -96,6 +114,7 @@ private extension View {
 private struct ChartLines: View, Equatable {
     let series: [MetricSeries]
     let period: Int
+    var highlightedID: String? = nil
 
     var body: some View {
         let scale = ChartAxisScale.make(series: series)
@@ -106,16 +125,19 @@ private struct ChartLines: View, Equatable {
         let leftBytes = SeriesChartView.byteScale(in: leftSeries.isEmpty ? series : leftSeries, unit: leftUnit)
         let rightBytes = SeriesChartView.byteScale(in: rightSeries, unit: rightUnit)
         Chart {
-            ForEach(Array(series.enumerated()), id: \.element.id) { index, item in
+            ForEach(orderedSeries, id: \.element.id) { index, item in
                 let segments = ChartGaps.segments(item.datapoints, period: period)
+                let color = InstrumentTheme.seriesColor(index)
+                    .opacity(SeriesChartView.lineOpacity(seriesID: item.id, highlightedID: highlightedID))
+                let width = SeriesChartView.lineWidth(seriesID: item.id, highlightedID: highlightedID)
                 ForEach(Array(segments.enumerated()), id: \.offset) { segmentIndex, points in
                     if points.count == 1, let point = points.first {
                         PointMark(
                             x: .value("Time", point.timestamp),
                             y: .value("Value", scale.plot(point.value, axis: item.axis))
                         )
-                        .foregroundStyle(InstrumentTheme.seriesColor(index))
-                        .symbolSize(28)
+                        .foregroundStyle(color)
+                        .symbolSize(highlightedID == item.id ? 42 : 28)
                     } else {
                         ForEach(points) { point in
                             LineMark(
@@ -123,9 +145,9 @@ private struct ChartLines: View, Equatable {
                                 y: .value("Value", scale.plot(point.value, axis: item.axis)),
                                 series: .value("Series", "\(item.id)#\(segmentIndex)")
                             )
-                            .foregroundStyle(InstrumentTheme.seriesColor(index))
+                            .foregroundStyle(color)
                             .interpolationMethod(.monotone)
-                            .lineStyle(StrokeStyle(lineWidth: 2))
+                            .lineStyle(StrokeStyle(lineWidth: width))
                         }
                     }
                 }
@@ -178,6 +200,18 @@ private struct ChartLines: View, Equatable {
                     }
                 }
             }
+        }
+    }
+
+    /// Draw the hovered series last so it stays on top of the dimmed traces.
+    private var orderedSeries: [(offset: Int, element: MetricSeries)] {
+        let items = Array(series.enumerated())
+        guard let highlightedID else { return items }
+        return items.sorted { lhs, rhs in
+            let leftHot = lhs.element.id == highlightedID
+            let rightHot = rhs.element.id == highlightedID
+            if leftHot != rightHot { return !leftHot }
+            return lhs.offset < rhs.offset
         }
     }
 }
@@ -369,27 +403,44 @@ struct HoverRow: Identifiable, Equatable {
 
 struct SeriesLegendView: View {
     let series: [MetricSeries]
+    var highlightedID: String? = nil
+    var onHover: ((String?) -> Void)? = nil
     private let maxHeight: CGFloat = 52
 
     var body: some View {
         ScrollView(.vertical, showsIndicators: series.count > 6) {
             LegendWrap(spacing: 8, lineSpacing: 4) {
                 ForEach(Array(series.enumerated()), id: \.element.id) { index, item in
+                    let emphasized = highlightedID == nil || highlightedID == item.id
                     HStack(spacing: 5) {
                         Circle()
-                            .fill(InstrumentTheme.seriesColor(index))
+                            .fill(InstrumentTheme.seriesColor(index).opacity(emphasized ? 1 : 0.35))
                             .frame(width: 7, height: 7)
                         Text(item.axis == .right ? "\(item.label) · Right" : item.label)
                             .font(InstrumentTheme.caption)
-                            .foregroundStyle(InstrumentTheme.inkMuted)
+                            .foregroundStyle(labelColor(for: item.id))
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
                     .frame(maxWidth: 180, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onHover { hovering in
+                        guard let onHover else { return }
+                        if hovering {
+                            onHover(item.id)
+                        } else if highlightedID == item.id {
+                            onHover(nil)
+                        }
+                    }
                 }
             }
         }
         .frame(maxHeight: maxHeight, alignment: .top)
+    }
+
+    private func labelColor(for id: String) -> Color {
+        guard let highlightedID else { return InstrumentTheme.inkMuted }
+        return highlightedID == id ? InstrumentTheme.ink : InstrumentTheme.inkMuted.opacity(0.4)
     }
 }
 

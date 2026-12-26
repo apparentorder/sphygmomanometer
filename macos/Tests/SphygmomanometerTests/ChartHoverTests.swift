@@ -68,4 +68,13 @@ final class ChartHoverTests: XCTestCase {
         XCTAssertEqual(rows.map(\.id), ["high", "tie-a", "tie-b", "low"])
         XCTAssertEqual(rows.map(\.colorIndex), [1, 2, 3, 0])
     }
+
+    func testLegendHighlightDimsTheOtherSeries() {
+        XCTAssertEqual(SeriesChartView.lineOpacity(seriesID: "cpu", highlightedID: nil), 1)
+        XCTAssertEqual(SeriesChartView.lineWidth(seriesID: "cpu", highlightedID: nil), 2)
+        XCTAssertEqual(SeriesChartView.lineOpacity(seriesID: "cpu", highlightedID: "cpu"), 1)
+        XCTAssertEqual(SeriesChartView.lineWidth(seriesID: "cpu", highlightedID: "cpu"), 2.5)
+        XCTAssertEqual(SeriesChartView.lineOpacity(seriesID: "mem", highlightedID: "cpu"), 0.2)
+        XCTAssertEqual(SeriesChartView.lineWidth(seriesID: "mem", highlightedID: "cpu"), 1.5)
+    }
 }

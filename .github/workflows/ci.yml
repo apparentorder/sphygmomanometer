@@ -85,6 +85,7 @@ jobs:
           path: |
             ${{ runner.temp }}/sphygmo-macos/snapshots/metrics-populated.png
             ${{ runner.temp }}/sphygmo-macos/snapshots/alb-dashboard.png
+            ${{ runner.temp }}/sphygmo-macos/snapshots/legend-highlight.png
           if-no-files-found: error
 
       - name: Upload Sphygmomanometer.app
