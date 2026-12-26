@@ -1,6 +1,6 @@
 # Sphygmomanometer
 
-Native macOS AWS CloudWatch Metrics client (v0.1 PoC).
+Native macOS AWS CloudWatch Metrics client (v0.2.0).
 
 SwiftUI frontend on macOS 15+ (Apple Silicon) with a Blood backend over
 [`blood-aws`](https://github.com/guizmaii-opensource/blood-aws) `v0.7.0`.
@@ -97,7 +97,7 @@ cd backend && blood check && blood test
 
 ## macOS app
 
-A version tag on `main`, such as `v0.1.0`, publishes a GitHub Release with
+A version tag on `main`, such as `v0.2.0`, publishes a GitHub Release with
 `Sphygmomanometer.app.zip`. Download that zip, unzip it, and open
 `Sphygmomanometer.app`. The release build is ad-hoc signed, so the first launch
 may need Open from the Finder shortcut menu.
@@ -139,7 +139,7 @@ Full CI-style macOS build (Blood cdylib + Swift + `.app`):
 ./scripts/macos-build.sh
 ```
 
-## Caveats (v0.1)
+## Caveats (v0.2)
 
 - CloudWatch Logs is deferred.
 - Blood refuses `--emit staticlib` when a dependency carries `-l`/`-L` flags (`aws.crt`).
