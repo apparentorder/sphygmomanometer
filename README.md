@@ -35,7 +35,7 @@ scripts/        install, Linux gate, macOS build, CI app fetch
   dimensions column, and, for a selected metric, its statistic and Y axis.
   Selected metrics stay pinned at the top of the list, including when the search
   filter would hide them. Each selected metric has its own statistic: average,
-  minimum, maximum, sum, p95, or p99. A metric can use the right-hand axis,
+  minimum, maximum, sum, or p99. A metric can use the right-hand axis,
   which has its own labels and scale.
   Column headers sort. The divider above the table resizes it. Escape clears the metric
   filter. Refresh sits on the same row as the cost display.

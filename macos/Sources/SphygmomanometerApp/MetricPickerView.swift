@@ -183,9 +183,7 @@ struct MetricPickerView: View {
             .buttonStyle(.plain)
             .frame(maxWidth: .infinity, alignment: .leading)
             statisticControl(metric, selection: selection)
-                .frame(width: MetricColumns.statistic, alignment: .leading)
             axisControl(metric, selection: selection)
-                .frame(width: MetricColumns.axis, alignment: .leading)
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 4)
@@ -197,8 +195,8 @@ struct MetricPickerView: View {
 
     @ViewBuilder
     private func statisticControl(_ metric: MetricDescriptor, selection: MetricSelection?) -> some View {
-        if let selection {
-            HStack(spacing: 2) {
+        HStack(spacing: 2) {
+            if let selection {
                 ForEach(Statistic.allCases, id: \.self) { statistic in
                     Button {
                         guard !snapshotLayout else { return }
@@ -215,12 +213,12 @@ struct MetricPickerView: View {
                 }
             }
         }
+        .frame(width: MetricColumns.statistic, alignment: .leading)
     }
 
-    @ViewBuilder
     private func axisControl(_ metric: MetricDescriptor, selection: MetricSelection?) -> some View {
-        if let selection {
-            HStack(spacing: 2) {
+        HStack(spacing: 2) {
+            if let selection {
                 ForEach(YAxisSide.allCases, id: \.self) { axis in
                     Button {
                         guard !snapshotLayout else { return }
@@ -241,6 +239,7 @@ struct MetricPickerView: View {
                 }
             }
         }
+        .frame(width: MetricColumns.axis, alignment: .leading)
     }
 
     @ViewBuilder
@@ -273,6 +272,6 @@ struct MetricPickerView: View {
 
 private enum MetricColumns {
     static let check: CGFloat = 28
-    static let statistic: CGFloat = 148
+    static let statistic: CGFloat = 124
     static let axis: CGFloat = 52
 }

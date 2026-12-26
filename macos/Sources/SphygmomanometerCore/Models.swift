@@ -240,7 +240,6 @@ public enum Statistic: String, Codable, Sendable, CaseIterable, Hashable {
     case minimum
     case maximum
     case sum
-    case p95
     case p99
 
     public var cloudWatchName: String {
@@ -249,7 +248,6 @@ public enum Statistic: String, Codable, Sendable, CaseIterable, Hashable {
         case .minimum: "Minimum"
         case .maximum: "Maximum"
         case .sum: "Sum"
-        case .p95: "p95"
         case .p99: "p99"
         }
     }
@@ -262,14 +260,13 @@ public enum Statistic: String, Codable, Sendable, CaseIterable, Hashable {
         case .minimum: "arrow.down.to.line"
         case .maximum: "arrow.up.to.line"
         case .sum: "sum"
-        case .average, .p95, .p99: nil
+        case .average, .p99: nil
         }
     }
 
     public var mark: String {
         switch self {
         case .average: "avg"
-        case .p95: "p95"
         case .p99: "p99"
         case .minimum, .maximum, .sum: ""
         }

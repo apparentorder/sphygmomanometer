@@ -135,7 +135,6 @@ public final class MockCloudWatchClient: CloudWatchClient, @unchecked Sendable {
         case "Sum": value * Double(max(period, 60)) / 60.0
         case "Maximum": value * 1.08
         case "Minimum": value * 0.92
-        case "p95": value * 1.04
         case "p99": value * 1.06
         default: value
         }

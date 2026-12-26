@@ -59,16 +59,16 @@ final class QueryBuildingTests: XCTestCase {
         ]
         let request = QueryBuilder.makeRequest(
             metrics: metrics,
-            statistic: .p95,
+            statistic: .p99,
             period: .s60,
             range: .last1h,
             now: now
         )
         XCTAssertEqual(request.queries.map(\.id), ["q0", "q1"])
-        XCTAssertEqual(request.queries[0].stat, "p95")
+        XCTAssertEqual(request.queries[0].stat, "p99")
         XCTAssertEqual(request.queries[0].period, 60)
         XCTAssertEqual(request.queries[1].metricName, "PulseRate")
-        XCTAssertEqual(request.queries[1].stat, "p95")
+        XCTAssertEqual(request.queries[1].stat, "p99")
 
         let mixed = QueryBuilder.makeRequest(
             metrics: metrics,

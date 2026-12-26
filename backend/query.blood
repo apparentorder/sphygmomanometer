@@ -8,7 +8,6 @@ pub enum Statistic {
     Minimum
     Maximum
     Sum
-    P95
     P99
 }
 
@@ -18,7 +17,6 @@ pub fn Statistic.wire(s: Statistic) -> str {
         .Minimum => "Minimum",
         .Maximum => "Maximum",
         .Sum => "Sum",
-        .P95 => "p95",
         .P99 => "p99",
     }
 }
@@ -29,7 +27,6 @@ pub fn Statistic.parse(text: str) -> Option<Statistic> {
         "Minimum" | "minimum" => .Some(.Minimum),
         "Maximum" | "maximum" => .Some(.Maximum),
         "Sum" | "sum" => .Some(.Sum),
-        "p95" | "P95" => .Some(.P95),
         "p99" | "P99" => .Some(.P99),
         _ => .None,
     }
