@@ -53,7 +53,7 @@ public final class MetricsViewModel {
     public var searchText: String = ""
     public var selections: [MetricSelection] = []
     public var period: Period = .auto
-    public var timeRange: TimeRange = .last1h
+    public var timeRange: TimeRange = .last1d
     public var customStart: Date
     public var customEnd: Date
     public var series: [MetricSeries] = []
@@ -93,7 +93,7 @@ public final class MetricsViewModel {
         self.clock = clock
         self.session = session
         self.customEnd = clock.now
-        self.customStart = clock.now.addingTimeInterval(-60 * 60)
+        self.customStart = clock.now.addingTimeInterval(-24 * 60 * 60)
     }
 
     private func rebuildSearchIndex() {
@@ -441,7 +441,7 @@ public final class MetricsViewModel {
             selections[last].axis = .right
         }
         period = .auto
-        timeRange = .last1h
+        timeRange = .last1d
         await refreshChart()
     }
 
@@ -580,7 +580,7 @@ public final class MetricsViewModel {
     public func prepareDashboardSnapshot() async {
         await bootstrap()
         period = .auto
-        timeRange = .last1h
+        timeRange = .last1d
         await openDashboard("alb")
     }
 

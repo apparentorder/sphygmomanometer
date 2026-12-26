@@ -57,16 +57,17 @@ scripts/        install, Linux gate, macOS build, CI app fetch
   Each dashboard row is clickable across the full line. Click a panel to show only
   that panel; **All panels** returns to the grid. No dashboard editor.
   CloudFront publishes its metrics in the partition's primary region, `us-east-1` on commercial AWS. The CloudFront dashboard, and CloudFront panels on the service overview, query that region even when another region is selected.
-- **Range:** 1h, 3h, 6h, 12h, 1d, 3d, 1w, 4w, 3mo, and 6mo. `3mo` and `6mo` are
-  90 and 180 days. Periods rise when CloudWatch no longer keeps the finer points:
-  5 minutes after 15 days, 1 hour after 63 days.
+- **Range:** 1h, 3h, 6h, 12h, 1d, 3d, 1w, 4w, 3mo, and 6mo. The default is 1d.
+  `3mo` and `6mo` are 90 and 180 days. Periods rise when CloudWatch no longer
+  keeps the finer points: 5 minutes after 15 days, 1 hour after 63 days.
   Drag horizontally across a chart to zoom into that time span. The range becomes
   Custom, and a range chip returns to a preset window. A drag shorter than one
   minute is ignored.
 - **Cost:** the query bar shows a GetMetricData list-price estimate
   ($0.01 per 1,000 metrics requested) for the last refresh and for the session.
-  GetMetricData is always billed. Auto-refresh sits under the cost display
-  on the right of the query bar and defaults to every 5 minutes. Its single-click chips are Off, 10 sec,
+  GetMetricData is always billed. Period sits on the same row as the cost
+  display and Refresh. Range sits on the same row as auto-refresh, which
+  defaults to every 5 minutes. Its single-click chips are Off, 10 sec,
   30 sec, 1 min, 5 min, or 15 min. It requests only the metrics on screen and
   pauses while the window is inactive. A manual Refresh still reloads the full
   view. Shorter intervals issue more GetMetricData requests.

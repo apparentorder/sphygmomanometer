@@ -17,47 +17,13 @@ struct ChartPaneView: View {
     }
 
     private var queryBar: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 16) {
-                rangeControls
-                Spacer(minLength: 12)
-                refreshControls
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Spacer()
-                    refreshControls
-                }
-                rangeControls
-            }
-        }
-        .font(InstrumentTheme.body)
-        .foregroundStyle(InstrumentTheme.ink)
-    }
-
-    private var rangeControls: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            PeriodPicker(model: model, snapshotLayout: snapshotLayout) {
-                Task { await model.refreshChart() }
-            }
-            TimeRangePicker(model: model, snapshotLayout: snapshotLayout) {
-                Task { await model.refreshChart() }
-            }
-        }
-    }
-
-    private var refreshControls: some View {
-        VStack(alignment: .trailing, spacing: 6) {
-            HStack(alignment: .center, spacing: 12) {
-                if model.isRefreshingChart {
-                    ProgressView()
-                        .controlSize(.small)
-                }
-                CostBadge(model: model)
-                refreshButton
-            }
-            RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
-        }
+        QueryBar(
+            model: model,
+            snapshotLayout: snapshotLayout,
+            isRefreshing: model.isRefreshingChart,
+            onChange: { Task { await model.refreshChart() } },
+            onRefresh: { Task { await model.refreshChart() } }
+        )
     }
 
     @ViewBuilder
@@ -128,26 +94,6 @@ struct ChartPaneView: View {
 
     static func formatY(_ value: Double, unit: String? = nil, byteScale: Double = 1) -> String {
         MetricValueFormat.string(value, unit: unit, byteScale: byteScale)
-    }
-
-    @ViewBuilder
-    private var refreshButton: some View {
-        if snapshotLayout {
-            Text("Refresh")
-                .font(InstrumentTheme.body)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(InstrumentTheme.accent)
-                .foregroundStyle(InstrumentTheme.slate)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-        } else {
-            Button("Refresh") {
-                Task { await model.refreshChart() }
-            }
-            .keyboardShortcut("r", modifiers: [.command])
-            .buttonStyle(.borderedProminent)
-            .tint(InstrumentTheme.accent)
-        }
     }
 
 }

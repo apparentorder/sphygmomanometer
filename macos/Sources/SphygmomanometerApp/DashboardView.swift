@@ -26,30 +26,13 @@ struct DashboardView: View {
     }
 
     private var queryBar: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 12) {
-                Spacer()
-                VStack(alignment: .trailing, spacing: 6) {
-                    HStack(alignment: .center, spacing: 12) {
-                        if model.isRefreshingDashboard {
-                            ProgressView()
-                                .controlSize(.small)
-                        }
-                        CostBadge(model: model)
-                        refreshButton
-                    }
-                    RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
-                }
-            }
-            PeriodPicker(model: model, snapshotLayout: snapshotLayout) {
-                Task { await model.refreshDashboard() }
-            }
-            TimeRangePicker(model: model, snapshotLayout: snapshotLayout) {
-                Task { await model.refreshDashboard() }
-            }
-        }
-        .font(InstrumentTheme.body)
-        .foregroundStyle(InstrumentTheme.ink)
+        QueryBar(
+            model: model,
+            snapshotLayout: snapshotLayout,
+            isRefreshing: model.isRefreshingDashboard,
+            onChange: { Task { await model.refreshDashboard() } },
+            onRefresh: { Task { await model.refreshDashboard() } }
+        )
     }
 
     @ViewBuilder
@@ -185,39 +168,6 @@ struct DashboardView: View {
             } else {
                 card
             }
-        }
-    }
-
-    @ViewBuilder
-    private var refreshButton: some View {
-        if snapshotLayout {
-            Text("Refresh")
-                .font(InstrumentTheme.body)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(InstrumentTheme.accent)
-                .foregroundStyle(InstrumentTheme.slate)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-        } else {
-            Button("Refresh") {
-                Task { await model.refreshDashboard() }
-            }
-            .keyboardShortcut("r", modifiers: [.command])
-            .buttonStyle(.borderedProminent)
-            .tint(InstrumentTheme.accent)
-        }
-    }
-
-    private func snapshotControl(_ label: String, _ value: String) -> some View {
-        HStack(spacing: 6) {
-            Text(label)
-                .foregroundStyle(InstrumentTheme.inkMuted)
-            Text(value)
-                .foregroundStyle(InstrumentTheme.ink)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(InstrumentTheme.slate)
-                .overlay(RoundedRectangle(cornerRadius: 4).stroke(InstrumentTheme.hairline, lineWidth: 1))
         }
     }
 

@@ -19,6 +19,7 @@ final class ViewModelTests: XCTestCase {
         await model.bootstrap()
         XCTAssertEqual(model.selectedProfileName, "clinic-ops")
         XCTAssertEqual(model.selectedRegionId, "us-east-1")
+        XCTAssertEqual(model.timeRange, .last1d)
         XCTAssertEqual(model.catalogState, .loaded)
         XCTAssertFalse(model.metrics.isEmpty)
         XCTAssertTrue(model.regions.contains { $0.id.hasPrefix("eusc-") })
