@@ -35,14 +35,6 @@ public enum FixtureStore {
             .appendingPathComponent(name)
         if FileManager.default.fileExists(atPath: besideSource.path) { return besideSource }
 
-        let source = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("Fixtures")
-            .appendingPathComponent(name)
-        if FileManager.default.fileExists(atPath: source.path) { return source }
-
         let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
             .appendingPathComponent("Fixtures")
             .appendingPathComponent(name)

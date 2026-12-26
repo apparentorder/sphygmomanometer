@@ -59,6 +59,17 @@ test "GetMetricData JSON response encodes multi-series for the chart" {
     assert round_trip_json(text).contains("1.25")
 }
 
+test "ApiError JSON is the FFI failure shape" {
+    let text = std.json.encode(sphygmomanometer.api.ApiError {
+        code: "NoCredentials",
+        message: "profile work has no usable credentials",
+        kind: .Some("credentials"),
+        retryable: false,
+    })
+    assert text.contains("\"kind\":\"credentials\"")
+    assert text.contains("NoCredentials")
+}
+
 test "sph_list_regions export fills an out buffer" {
     let buf: Vec<u8> = Vec.filled(4096, 0u8)
     let err: Vec<u8> = Vec.filled(128, 0u8)

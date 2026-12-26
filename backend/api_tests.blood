@@ -67,15 +67,15 @@ priv const GMD_JSON: str = """
 }
 """
 
-test "list_metrics_json applies client-side query filter" {
+test "list_metrics_json returns every listed metric" {
     provide {
         Scripted([ok(LIST_JSON)]),
         aws.cloudwatch.CloudWatch.Live,
     } {
-        let out = list_metrics_json(ListMetricsJsonRequest { query: .Some("lambda") })?
-        assert out.metrics.len() == 1
-        assert out.metrics[0].r#namespace == "AWS/Lambda"
-        assert out.metrics[0].metric_name == "Errors"
+        let out = list_metrics_json(ListMetricsJsonRequest {})?
+        assert out.metrics.len() == 2
+        assert out.metrics[0].r#namespace == "AWS/EC2"
+        assert out.metrics[1].metric_name == "Errors"
     }
 }
 

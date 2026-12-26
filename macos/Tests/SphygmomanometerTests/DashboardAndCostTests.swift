@@ -239,7 +239,7 @@ private final class RegionRecordingClient: CloudWatchClient, @unchecked Sendable
     }
 
     func listProfiles() async throws -> [AwsProfile] { try await inner.listProfiles() }
-    func listRegions() -> [AwsRegion] { inner.listRegions() }
+    func listRegions() async -> [AwsRegion] { await inner.listRegions() }
     func listMetrics(filter: MetricFilter) async throws -> [MetricDescriptor] {
         try await inner.listMetrics(filter: filter)
     }

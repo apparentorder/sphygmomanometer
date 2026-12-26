@@ -4,7 +4,7 @@
 namespace sphygmomanometer.cloudwatch
 
 /// Cap on ListMetrics / ListDashboards pages so a runaway token cannot loop forever.
-pub const MAX_LIST_PAGES: u64 = 50
+pub const MAX_LIST_PAGES: u64 = 200
 
 /// Cap on GetMetricData pages for the same reason.
 pub const MAX_METRIC_DATA_PAGES: u64 = 20

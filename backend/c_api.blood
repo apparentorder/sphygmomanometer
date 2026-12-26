@@ -1,9 +1,5 @@
-/// C ABI for blood-swift: JSON request/response strings across FFI.
+/// C ABI: JSON request/response strings across FFI.
 namespace sphygmomanometer.c_api
-
-extern service ProfileEnv {
-    fn set_profile(name: [u8]) -> i32 = "sphygmo_set_profile"
-}
 
 priv fn write_err(mut err: [u8], msg: str) {
     let bytes = std.bytes.of_str(msg)
@@ -14,6 +10,16 @@ priv fn write_err(mut err: [u8], msg: str) {
         i += 1
     }
     if err.len() > 0 { err[n] = 0 }
+}
+
+priv fn write_api_err(mut err: [u8], e: sphygmomanometer.api.ApiError) {
+    write_err(mut err, std.json.encode(e))
+}
+
+priv fn write_aws_err(mut err: [u8], profile: str, e: aws.Error) -> i32 {
+    let shown = credential_failure(profile, e)
+    write_api_err(mut err, sphygmomanometer.api.ApiError.from_aws(shown))
+    if shown.kind == .Credentials { 2 } else { 1 }
 }
 
 priv fn write_out(src: [u8], mut out: [u8], mut written: u64) {
@@ -39,23 +45,14 @@ priv fn utf8_in(ptr: [u8]) -> Result<str, str> {
 priv struct Session {
     profile: str
     r#region: str
+    runtime: u64
 }
 
 priv fn clone_session(s: Session) -> Session {
     Session {
         profile: s.profile.clone(),
         r#region: s.r#region.clone(),
-    }
-}
-
-/// The CRT chain reads the profile from `AWS_PROFILE`.
-priv fn select_profile(profile: str) -> () needs { ProfileEnv } fails { aws.Error } {
-    if ProfileEnv.set_profile(std.bytes.of_str(profile).view_of()) != 0 {
-        fail aws.Error {
-            kind: .Credentials,
-            code: "NoCredentials",
-            message: "could not select profile `${profile}`",
-        }
+        runtime: s.runtime,
     }
 }
 
@@ -78,12 +75,18 @@ priv fn credential_failure(profile: str, e: aws.Error) -> aws.Error {
     e.clone()
 }
 
+priv fn runtime_options(profile: str, runtime: u64) -> aws.crt.Options needs { std.sys.Env } {
+    let options = aws.crt.Options.from_env()
+    options.profile = profile.clone()
+    options.held_runtime = runtime
+    options
+}
+
 /// Resolves credentials already available for the profile. Starting an SSO session is left to the user.
-priv fn resolve_profile(profile: str) -> () needs { ProfileEnv, aws.crt.Native, std.sys.Env, std.sys.Clock, std.sys.Poll } fails { aws.Error } {
-    select_profile(profile.clone())?
+priv fn resolve_profile(profile: str, runtime: u64) -> () needs { aws.crt.Native, std.sys.Env, std.sys.Clock, std.sys.Poll } fails { aws.Error } {
     try {
         provide {
-            aws.crt.Live(aws.crt.Options.from_env()),
+            aws.crt.Live(runtime_options(profile.clone(), runtime)),
         } {
             let _ = aws.CredentialsProvider.credentials()?
         }
@@ -99,7 +102,7 @@ pub fn sph_list_profiles(mut out: [u8], mut written: u64, mut err: [u8]) -> i32 
     provide { std.sys.Host } {
         let profiles = try { sphygmomanometer.profiles.load_profiles()? } catch {
             e => {
-                write_err(mut err, e.describe())
+                write_api_err(mut err, sphygmomanometer.api.ApiError.from_aws(e))
                 return 1
             },
         }
@@ -117,8 +120,7 @@ pub fn sph_list_regions(mut out: [u8], mut written: u64, mut err: [u8]) -> i32 {
     0
 }
 
-/// Opens a session handle for a profile + region.
-/// Credentials come from the CRT chain for that profile.
+/// Opens a session that keeps a CRT runtime for this profile and region.
 @export("sph_session_open")
 pub fn sph_session_open(
     profile_ptr: [u8],
@@ -129,59 +131,103 @@ pub fn sph_session_open(
     out_handle = 0
     let profile = match utf8_in(profile_ptr) {
         .Ok(s) => s,
-        .Err(m) => { write_err(mut err, m); return 1 },
+        .Err(m) => {
+            write_api_err(mut err, sphygmomanometer.api.ApiError { code: "BadInput", message: m, kind: .Some("config") })
+            return 1
+        },
     }
     let region_name = match utf8_in(region_ptr) {
         .Ok(s) => s,
-        .Err(m) => { write_err(mut err, m); return 1 },
+        .Err(m) => {
+            write_api_err(mut err, sphygmomanometer.api.ApiError { code: "BadInput", message: m, kind: .Some("config") })
+            return 1
+        },
     }
     if profile.is_empty() || region_name.is_empty() {
-        write_err(mut err, "profile and region are required")
+        write_api_err(mut err, sphygmomanometer.api.ApiError {
+            code: "BadInput",
+            message: "profile and region are required",
+            kind: .Some("config"),
+        })
         return 1
     }
     if !aws.region_ok(region_name) {
-        write_err(mut err, "`${region_name}` is not a region name")
+        write_api_err(mut err, sphygmomanometer.api.ApiError {
+            code: "InvalidRegion",
+            message: "`${region_name}` is not a region name",
+            kind: .Some("config"),
+        })
         return 1
     }
-    provide { std.sys.Host, ProfileEnv, aws.crt.Native } {
+    provide { std.sys.Host, aws.crt.Native } {
+        let runtime = try { aws.crt.hold(runtime_options(profile.clone(), 0))? } catch {
+            e => return write_aws_err(mut err, profile.clone(), e),
+        }
         try {
-            resolve_profile(profile.clone())?
+            resolve_profile(profile.clone(), runtime)?
         } catch {
             e => {
-                write_err(mut err, e.describe())
+                aws.crt.release(runtime)
+                write_api_err(mut err, sphygmomanometer.api.ApiError.from_aws(e))
                 return 2
             },
         }
         let state = Session {
             profile: profile.clone(),
             r#region: region_name.clone(),
+            runtime: runtime,
         }
         match std.hot.try_box_new_shared<Session>(state) {
             .Ok(h) => { out_handle = h; 0 },
-            .Err(_) => { write_err(mut err, "session table full"); 1 },
+            .Err(_) => {
+                aws.crt.release(runtime)
+                write_api_err(mut err, sphygmomanometer.api.ApiError {
+                    code: "SessionTableFull",
+                    message: "session table full",
+                    kind: .Some("config"),
+                })
+                1
+            },
         }
     }
 }
 
 @export("sph_session_close")
 pub fn sph_session_close(handle: u64) {
-    let _ = std.hot.try_box_into_inner<Session>(handle)
+    match std.hot.try_box_into_inner<Session>(handle) {
+        .Some(state) => {
+            provide { aws.crt.Native } {
+                aws.crt.release(state.runtime)
+            }
+        },
+        .None => {},
+    }
 }
 
 /// Refresh credentials for a session by resolving the profile again.
 @export("sph_session_refresh")
 pub fn sph_session_refresh(handle: u64, mut err: [u8]) -> i32 {
-    provide { std.sys.Host, ProfileEnv, aws.crt.Native } {
+    provide { std.sys.Host, aws.crt.Native } {
         match std.hot.try_with_box<Session, Session>(handle, |s: Session| -> Session { clone_session(s) }) {
             .Some(state) => {
                 try {
-                    resolve_profile(state.profile.clone())?
+                    resolve_profile(state.profile.clone(), state.runtime)?
                     0
                 } catch {
-                    e => { write_err(mut err, e.describe()); 2 },
+                    e => {
+                        write_api_err(mut err, sphygmomanometer.api.ApiError.from_aws(e))
+                        2
+                    },
                 }
             },
-            .None => { write_err(mut err, "bad session handle"); 1 },
+            .None => {
+                write_api_err(mut err, sphygmomanometer.api.ApiError {
+                    code: "BadSession",
+                    message: "bad session handle",
+                    kind: .Some("config"),
+                })
+                1
+            },
         }
     }
 }
@@ -197,23 +243,28 @@ pub fn sph_list_metrics(
     written = 0
     let req_text = match utf8_in(req_ptr) {
         .Ok(s) => s,
-        .Err(m) => { write_err(mut err, m); return 1 },
-    }
-    let req = try { std.json.decode<sphygmomanometer.api.ListMetricsJsonRequest>(req_text)? } catch {
-        std.json.Bad { .. } => {
-            write_err(mut err, "list_metrics request JSON was malformed")
+        .Err(m) => {
+            write_api_err(mut err, sphygmomanometer.api.ApiError { code: "BadInput", message: m, kind: .Some("config") })
             return 1
         },
     }
-    provide { std.sys.Host, ProfileEnv } {
+    let req = try { std.json.decode<sphygmomanometer.api.ListMetricsJsonRequest>(req_text)? } catch {
+        std.json.Bad { .. } => {
+            write_api_err(mut err, sphygmomanometer.api.ApiError {
+                code: "BadInput",
+                message: "list_metrics request JSON was malformed",
+                kind: .Some("config"),
+            })
+            return 1
+        },
+    }
+    provide { std.sys.Host, aws.crt.Native } {
         match std.hot.try_with_box<Session, Session>(handle, |s: Session| -> Session { clone_session(s) }) {
             .Some(state) => {
                 let result = try {
-                    select_profile(state.profile.clone())?
                     let config = sphygmomanometer.endpoints.cloudwatch_config(state.r#region)?
                     provide {
-                        aws.crt.Native,
-                        aws.crt.Live(aws.crt.Options.from_env()),
+                        aws.crt.Live(runtime_options(state.profile.clone(), state.runtime)),
                         aws.Call.Live(config),
                         aws.Call.Retry.Standard(aws.RetryStrategy {}),
                         aws.cloudwatch.CloudWatch.Live,
@@ -221,16 +272,19 @@ pub fn sph_list_metrics(
                         sphygmomanometer.api.list_metrics_json(req)?
                     }
                 } catch {
-                    e => {
-                        let shown = credential_failure(state.profile.clone(), e)
-                        write_err(mut err, shown.describe())
-                        return if shown.kind == .Credentials { 2 } else { 1 }
-                    },
+                    e => return write_aws_err(mut err, state.profile.clone(), e),
                 }
                 write_str(std.json.encode(result), mut out, mut written)
                 0
             },
-            .None => { write_err(mut err, "bad session handle"); 1 },
+            .None => {
+                write_api_err(mut err, sphygmomanometer.api.ApiError {
+                    code: "BadSession",
+                    message: "bad session handle",
+                    kind: .Some("config"),
+                })
+                1
+            },
         }
     }
 }
@@ -246,24 +300,29 @@ pub fn sph_get_metric_data(
     written = 0
     let req_text = match utf8_in(req_ptr) {
         .Ok(s) => s,
-        .Err(m) => { write_err(mut err, m); return 1 },
-    }
-    let req = try { std.json.decode<sphygmomanometer.api.GetMetricDataJsonRequest>(req_text)? } catch {
-        std.json.Bad { .. } => {
-            write_err(mut err, "get_metric_data request JSON was malformed")
+        .Err(m) => {
+            write_api_err(mut err, sphygmomanometer.api.ApiError { code: "BadInput", message: m, kind: .Some("config") })
             return 1
         },
     }
-    provide { std.sys.Host, ProfileEnv } {
+    let req = try { std.json.decode<sphygmomanometer.api.GetMetricDataJsonRequest>(req_text)? } catch {
+        std.json.Bad { .. } => {
+            write_api_err(mut err, sphygmomanometer.api.ApiError {
+                code: "BadInput",
+                message: "get_metric_data request JSON was malformed",
+                kind: .Some("config"),
+            })
+            return 1
+        },
+    }
+    provide { std.sys.Host, aws.crt.Native } {
         match std.hot.try_with_box<Session, Session>(handle, |s: Session| -> Session { clone_session(s) }) {
             .Some(state) => {
                 let now = aws.Timestamp.from_time(std.sys.Clock.wall())
                 let result = try {
-                    select_profile(state.profile.clone())?
                     let config = sphygmomanometer.endpoints.cloudwatch_config(state.r#region)?
                     provide {
-                        aws.crt.Native,
-                        aws.crt.Live(aws.crt.Options.from_env()),
+                        aws.crt.Live(runtime_options(state.profile.clone(), state.runtime)),
                         aws.Call.Live(config),
                         aws.Call.Retry.Standard(aws.RetryStrategy {}),
                         aws.cloudwatch.CloudWatch.Live,
@@ -271,16 +330,19 @@ pub fn sph_get_metric_data(
                         sphygmomanometer.api.get_metric_data_json(req, now)?
                     }
                 } catch {
-                    e => {
-                        let shown = credential_failure(state.profile.clone(), e)
-                        write_err(mut err, shown.describe())
-                        return if shown.kind == .Credentials { 2 } else { 1 }
-                    },
+                    e => return write_aws_err(mut err, state.profile.clone(), e),
                 }
                 write_str(std.json.encode(result), mut out, mut written)
                 0
             },
-            .None => { write_err(mut err, "bad session handle"); 1 },
+            .None => {
+                write_api_err(mut err, sphygmomanometer.api.ApiError {
+                    code: "BadSession",
+                    message: "bad session handle",
+                    kind: .Some("config"),
+                })
+                1
+            },
         }
     }
 }
@@ -288,22 +350,18 @@ pub fn sph_get_metric_data(
 @export("sph_list_dashboards")
 pub fn sph_list_dashboards(
     handle: u64,
-    req_ptr: [u8],
     mut out: [u8],
     mut written: u64,
     mut err: [u8],
 ) -> i32 {
     written = 0
-    let _ = req_ptr
-    provide { std.sys.Host, ProfileEnv } {
+    provide { std.sys.Host, aws.crt.Native } {
         match std.hot.try_with_box<Session, Session>(handle, |s: Session| -> Session { clone_session(s) }) {
             .Some(state) => {
                 let result = try {
-                    select_profile(state.profile.clone())?
                     let config = sphygmomanometer.endpoints.cloudwatch_config(state.r#region)?
                     provide {
-                        aws.crt.Native,
-                        aws.crt.Live(aws.crt.Options.from_env()),
+                        aws.crt.Live(runtime_options(state.profile.clone(), state.runtime)),
                         aws.Call.Live(config),
                         aws.Call.Retry.Standard(aws.RetryStrategy {}),
                         aws.cloudwatch.CloudWatch.Live,
@@ -311,16 +369,19 @@ pub fn sph_list_dashboards(
                         sphygmomanometer.api.list_dashboards_json()?
                     }
                 } catch {
-                    e => {
-                        let shown = credential_failure(state.profile.clone(), e)
-                        write_err(mut err, shown.describe())
-                        return if shown.kind == .Credentials { 2 } else { 1 }
-                    },
+                    e => return write_aws_err(mut err, state.profile.clone(), e),
                 }
                 write_str(std.json.encode(result), mut out, mut written)
                 0
             },
-            .None => { write_err(mut err, "bad session handle"); 1 },
+            .None => {
+                write_api_err(mut err, sphygmomanometer.api.ApiError {
+                    code: "BadSession",
+                    message: "bad session handle",
+                    kind: .Some("config"),
+                })
+                1
+            },
         }
     }
 }
@@ -336,23 +397,28 @@ pub fn sph_get_dashboard(
     written = 0
     let req_text = match utf8_in(req_ptr) {
         .Ok(s) => s,
-        .Err(m) => { write_err(mut err, m); return 1 },
-    }
-    let req = try { std.json.decode<sphygmomanometer.api.GetDashboardJsonRequest>(req_text)? } catch {
-        std.json.Bad { .. } => {
-            write_err(mut err, "get_dashboard request JSON was malformed")
+        .Err(m) => {
+            write_api_err(mut err, sphygmomanometer.api.ApiError { code: "BadInput", message: m, kind: .Some("config") })
             return 1
         },
     }
-    provide { std.sys.Host, ProfileEnv } {
+    let req = try { std.json.decode<sphygmomanometer.api.GetDashboardJsonRequest>(req_text)? } catch {
+        std.json.Bad { .. } => {
+            write_api_err(mut err, sphygmomanometer.api.ApiError {
+                code: "BadInput",
+                message: "get_dashboard request JSON was malformed",
+                kind: .Some("config"),
+            })
+            return 1
+        },
+    }
+    provide { std.sys.Host, aws.crt.Native } {
         match std.hot.try_with_box<Session, Session>(handle, |s: Session| -> Session { clone_session(s) }) {
             .Some(state) => {
                 let result = try {
-                    select_profile(state.profile.clone())?
                     let config = sphygmomanometer.endpoints.cloudwatch_config(state.r#region)?
                     provide {
-                        aws.crt.Native,
-                        aws.crt.Live(aws.crt.Options.from_env()),
+                        aws.crt.Live(runtime_options(state.profile.clone(), state.runtime)),
                         aws.Call.Live(config),
                         aws.Call.Retry.Standard(aws.RetryStrategy {}),
                         aws.cloudwatch.CloudWatch.Live,
@@ -360,16 +426,19 @@ pub fn sph_get_dashboard(
                         sphygmomanometer.api.get_dashboard_json(req)?
                     }
                 } catch {
-                    e => {
-                        let shown = credential_failure(state.profile.clone(), e)
-                        write_err(mut err, shown.describe())
-                        return if shown.kind == .Credentials { 2 } else { 1 }
-                    },
+                    e => return write_aws_err(mut err, state.profile.clone(), e),
                 }
                 write_str(std.json.encode(result), mut out, mut written)
                 0
             },
-            .None => { write_err(mut err, "bad session handle"); 1 },
+            .None => {
+                write_api_err(mut err, sphygmomanometer.api.ApiError {
+                    code: "BadSession",
+                    message: "bad session handle",
+                    kind: .Some("config"),
+                })
+                1
+            },
         }
     }
 }

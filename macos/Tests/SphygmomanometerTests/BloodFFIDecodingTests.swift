@@ -4,9 +4,12 @@ import XCTest
 final class BloodFFIDecodingTests: XCTestCase {
     func testDecodesLiveProfileAndRegionJSON() throws {
         let profiles = try BloodFFIJSON.profiles(Data(#"""
-        [{"name":"work","region":"eu-west-1","sso":true,"credentialProcess":null}]
+        [{"name":"work","region":"eu-west-1","sso":true,"credentialProcess":"aws configure export-credentials"}]
         """#.utf8))
-        XCTAssertEqual(profiles, [AwsProfile(name: "work", region: "eu-west-1", isSSO: true)])
+        XCTAssertEqual(
+            profiles,
+            [AwsProfile(name: "work", region: "eu-west-1", isSSO: true, credentialProcess: "aws configure export-credentials")]
+        )
 
         let regions = try BloodFFIJSON.regions(Data(#"""
         [{"id":"eusc-de-east-1","partition":"aws-eusc","label":"eusc-de-east-1"}]
@@ -27,6 +30,7 @@ final class BloodFFIDecodingTests: XCTestCase {
         """#.utf8))
         XCTAssertEqual(response.series.first?.id, "q0")
         XCTAssertEqual(response.series.first?.datapoints.first?.value, 1.5)
+        XCTAssertEqual(response.series.first?.statusCode, "Complete")
     }
 
     func testEncodesMetricDataRequestForTheBloodAPI() throws {
@@ -42,13 +46,16 @@ final class BloodFFIDecodingTests: XCTestCase {
                     stat: "Average",
                     period: 60
                 ),
-            ]
+            ],
+            period: .s60,
+            preset: "1h"
         )
         let data = try BloodFFIJSON.encodeMetricData(query)
         let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         XCTAssertEqual(object?["statistic"] as? String, "Average")
         XCTAssertEqual(object?["period"] as? String, "60")
-        XCTAssertNotNil(object?["startTime"] as? String)
+        XCTAssertEqual(object?["preset"] as? String, "1h")
+        XCTAssertNil(object?["startTime"])
         let metrics = object?["metrics"] as? [[String: Any]]
         XCTAssertEqual(metrics?.first?["metricName"] as? String, "CPUUtilization")
         XCTAssertEqual(metrics?.first?["stat"] as? String, "Average")

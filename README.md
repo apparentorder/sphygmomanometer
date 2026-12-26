@@ -1,6 +1,6 @@
 # Sphygmomanometer
 
-Native macOS AWS CloudWatch Metrics client (v0.1 PoC).
+Native macOS AWS CloudWatch Metrics client (v0.2.0).
 
 SwiftUI frontend on macOS 15+ (Apple Silicon) with a Blood backend over
 [`blood-aws`](https://github.com/guizmaii-opensource/blood-aws) `v0.7.0`.
@@ -25,9 +25,11 @@ scripts/        install, Linux gate, macOS build, CI app fetch
 - **Profiles:** `~/.aws/config` parsing for the profile picker. The selected profile's
   credentials are read from the files and caches already on the machine, including an
   SSO session the user has already started. The app does not start that session.
-- **FFI:** `backend/schema.binding` + `c_api.blood` expose JSON string APIs for
-  `blood-swift` (`sph_list_profiles`, `sph_list_regions`, session open/refresh/close,
+- **FFI:** `c_api.blood` exposes JSON string APIs over a C slice ABI
+  (`sph_list_profiles`, `sph_list_regions`, session open/refresh/close,
   `sph_list_metrics`, `sph_get_metric_data`, `sph_list_dashboards`, `sph_get_dashboard`).
+  `schema.binding` lists those symbols for header checks. Failures return `ApiError` JSON.
+  A session keeps one CRT runtime for its profile and region.
 - **SwiftUI:** profile + region pickers, metric browser with multi-select, query bar
   (single-click period and range presets), Swift Charts multi-series graph.
   Profile, region, and dashboards stay in the left column. Metric search and selection
@@ -55,16 +57,17 @@ scripts/        install, Linux gate, macOS build, CI app fetch
   Each dashboard row is clickable across the full line. Click a panel to show only
   that panel; **All panels** returns to the grid. No dashboard editor.
   CloudFront publishes its metrics in the partition's primary region, `us-east-1` on commercial AWS. The CloudFront dashboard, and CloudFront panels on the service overview, query that region even when another region is selected.
-- **Range:** 1h, 3h, 6h, 12h, 1d, 3d, 1w, 4w, 3mo, and 6mo. `3mo` and `6mo` are
-  90 and 180 days. Periods rise when CloudWatch no longer keeps the finer points:
-  5 minutes after 15 days, 1 hour after 63 days.
+- **Range:** 1h, 3h, 6h, 12h, 1d, 3d, 1w, 4w, 3mo, and 6mo. The default is 1d.
+  `3mo` and `6mo` are 90 and 180 days. Periods rise when CloudWatch no longer
+  keeps the finer points: 5 minutes after 15 days, 1 hour after 63 days.
   Drag horizontally across a chart to zoom into that time span. The range becomes
   Custom, and a range chip returns to a preset window. A drag shorter than one
   minute is ignored.
 - **Cost:** the query bar shows a GetMetricData list-price estimate
   ($0.01 per 1,000 metrics requested) for the last refresh and for the session.
-  GetMetricData is always billed. Auto-refresh sits under the cost display
-  on the right of the query bar and defaults to every 5 minutes. Its single-click chips are Off, 10 sec,
+  GetMetricData is always billed. Period sits on the same row as the cost
+  display and Refresh. Range sits on the same row as auto-refresh, which
+  defaults to every 5 minutes. Its single-click chips are Off, 10 sec,
   30 sec, 1 min, 5 min, or 15 min. It requests only the metrics on screen and
   pauses while the window is inactive. A manual Refresh still reloads the full
   view. Shorter intervals issue more GetMetricData requests.
@@ -94,7 +97,7 @@ cd backend && blood check && blood test
 
 ## macOS app
 
-A version tag on `main`, such as `v0.1.0`, publishes a GitHub Release with
+A version tag on `main`, such as `v0.2.0`, publishes a GitHub Release with
 `Sphygmomanometer.app.zip`. Download that zip, unzip it, and open
 `Sphygmomanometer.app`. The release build is ad-hoc signed, so the first launch
 may need Open from the Finder shortcut menu.
@@ -136,7 +139,7 @@ Full CI-style macOS build (Blood cdylib + Swift + `.app`):
 ./scripts/macos-build.sh
 ```
 
-## Caveats (v0.1)
+## Caveats (v0.2)
 
 - CloudWatch Logs is deferred.
 - Blood refuses `--emit staticlib` when a dependency carries `-l`/`-L` flags (`aws.crt`).
@@ -156,10 +159,9 @@ backend/
   cloudwatch.blood          paging / merge over generated ListMetrics, GetMetricData, dashboards
   aws_cloudwatch/           generated aws.cloudwatch client (Smithy 2010-08-01)
   profiles.blood            ~/.aws/config + region catalog
-  profile_env.c             selects AWS_PROFILE for the credential chain
-  filter.blood / query.blood client-side filter + query builder
+  query.blood               GetMetricData builder (period, presets, retention)
   api.blood / c_api.blood   JSON DTOs + @export FFI
-  schema.binding            blood-swift schema
+  schema.binding            FFI symbol list
   aws/                      vendored blood-aws v0.7.0 protocol package
   aws_crt/                  vendored aws.crt v0.7.0
 macos/

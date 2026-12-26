@@ -75,6 +75,16 @@ public enum QueryBuilder {
                 period: step
             )
         }
-        return MetricDataQueryRequest(startTime: window.start, endTime: window.end, queries: queries)
+        let preset: String? = {
+            if case .custom = range { return nil }
+            return range.presetTitle
+        }()
+        return MetricDataQueryRequest(
+            startTime: window.start,
+            endTime: window.end,
+            queries: queries,
+            period: period,
+            preset: preset
+        )
     }
 }

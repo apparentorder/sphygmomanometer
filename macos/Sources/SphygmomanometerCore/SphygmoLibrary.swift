@@ -13,7 +13,7 @@ final class SphygmoLibrary: @unchecked Sendable {
     private let sessionRefreshFn: SessionRefresh
     private let listMetricsFn: SessionJSON
     private let getMetricDataFn: SessionJSON
-    private let listDashboardsFn: SessionJSON
+    private let listDashboardsFn: SessionList
     private let getDashboardFn: SessionJSON
     private let threadEnter: ThreadEnter
     private let lastTrapCode: TrapCode
@@ -61,7 +61,7 @@ final class SphygmoLibrary: @unchecked Sendable {
     func sessionOpen(profile: String, region: String) throws -> UInt64 {
         try enter()
         var handle: UInt64 = 0
-        var err = [UInt8](repeating: 0, count: 2048)
+        var err = [UInt8](repeating: 0, count: 4096)
         let profileBytes = Array(profile.utf8)
         let regionBytes = Array(region.utf8)
         let code = profileBytes.withUnsafeBufferPointer { profileBuf in
@@ -87,7 +87,7 @@ final class SphygmoLibrary: @unchecked Sendable {
 
     func sessionRefresh(_ session: UInt64, profile: String) throws {
         try enter()
-        var err = [UInt8](repeating: 0, count: 2048)
+        var err = [UInt8](repeating: 0, count: 4096)
         let code = err.withUnsafeMutableBufferPointer { errBuf in
             sessionRefreshFn(session, errBuf.baseAddress, errBuf.count)
         }
@@ -103,7 +103,10 @@ final class SphygmoLibrary: @unchecked Sendable {
     }
 
     func listDashboards(session: UInt64, profile: String) throws -> Data {
-        try callSessionJSON(listDashboardsFn, session: session, request: Data("{}".utf8), profile: profile)
+        try enter()
+        return try readBuffer(profile: profile) { out, outLen, written, err, errLen in
+            listDashboardsFn(session, out, outLen, written, err, errLen)
+        }
     }
 
     func getDashboard(session: UInt64, request: Data, profile: String) throws -> Data {
@@ -121,18 +124,12 @@ final class SphygmoLibrary: @unchecked Sendable {
         candidates.append(macOSDir.appendingPathComponent("libsphygmo.dylib").path)
         candidates.append(macOSDir.appendingPathComponent("../Frameworks/libsphygmo.dylib").path)
         candidates.append(macOSDir.appendingPathComponent("../Resources/libsphygmo.dylib").path)
-        var directory = macOSDir
-        for _ in 0..<6 {
-            candidates.append(directory.appendingPathComponent("libsphygmo.dylib").path)
-            directory.deleteLastPathComponent()
-        }
         if let resources = Bundle.main.resourceURL {
             candidates.append(resources.appendingPathComponent("libsphygmo.dylib").path)
         }
         let bundle = Bundle.main.bundleURL
         candidates.append(bundle.appendingPathComponent("Contents/MacOS/libsphygmo.dylib").path)
         candidates.append(bundle.appendingPathComponent("Contents/Frameworks/libsphygmo.dylib").path)
-        candidates.append(bundle.appendingPathComponent("Contents/Resources/libsphygmo.dylib").path)
         return candidates
             .map { URL(fileURLWithPath: $0).standardizedFileURL.path }
             .first { fm.isReadableFile(atPath: $0) }
@@ -171,7 +168,7 @@ final class SphygmoLibrary: @unchecked Sendable {
             attempts += 1
             precondition(attempts <= 8, "FFI out buffer failed to grow")
             var out = [UInt8](repeating: 0, count: capacity)
-            var err = [UInt8](repeating: 0, count: 2048)
+            var err = [UInt8](repeating: 0, count: 4096)
             var written: UInt64 = 0
             let code = out.withUnsafeMutableBufferPointer { outBuf in
                 err.withUnsafeMutableBufferPointer { errBuf in
@@ -202,10 +199,12 @@ final class SphygmoLibrary: @unchecked Sendable {
         }
         guard code != 0 else { return }
         let message = String(decoding: err.prefix { $0 != 0 }, as: UTF8.self)
-        if code == 2 {
-            throw CloudWatchClientError.credentialsExpired(profile: profile, message: message)
+        let api = try? JSONDecoder().decode(FFIApiError.self, from: Data(message.utf8))
+        let detail = api?.message ?? message
+        if code == 2 || api?.kind == "credentials" {
+            throw CloudWatchClientError.credentialsExpired(profile: profile, message: detail)
         }
-        throw CloudWatchClientError.backend(message.isEmpty ? "Blood FFI call failed (\(code))" : message)
+        throw CloudWatchClientError.backend(detail.isEmpty ? "Blood FFI call failed (\(code))" : detail)
     }
 
     private static func load<T>(_ handle: UnsafeMutableRawPointer, _ name: String) throws -> T {
@@ -229,6 +228,20 @@ private typealias SessionJSON = @convention(c) (
     UnsafeMutablePointer<UInt64>?,
     UnsafeMutablePointer<UInt8>?, Int
 ) -> Int32
+
+private typealias SessionList = @convention(c) (
+    UInt64,
+    UnsafeMutablePointer<UInt8>?, Int,
+    UnsafeMutablePointer<UInt64>?,
+    UnsafeMutablePointer<UInt8>?, Int
+) -> Int32
+
+private struct FFIApiError: Decodable {
+    var code: String
+    var message: String
+    var kind: String?
+    var retryable: Bool?
+}
 
 private typealias SessionOpen = @convention(c) (
     UnsafePointer<UInt8>?, Int,

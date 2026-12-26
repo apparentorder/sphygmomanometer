@@ -53,7 +53,7 @@ public final class MetricsViewModel {
     public var searchText: String = ""
     public var selections: [MetricSelection] = []
     public var period: Period = .auto
-    public var timeRange: TimeRange = .last1h
+    public var timeRange: TimeRange = .last1d
     public var customStart: Date
     public var customEnd: Date
     public var series: [MetricSeries] = []
@@ -93,7 +93,7 @@ public final class MetricsViewModel {
         self.clock = clock
         self.session = session
         self.customEnd = clock.now
-        self.customStart = clock.now.addingTimeInterval(-60 * 60)
+        self.customStart = clock.now.addingTimeInterval(-24 * 60 * 60)
     }
 
     private func rebuildSearchIndex() {
@@ -168,7 +168,7 @@ public final class MetricsViewModel {
         catalogState = .loading
         do {
             profiles = try await client.listProfiles()
-            regions = client.listRegions()
+            regions = await client.listRegions()
             if selectedProfileName == nil {
                 selectedProfileName = profiles.first?.name
             }
@@ -441,7 +441,7 @@ public final class MetricsViewModel {
             selections[last].axis = .right
         }
         period = .auto
-        timeRange = .last1h
+        timeRange = .last1d
         await refreshChart()
     }
 
@@ -580,7 +580,7 @@ public final class MetricsViewModel {
     public func prepareDashboardSnapshot() async {
         await bootstrap()
         period = .auto
-        timeRange = .last1h
+        timeRange = .last1d
         await openDashboard("alb")
     }
 
@@ -603,7 +603,7 @@ public final class MetricsViewModel {
     /// CloudFront metrics are stored in the partition's primary region.
     private func metricsRegion(for panel: DashboardPanel) -> String? {
         guard panel.namespace == "AWS/CloudFront" else { return nil }
-        return RegionCatalog.cloudFrontRegion(for: selectedRegionId)
+        return RegionCatalog.cloudFrontRegion(for: selectedRegion?.partition ?? .commercial)
     }
 
     private func metricRequest(for queries: [DashboardPanelQuery]) -> MetricDataQueryRequest {
@@ -619,7 +619,17 @@ public final class MetricsViewModel {
                 period: step
             )
         }
-        return MetricDataQueryRequest(startTime: window.start, endTime: window.end, queries: built)
+        let preset: String? = {
+            if case .custom = timeRange { return nil }
+            return timeRange.presetTitle
+        }()
+        return MetricDataQueryRequest(
+            startTime: window.start,
+            endTime: window.end,
+            queries: built,
+            period: period,
+            preset: preset
+        )
     }
 
     private func labeled(

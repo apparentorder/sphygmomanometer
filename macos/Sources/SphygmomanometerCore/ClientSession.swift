@@ -6,7 +6,7 @@ public final class ClientSession: @unchecked Sendable {
     private var _profileName: String
     private var _regionId: String
 
-    public init(profileName: String = "clinic-ops", regionId: String = "us-east-1") {
+    public init(profileName: String = "", regionId: String = "") {
         self._profileName = profileName
         self._regionId = regionId
     }
