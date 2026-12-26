@@ -7,6 +7,7 @@ struct MetricPickerView: View {
 
     @State private var sort = MetricTableSort.namespace
     @State private var ascending = true
+    @State private var sortOrder: [KeyPathComparator<MetricDescriptor>] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -89,106 +90,68 @@ struct MetricPickerView: View {
     private var metricTable: some View {
         let split = MetricTableRows.pinned(selected: model.selectedMetrics, matches: model.filteredMetrics)
         let rows = split.pinned + MetricTableColumns.sorted(split.rest, by: sort, ascending: ascending)
-        return VStack(spacing: 0) {
-            if rows.isEmpty {
-                metricGrid(rows: [])
-                Text("No metrics match.")
-                    .font(InstrumentTheme.caption)
-                    .foregroundStyle(InstrumentTheme.inkMuted)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(.top, 8)
-            } else {
-                ScrollView {
-                    metricGrid(rows: rows)
+        return Table(rows, sortOrder: $sortOrder) {
+            TableColumn("") { metric in
+                toggleCell(metric) {
+                    let selected = model.selection(for: metric.id) != nil
+                    Image(systemName: selected ? "checkmark.square.fill" : "square")
+                        .font(.system(size: 12))
+                        .foregroundStyle(selected ? InstrumentTheme.accent : InstrumentTheme.inkMuted)
                 }
-                .frame(maxHeight: .infinity)
             }
+            .width(MetricColumns.check)
+
+            TableColumn("Namespace", value: \.namespace) { metric in
+                metricText(metric, metric.namespace)
+            }
+
+            TableColumn("Metric", value: \.name) { metric in
+                metricText(metric, metric.name)
+            }
+
+            TableColumn("Dimensions", value: \.dimensionLabel) { metric in
+                metricText(metric, metric.dimensionLabel, mono: true)
+            }
+
+            TableColumn("Stat") { metric in
+                statisticControl(metric, selection: model.selection(for: metric.id))
+            }
+            .width(MetricColumns.statistic)
+
+            TableColumn("Axis") { metric in
+                axisControl(metric, selection: model.selection(for: metric.id))
+            }
+            .width(MetricColumns.axis)
+        }
+        .tableStyle(.inset(alternatesRowBackgrounds: false))
+        .scrollContentBackground(.hidden)
+        .background(InstrumentTheme.slateRaised)
+        .onChange(of: sortOrder) { _, newValue in
+            applySort(newValue)
         }
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(InstrumentTheme.hairline, lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 
-    private func metricGrid(rows: [MetricDescriptor]) -> some View {
-        Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
-            GridRow {
-                Color.clear
-                    .frame(width: MetricColumns.check)
-                headerButton("Namespace", sort: .namespace)
-                headerButton("Metric", sort: .name)
-                headerButton("Dimensions", sort: .dimensions)
-                Text("Stat")
-                    .font(InstrumentTheme.caption)
-                    .foregroundStyle(InstrumentTheme.inkMuted)
-                columnDivider
-                Text("Axis")
-                    .font(InstrumentTheme.caption)
-                    .foregroundStyle(InstrumentTheme.inkMuted)
-            }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 5)
-            .background(InstrumentTheme.panel)
-
-            ForEach(rows) { metric in
-                metricGridRow(metric)
-            }
+    private func applySort(_ newValue: [KeyPathComparator<MetricDescriptor>]) {
+        guard let first = newValue.first else { return }
+        if first.keyPath == \MetricDescriptor.namespace {
+            sort = .namespace
+        } else if first.keyPath == \MetricDescriptor.name {
+            sort = .name
+        } else if first.keyPath == \MetricDescriptor.dimensionLabel {
+            sort = .dimensions
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        ascending = first.order == .forward
+        // Table would otherwise reorder the pinned rows with the rest.
+        sortOrder = []
     }
 
-    private func headerButton(_ title: String, sort column: MetricTableSort) -> some View {
-        Button {
-            if sort == column {
-                ascending.toggle()
-            } else {
-                sort = column
-                ascending = true
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Text(title)
-                    .font(InstrumentTheme.caption)
-                    .foregroundStyle(sort == column ? InstrumentTheme.ink : InstrumentTheme.inkMuted)
-                    .lineLimit(1)
-                if sort == column {
-                    Image(systemName: ascending ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 8, weight: .semibold))
-                        .foregroundStyle(InstrumentTheme.inkMuted)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+    private func metricText(_ metric: MetricDescriptor, _ text: String, mono: Bool = false) -> some View {
+        let selected = model.selection(for: metric.id) != nil
+        return toggleCell(metric) {
+            cell(text, selected: selected, mono: mono)
         }
-        .buttonStyle(.plain)
-        .fixedSize(horizontal: false, vertical: true)
-        .disabled(snapshotLayout)
-    }
-
-    private func metricGridRow(_ metric: MetricDescriptor) -> some View {
-        let selection = model.selection(for: metric.id)
-        let selected = selection != nil
-        return GridRow {
-            toggleCell(metric) {
-                Image(systemName: selected ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 12))
-                    .foregroundStyle(selected ? InstrumentTheme.accent : InstrumentTheme.inkMuted)
-                    .frame(width: MetricColumns.check, alignment: .leading)
-            }
-            toggleCell(metric) {
-                cell(metric.namespace, selected: selected)
-            }
-            toggleCell(metric) {
-                cell(metric.name, selected: selected)
-            }
-            toggleCell(metric) {
-                cell(metric.dimensionLabel, selected: selected, mono: true)
-            }
-            statisticControl(metric, selection: selection)
-            columnDivider
-            axisControl(metric, selection: selection)
-        }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 4)
-        .background(selected ? InstrumentTheme.accent.opacity(0.18) : Color.clear)
         .accessibilityLabel(metric.name + (metric.dimensionSummary.isEmpty ? "" : ", \(metric.dimensionSummary)"))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .help(metric.dimensionSummary.isEmpty ? "\(metric.namespace) \(metric.name)" : "\(metric.namespace) \(metric.name) \(metric.dimensionSummary)")
@@ -253,13 +216,6 @@ struct MetricPickerView: View {
             }
         }
         .frame(minWidth: MetricColumns.axis, alignment: .leading)
-    }
-
-    private var columnDivider: some View {
-        Rectangle()
-            .fill(InstrumentTheme.hairline)
-            .frame(width: 1)
-            .padding(.vertical, 2)
     }
 
     @ViewBuilder
