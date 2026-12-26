@@ -51,8 +51,7 @@ public final class MetricsViewModel {
         didSet { rebuildSearchIndex() }
     }
     public var searchText: String = ""
-    public var selectedMetricIDs: Set<String> = []
-    public var statistic: Statistic = .average
+    public var selections: [MetricSelection] = []
     public var period: Period = .auto
     public var timeRange: TimeRange = .last1h
     public var customStart: Date
@@ -113,9 +112,12 @@ public final class MetricsViewModel {
         QueryBuilder.resolvedPeriod(period, range: timeRange, now: clock.now)
     }
 
+    public var selectedMetricIDs: Set<String> {
+        Set(selections.map(\.id))
+    }
+
     public var selectedMetrics: [MetricDescriptor] {
-        metrics.filter { selectedMetricIDs.contains($0.id) }
-            .sorted { $0.id < $1.id }
+        selections.map(\.metric)
     }
 
     public var selectedDashboard: DashboardDefinition? {
@@ -186,7 +188,7 @@ public final class MetricsViewModel {
         if let region = profiles.first(where: { $0.name == name })?.region {
             selectedRegionId = region
         }
-        selectedMetricIDs.removeAll()
+        selections.removeAll()
         series = []
         chartState = .idle
         focusedDashboardPanelID = nil
@@ -200,7 +202,7 @@ public final class MetricsViewModel {
 
     public func selectRegion(_ id: String) async {
         selectedRegionId = id
-        selectedMetricIDs.removeAll()
+        selections.removeAll()
         series = []
         chartState = .idle
         focusedDashboardPanelID = nil
@@ -319,15 +321,33 @@ public final class MetricsViewModel {
     }
 
     public func toggleMetric(_ metric: MetricDescriptor) {
-        if selectedMetricIDs.contains(metric.id) {
-            selectedMetricIDs.remove(metric.id)
+        if let index = selections.firstIndex(where: { $0.id == metric.id }) {
+            selections.remove(at: index)
         } else {
-            selectedMetricIDs.insert(metric.id)
+            selections.append(MetricSelection(metric: metric))
         }
     }
 
     public func removeMetric(_ metric: MetricDescriptor) {
-        selectedMetricIDs.remove(metric.id)
+        selections.removeAll { $0.id == metric.id }
+    }
+
+    public func setStatistic(_ statistic: Statistic, for id: String) {
+        guard let index = selections.firstIndex(where: { $0.id == id }) else { return }
+        selections[index].statistic = statistic
+    }
+
+    public func setAxis(_ axis: YAxisSide, for id: String) {
+        guard let index = selections.firstIndex(where: { $0.id == id }) else { return }
+        selections[index].axis = axis
+        let seriesID = "q\(index)"
+        if let seriesIndex = series.firstIndex(where: { $0.id == seriesID }) {
+            series[seriesIndex].axis = axis
+        }
+    }
+
+    public func selection(for id: String) -> MetricSelection? {
+        selections.first { $0.id == id }
     }
 
     public func applyCustomRange() {
@@ -349,7 +369,7 @@ public final class MetricsViewModel {
     public func makeQuery() -> MetricDataQueryRequest {
         QueryBuilder.makeRequest(
             metrics: selectedMetrics,
-            statistic: statistic,
+            statistics: selections.map(\.statistic),
             period: period,
             range: timeRange,
             now: clock.now
@@ -375,7 +395,13 @@ public final class MetricsViewModel {
             let query = makeQuery()
             recordMetricRequests(query.queries.count)
             let response = try await client.getMetricData(query: query)
-            series = MetricUnits.applying(response.series, queries: query.queries)
+            series = MetricUnits.applying(response.series, queries: query.queries).map { item in
+                var copy = item
+                if let index = query.queries.firstIndex(where: { $0.id == item.id }), index < selections.count {
+                    copy.axis = selections[index].axis
+                }
+                return copy
+            }
             chartState = series.allSatisfy(\.datapoints.isEmpty) ? .empty : .loaded
             chartEpoch += 1
             isRefreshingChart = false
@@ -408,8 +434,12 @@ public final class MetricsViewModel {
             "AWS/EC2|CPUUtilization|InstanceId=i-0f9e8d7c6b5a",
             "Sphygmo/Monitor|CuffPressure|Channel=systolic,Station=triage-1",
         ]
-        selectedMetricIDs = Set(preferred.filter { id in metrics.contains { $0.id == id } })
-        statistic = .average
+        selections = preferred.compactMap { id in
+            metrics.first { $0.id == id }.map { MetricSelection(metric: $0) }
+        }
+        if let last = selections.indices.last {
+            selections[last].axis = .right
+        }
         period = .auto
         timeRange = .last1h
         await refreshChart()

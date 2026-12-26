@@ -29,10 +29,13 @@ scripts/        install, Linux gate, macOS build, CI app fetch
   `blood-swift` (`sph_list_profiles`, `sph_list_regions`, session open/refresh/close,
   `sph_list_metrics`, `sph_get_metric_data`, `sph_list_dashboards`, `sph_get_dashboard`).
 - **SwiftUI:** profile + region pickers, metric browser with multi-select, query bar
-  (statistic, single-click period and range presets), Swift Charts multi-series graph.
+  (single-click period and range presets), Swift Charts multi-series graph.
   Profile, region, and dashboards stay in the left column. Metric search and selection
-  sit in a table under the graph. The table shows namespace, metric, and one
-  dimensions column.
+  sit in a table under the graph. The table shows namespace, metric, one
+  dimensions column, and, for a selected metric, its statistic and Y axis.
+  Selected metrics stay pinned at the top of the list, including when the search
+  filter would hide them. Each selected metric has its own statistic. A metric can
+  use the right-hand axis, which has its own labels and scale.
   Column headers sort. The divider above the table resizes it. Escape clears the metric
   filter. Refresh sits on the same row as the cost display.
   The app loads `libsphygmo` and calls CloudWatch for the selected profile and region.

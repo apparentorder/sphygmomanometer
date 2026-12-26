@@ -140,6 +140,94 @@ public struct MetricCatalogGroup: Hashable, Sendable, Identifiable {
     }
 }
 
+public enum YAxisSide: String, Codable, Sendable, Hashable, CaseIterable {
+    case left
+    case right
+
+    public var title: String {
+        switch self {
+        case .left: "Left"
+        case .right: "Right"
+        }
+    }
+}
+
+public struct MetricSelection: Hashable, Identifiable, Sendable {
+    public var metric: MetricDescriptor
+    public var statistic: Statistic
+    public var axis: YAxisSide
+
+    public var id: String { metric.id }
+
+    public init(metric: MetricDescriptor, statistic: Statistic = .average, axis: YAxisSide = .left) {
+        self.metric = metric
+        self.statistic = statistic
+        self.axis = axis
+    }
+}
+
+public enum MetricTableRows {
+    /// Selected metrics stay at the top, in selection order. The rest are the search matches that are not already selected.
+    public static func pinned(
+        selected: [MetricDescriptor],
+        matches: [MetricDescriptor]
+    ) -> (pinned: [MetricDescriptor], rest: [MetricDescriptor]) {
+        let ids = Set(selected.map(\.id))
+        return (selected, matches.filter { !ids.contains($0.id) })
+    }
+}
+
+/// Independent left and right scales. A right-hand value is mapped onto the left scale only when both sides are in use.
+public struct ChartAxisScale: Equatable, Sendable {
+    public var left: ClosedRange<Double>?
+    public var right: ClosedRange<Double>?
+
+    public var dual: Bool { left != nil && right != nil }
+    public var rightOnly: Bool { left == nil && right != nil }
+
+    public static func make(series: [MetricSeries]) -> ChartAxisScale {
+        ChartAxisScale(
+            left: domain(series.filter { $0.axis == .left }),
+            right: domain(series.filter { $0.axis == .right })
+        )
+    }
+
+    public func plot(_ value: Double, axis: YAxisSide) -> Double {
+        guard dual, axis == .right, let left, let right else { return value }
+        return Self.map(value, from: right, onto: left)
+    }
+
+    public func rightValue(plotted: Double) -> Double {
+        guard dual, let left, let right else { return plotted }
+        return Self.map(plotted, from: left, onto: right)
+    }
+
+    public func rightTicks(count: Int = 5) -> [Double] {
+        guard let right, count > 1 else { return [] }
+        let span = right.upperBound - right.lowerBound
+        return (0..<count).map { index in
+            right.lowerBound + span * Double(index) / Double(count - 1)
+        }
+    }
+
+    private static func domain(_ series: [MetricSeries]) -> ClosedRange<Double>? {
+        let values = series.flatMap { $0.datapoints.map(\.value) }
+        guard let low = values.min(), let high = values.max() else { return nil }
+        if low == high {
+            let pad = max(abs(low) * 0.1, 1)
+            return (low - pad)...(high + pad)
+        }
+        let pad = (high - low) * 0.08
+        return (low - pad)...(high + pad)
+    }
+
+    private static func map(_ value: Double, from: ClosedRange<Double>, onto: ClosedRange<Double>) -> Double {
+        let span = from.upperBound - from.lowerBound
+        let t = span == 0 ? 0.5 : (value - from.lowerBound) / span
+        return onto.lowerBound + t * (onto.upperBound - onto.lowerBound)
+    }
+}
+
 public enum Statistic: String, Codable, Sendable, CaseIterable, Hashable {
     case average
     case sum
@@ -320,12 +408,36 @@ public struct MetricSeries: Hashable, Codable, Sendable, Identifiable {
     public var label: String
     public var datapoints: [Datapoint]
     public var unit: String?
+    public var axis: YAxisSide
 
-    public init(id: String, label: String, datapoints: [Datapoint], unit: String? = nil) {
+    public init(id: String, label: String, datapoints: [Datapoint], unit: String? = nil, axis: YAxisSide = .left) {
         self.id = id
         self.label = label
         self.datapoints = datapoints
         self.unit = unit
+        self.axis = axis
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        label = try container.decode(String.self, forKey: .label)
+        datapoints = try container.decode([Datapoint].self, forKey: .datapoints)
+        unit = try container.decodeIfPresent(String.self, forKey: .unit)
+        axis = try container.decodeIfPresent(YAxisSide.self, forKey: .axis) ?? .left
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(label, forKey: .label)
+        try container.encode(datapoints, forKey: .datapoints)
+        try container.encodeIfPresent(unit, forKey: .unit)
+        try container.encode(axis, forKey: .axis)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, label, datapoints, unit, axis
     }
 }
 

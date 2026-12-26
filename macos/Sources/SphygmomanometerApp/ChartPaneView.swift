@@ -10,7 +10,6 @@ struct ChartPaneView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             queryBar
-            selectedTray
             chartBody
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -20,17 +19,6 @@ struct ChartPaneView: View {
     private var queryBar: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 12) {
-                if snapshotLayout {
-                    snapshotControl("Statistic", model.statistic.title)
-                } else {
-                    Picker("Statistic", selection: $model.statistic) {
-                        ForEach(Statistic.allCases, id: \.self) { stat in
-                            Text(stat.title).tag(stat)
-                        }
-                    }
-                    .frame(width: 140)
-                }
-
                 Spacer()
                 VStack(alignment: .trailing, spacing: 6) {
                     HStack(alignment: .center, spacing: 12) {
@@ -53,44 +41,6 @@ struct ChartPaneView: View {
         }
         .font(InstrumentTheme.body)
         .foregroundStyle(InstrumentTheme.ink)
-    }
-
-    private var selectedTray: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                if model.selectedMetrics.isEmpty {
-                    Text("No metrics selected")
-                        .font(InstrumentTheme.caption)
-                        .foregroundStyle(InstrumentTheme.inkMuted)
-                }
-                ForEach(model.selectedMetrics) { metric in
-                    HStack(spacing: 6) {
-                        Text(metric.name)
-                            .font(InstrumentTheme.caption)
-                        Text(metric.dimensionSummary)
-                            .font(InstrumentTheme.mono)
-                            .foregroundStyle(InstrumentTheme.inkMuted)
-                        Button {
-                            withAnimation(.easeInOut(duration: 0.18)) {
-                                model.removeMetric(metric)
-                            }
-                            Task { await model.refreshChart() }
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 9, weight: .bold))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(InstrumentTheme.panel)
-                    .overlay(Capsule().stroke(InstrumentTheme.accent.opacity(0.4), lineWidth: 1))
-                    .clipShape(Capsule())
-                    .foregroundStyle(InstrumentTheme.ink)
-                }
-            }
-        }
-        .frame(minHeight: 28)
     }
 
     @ViewBuilder
@@ -173,19 +123,6 @@ struct ChartPaneView: View {
             .keyboardShortcut("r", modifiers: [.command])
             .buttonStyle(.borderedProminent)
             .tint(InstrumentTheme.accent)
-        }
-    }
-
-    private func snapshotControl(_ label: String, _ value: String) -> some View {
-        HStack(spacing: 6) {
-            Text(label)
-                .foregroundStyle(InstrumentTheme.inkMuted)
-            Text(value)
-                .foregroundStyle(InstrumentTheme.ink)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(InstrumentTheme.slate)
-                .overlay(RoundedRectangle(cornerRadius: 4).stroke(InstrumentTheme.hairline, lineWidth: 1))
         }
     }
 

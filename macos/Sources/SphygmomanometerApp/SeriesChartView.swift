@@ -81,14 +81,30 @@ struct SeriesChartView: View {
 
 }
 
+private extension View {
+    @ViewBuilder
+    func chartYDomain(_ domain: ClosedRange<Double>?) -> some View {
+        if let domain {
+            chartYScale(domain: domain)
+        } else {
+            self
+        }
+    }
+}
+
 /// Line marks stay in their own view so pointer movement does not rebuild them.
 private struct ChartLines: View, Equatable {
     let series: [MetricSeries]
     let period: Int
 
     var body: some View {
-        let unit = SeriesChartView.sharedUnit(in: series)
-        let byteScale = SeriesChartView.byteScale(in: series, unit: unit)
+        let scale = ChartAxisScale.make(series: series)
+        let leftSeries = series.filter { $0.axis == .left }
+        let rightSeries = series.filter { $0.axis == .right }
+        let leftUnit = SeriesChartView.sharedUnit(in: leftSeries.isEmpty ? series : leftSeries)
+        let rightUnit = SeriesChartView.sharedUnit(in: rightSeries)
+        let leftBytes = SeriesChartView.byteScale(in: leftSeries.isEmpty ? series : leftSeries, unit: leftUnit)
+        let rightBytes = SeriesChartView.byteScale(in: rightSeries, unit: rightUnit)
         Chart {
             ForEach(Array(series.enumerated()), id: \.element.id) { index, item in
                 let segments = ChartGaps.segments(item.datapoints, period: period)
@@ -96,7 +112,7 @@ private struct ChartLines: View, Equatable {
                     if points.count == 1, let point = points.first {
                         PointMark(
                             x: .value("Time", point.timestamp),
-                            y: .value("Value", point.value)
+                            y: .value("Value", scale.plot(point.value, axis: item.axis))
                         )
                         .foregroundStyle(InstrumentTheme.seriesColor(index))
                         .symbolSize(28)
@@ -104,7 +120,7 @@ private struct ChartLines: View, Equatable {
                         ForEach(points) { point in
                             LineMark(
                                 x: .value("Time", point.timestamp),
-                                y: .value("Value", point.value),
+                                y: .value("Value", scale.plot(point.value, axis: item.axis)),
                                 series: .value("Series", "\(item.id)#\(segmentIndex)")
                             )
                             .foregroundStyle(InstrumentTheme.seriesColor(index))
@@ -116,6 +132,7 @@ private struct ChartLines: View, Equatable {
             }
         }
         .chartLegend(.hidden)
+        .chartYDomain(scale.dual ? scale.left : nil)
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 6)) { _ in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
@@ -125,14 +142,39 @@ private struct ChartLines: View, Equatable {
             }
         }
         .chartYAxis {
-            AxisMarks(position: .leading) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                    .foregroundStyle(InstrumentTheme.hairline)
-                AxisValueLabel {
-                    if let number = value.as(Double.self) {
-                        Text(ChartPaneView.formatY(number, unit: unit, byteScale: byteScale))
-                            .font(InstrumentTheme.mono)
-                            .foregroundStyle(InstrumentTheme.inkMuted)
+            if !scale.rightOnly {
+                AxisMarks(position: .leading) { value in
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                        .foregroundStyle(InstrumentTheme.hairline)
+                    AxisValueLabel {
+                        if let number = value.as(Double.self) {
+                            Text(ChartPaneView.formatY(number, unit: leftUnit, byteScale: leftBytes))
+                                .font(InstrumentTheme.mono)
+                                .foregroundStyle(InstrumentTheme.inkMuted)
+                        }
+                    }
+                }
+            }
+            if scale.dual {
+                AxisMarks(position: .trailing, values: scale.rightTicks().map { scale.plot($0, axis: .right) }) { value in
+                    AxisValueLabel {
+                        if let plotted = value.as(Double.self) {
+                            Text(ChartPaneView.formatY(scale.rightValue(plotted: plotted), unit: rightUnit, byteScale: rightBytes))
+                                .font(InstrumentTheme.mono)
+                                .foregroundStyle(InstrumentTheme.inkMuted)
+                        }
+                    }
+                }
+            } else if scale.rightOnly {
+                AxisMarks(position: .trailing) { value in
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                        .foregroundStyle(InstrumentTheme.hairline)
+                    AxisValueLabel {
+                        if let number = value.as(Double.self) {
+                            Text(ChartPaneView.formatY(number, unit: rightUnit, byteScale: rightBytes))
+                                .font(InstrumentTheme.mono)
+                                .foregroundStyle(InstrumentTheme.inkMuted)
+                        }
                     }
                 }
             }
@@ -220,7 +262,7 @@ private struct ChartHoverLayer: View {
             ForEach(Array(series.enumerated()), id: \.element.id) { index, item in
                 if let point = SeriesChartView.nearestPoint(in: item, to: date),
                    let px = proxy.position(forX: point.timestamp),
-                   let py = proxy.position(forY: point.value) {
+                   let py = proxy.position(forY: ChartAxisScale.make(series: series).plot(point.value, axis: item.axis)) {
                     Circle()
                         .fill(InstrumentTheme.seriesColor(index))
                         .frame(width: 7, height: 7)
@@ -337,7 +379,7 @@ struct SeriesLegendView: View {
                         Circle()
                             .fill(InstrumentTheme.seriesColor(index))
                             .frame(width: 7, height: 7)
-                        Text(item.label)
+                        Text(item.axis == .right ? "\(item.label) · Right" : item.label)
                             .font(InstrumentTheme.caption)
                             .foregroundStyle(InstrumentTheme.inkMuted)
                             .lineLimit(1)

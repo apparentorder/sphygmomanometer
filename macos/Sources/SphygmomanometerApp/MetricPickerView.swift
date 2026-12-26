@@ -50,8 +50,11 @@ struct MetricPickerView: View {
     }
 
     private var countLabel: String {
-        let count = filteredRows.count
-        return count == 1 ? "1 metric" : "\(count) metrics"
+        let count = model.filteredMetrics.count
+        let matches = count == 1 ? "1 metric" : "\(count) metrics"
+        let selected = model.selections.count
+        guard selected > 0 else { return matches }
+        return "\(matches) · \(selected) on panel"
     }
 
     @ViewBuilder
@@ -84,11 +87,12 @@ struct MetricPickerView: View {
     }
 
     private var metricTable: some View {
-        let rows = MetricTableColumns.sorted(filteredRows, by: sort, ascending: ascending)
+        let split = MetricTableRows.pinned(selected: model.selectedMetrics, matches: model.filteredMetrics)
+        let rest = MetricTableColumns.sorted(split.rest, by: sort, ascending: ascending)
         return VStack(spacing: 0) {
             header
                 .fixedSize(horizontal: false, vertical: true)
-            if rows.isEmpty {
+            if split.pinned.isEmpty && rest.isEmpty {
                 Text("No metrics match.")
                     .font(InstrumentTheme.caption)
                     .foregroundStyle(InstrumentTheme.inkMuted)
@@ -97,7 +101,10 @@ struct MetricPickerView: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(rows) { metric in
+                        ForEach(split.pinned) { metric in
+                            metricRow(metric)
+                        }
+                        ForEach(rest) { metric in
                             metricRow(metric)
                         }
                     }
@@ -113,11 +120,19 @@ struct MetricPickerView: View {
         HStack(spacing: 0) {
             Color.clear.frame(width: 28)
             headerButton("Namespace", sort: .namespace)
-                .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
+                .frame(minWidth: 120, maxWidth: .infinity, alignment: .leading)
             headerButton("Metric", sort: .name)
-                .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
+                .frame(minWidth: 120, maxWidth: .infinity, alignment: .leading)
             headerButton("Dimensions", sort: .dimensions)
-                .frame(minWidth: 180, maxWidth: .infinity, alignment: .leading)
+                .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
+            Text("Statistic")
+                .font(InstrumentTheme.caption)
+                .foregroundStyle(InstrumentTheme.inkMuted)
+                .frame(width: 92, alignment: .leading)
+            Text("Y axis")
+                .font(InstrumentTheme.caption)
+                .foregroundStyle(InstrumentTheme.inkMuted)
+                .frame(width: 64, alignment: .leading)
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 5)
@@ -153,32 +168,82 @@ struct MetricPickerView: View {
     }
 
     private func metricRow(_ metric: MetricDescriptor) -> some View {
-        let selected = model.selectedMetricIDs.contains(metric.id)
-        return Button {
-            model.toggleMetric(metric)
-            Task { await model.refreshChart() }
-        } label: {
-            HStack(spacing: 0) {
-                Image(systemName: selected ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 12))
-                    .foregroundStyle(selected ? InstrumentTheme.accent : InstrumentTheme.inkMuted)
-                    .frame(width: 28, alignment: .leading)
-                cell(metric.namespace, selected: selected)
-                    .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
-                cell(metric.name, selected: selected)
-                    .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
-                cell(metric.dimensionLabel, selected: selected, mono: true)
-                    .frame(minWidth: 180, maxWidth: .infinity, alignment: .leading)
+        let selection = model.selection(for: metric.id)
+        let selected = selection != nil
+        return HStack(spacing: 0) {
+            Button {
+                model.toggleMetric(metric)
+                Task { await model.refreshChart() }
+            } label: {
+                HStack(spacing: 0) {
+                    Image(systemName: selected ? "checkmark.square.fill" : "square")
+                        .font(.system(size: 12))
+                        .foregroundStyle(selected ? InstrumentTheme.accent : InstrumentTheme.inkMuted)
+                        .frame(width: 28, alignment: .leading)
+                    cell(metric.namespace, selected: selected)
+                        .frame(minWidth: 120, maxWidth: .infinity, alignment: .leading)
+                    cell(metric.name, selected: selected)
+                        .frame(minWidth: 120, maxWidth: .infinity, alignment: .leading)
+                    cell(metric.dimensionLabel, selected: selected, mono: true)
+                        .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
+                }
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 4)
-            .background(selected ? InstrumentTheme.accent.opacity(0.18) : Color.clear)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            statisticControl(metric, selection: selection)
+                .frame(width: 92, alignment: .leading)
+            axisControl(metric, selection: selection)
+                .frame(width: 64, alignment: .leading)
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .background(selected ? InstrumentTheme.accent.opacity(0.18) : Color.clear)
         .accessibilityLabel(metric.name + (metric.dimensionSummary.isEmpty ? "" : ", \(metric.dimensionSummary)"))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .help(metric.dimensionSummary.isEmpty ? "\(metric.namespace) \(metric.name)" : "\(metric.namespace) \(metric.name) \(metric.dimensionSummary)")
+    }
+
+    @ViewBuilder
+    private func statisticControl(_ metric: MetricDescriptor, selection: MetricSelection?) -> some View {
+        if let selection {
+            if snapshotLayout {
+                Text(selection.statistic.title)
+                    .font(InstrumentTheme.caption)
+                    .foregroundStyle(InstrumentTheme.ink)
+            } else {
+                Menu(selection.statistic.title) {
+                    ForEach(Statistic.allCases, id: \.self) { statistic in
+                        Button(statistic.title) {
+                            model.setStatistic(statistic, for: metric.id)
+                            Task { await model.refreshChart() }
+                        }
+                    }
+                }
+                .font(InstrumentTheme.caption)
+                .menuStyle(.borderlessButton)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func axisControl(_ metric: MetricDescriptor, selection: MetricSelection?) -> some View {
+        if let selection {
+            if snapshotLayout {
+                Text(selection.axis.title)
+                    .font(InstrumentTheme.caption)
+                    .foregroundStyle(InstrumentTheme.ink)
+            } else {
+                Menu(selection.axis.title) {
+                    ForEach(YAxisSide.allCases, id: \.self) { axis in
+                        Button(axis.title) {
+                            model.setAxis(axis, for: metric.id)
+                        }
+                    }
+                }
+                .font(InstrumentTheme.caption)
+                .menuStyle(.borderlessButton)
+            }
+        }
     }
 
     private func cell(_ text: String, selected: Bool, mono: Bool = false) -> some View {
@@ -188,9 +253,5 @@ struct MetricPickerView: View {
             .lineLimit(1)
             .truncationMode(.middle)
             .padding(.trailing, 8)
-    }
-
-    private var filteredRows: [MetricDescriptor] {
-        model.filteredMetrics
     }
 }

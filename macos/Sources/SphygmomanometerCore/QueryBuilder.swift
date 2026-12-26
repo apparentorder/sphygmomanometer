@@ -46,15 +46,32 @@ public enum QueryBuilder {
         range: TimeRange,
         now: Date
     ) -> MetricDataQueryRequest {
+        makeRequest(
+            metrics: metrics,
+            statistics: Array(repeating: statistic, count: metrics.count),
+            period: period,
+            range: range,
+            now: now
+        )
+    }
+
+    public static func makeRequest(
+        metrics: [MetricDescriptor],
+        statistics: [Statistic],
+        period: Period,
+        range: TimeRange,
+        now: Date
+    ) -> MetricDataQueryRequest {
         let window = bounds(for: range, now: now)
         let step = resolvedPeriod(period, range: range, now: now)
         let queries = metrics.enumerated().map { index, metric in
-            MetricQuery(
+            let stat = index < statistics.count ? statistics[index] : .average
+            return MetricQuery(
                 id: "q\(index)",
                 namespace: metric.namespace,
                 metricName: metric.name,
                 dimensions: metric.dimensions,
-                stat: statistic.cloudWatchName,
+                stat: stat.cloudWatchName,
                 period: step
             )
         }

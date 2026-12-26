@@ -108,18 +108,57 @@ final class ViewModelTests: XCTestCase {
         XCTAssertEqual(cpu.count, 2)
         model.toggleMetric(cpu[0])
         model.toggleMetric(cpu[1])
-        model.statistic = .maximum
+        model.setStatistic(.maximum, for: cpu[0].id)
+        model.setStatistic(.average, for: cpu[1].id)
+        model.setAxis(.right, for: cpu[1].id)
         model.period = .s60
         model.timeRange = .last1h
 
         let query = model.makeQuery()
         XCTAssertEqual(query.queries.count, 2)
         XCTAssertEqual(query.queries[0].stat, "Maximum")
+        XCTAssertEqual(query.queries[1].stat, "Average")
 
         await model.refreshChart()
         XCTAssertEqual(model.chartState, .loaded)
         XCTAssertEqual(model.series.count, 2)
         XCTAssertFalse(model.series[0].datapoints.isEmpty)
+        XCTAssertEqual(model.series[0].axis, .left)
+        XCTAssertEqual(model.series[1].axis, .right)
+    }
+
+    func testSelectedMetricsStayPinnedAheadOfSearchMatches() {
+        let selected = [
+            MetricDescriptor(namespace: "AWS/EC2", name: "CPUUtilization"),
+            MetricDescriptor(namespace: "AWS/S3", name: "BucketSizeBytes"),
+        ]
+        let matches = [
+            MetricDescriptor(namespace: "AWS/EC2", name: "NetworkIn"),
+            selected[0],
+        ]
+        let split = MetricTableRows.pinned(selected: selected, matches: matches)
+        XCTAssertEqual(split.pinned.map(\.name), ["CPUUtilization", "BucketSizeBytes"])
+        XCTAssertEqual(split.rest.map(\.name), ["NetworkIn"])
+    }
+
+    func testRightAxisMapsOntoTheLeftScale() {
+        let left = MetricSeries(
+            id: "q0",
+            label: "CPU",
+            datapoints: [Datapoint(timestamp: Date(timeIntervalSince1970: 0), value: 0), Datapoint(timestamp: Date(timeIntervalSince1970: 60), value: 100)],
+            axis: .left
+        )
+        let right = MetricSeries(
+            id: "q1",
+            label: "Bytes",
+            datapoints: [Datapoint(timestamp: Date(timeIntervalSince1970: 0), value: 0), Datapoint(timestamp: Date(timeIntervalSince1970: 60), value: 50)],
+            axis: .right
+        )
+        let scale = ChartAxisScale.make(series: [left, right])
+        XCTAssertTrue(scale.dual)
+        let plotted = scale.plot(50, axis: .right)
+        XCTAssertEqual(scale.rightValue(plotted: plotted), 50, accuracy: 0.0001)
+        XCTAssertEqual(scale.plot(100, axis: .left), 100)
     }
 
     func testSSOProfileSurfacesCredentialErrorUntilRefresh() async {
