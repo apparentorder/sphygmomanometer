@@ -54,13 +54,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           zip="${RUNNER_TEMP}/sphygmo-macos/Sphygmomanometer.app.zip"
+          notes=$'macOS 15 or later, Apple Silicon.\n\nDownload Sphygmomanometer.app.zip, unzip it, and open Sphygmomanometer.app. The app is ad-hoc signed, so the first launch may need Open from the Finder shortcut menu.\n\nAn SSO profile needs a session that is already cached. The app does not start that session.'
           gh release create "$GITHUB_REF_NAME" "$zip" \
             --title "$GITHUB_REF_NAME" \
-            --notes "$(cat <<'EOF'
-macOS 15 or later, Apple Silicon.
-
-Download Sphygmomanometer.app.zip, unzip it, and open Sphygmomanometer.app. The app is ad-hoc signed, so the first launch may need Open from the Finder shortcut menu.
-
-An SSO profile needs a session that is already cached. The app does not start that session.
-EOF
-)"
+            --notes "$notes"
