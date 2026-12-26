@@ -1,0 +1,152 @@
+/// Paging helpers over the generated CloudWatch client (`aws.cloudwatch`).
+/// blood-aws v0.7.0 does not check this package in; it is generated from the
+/// Smithy model and vendored under `backend/aws_cloudwatch`.
+namespace sphygmomanometer.cloudwatch
+
+/// Cap on ListMetrics / ListDashboards pages so a runaway token cannot loop forever.
+pub const MAX_LIST_PAGES: u64 = 50
+
+/// Cap on GetMetricData pages for the same reason.
+pub const MAX_METRIC_DATA_PAGES: u64 = 20
+
+priv fn page_limit(kind: str) -> aws.Error {
+    aws.Error {
+        kind: .Config,
+        code: "PageLimit",
+        message: "${kind} stopped after ${MAX_LIST_PAGES} pages",
+    }
+}
+
+/// Follows `NextToken` until exhausted (or `MAX_LIST_PAGES`) and concatenates every `Metrics` page.
+pub fn list_metrics_all(input: aws.cloudwatch.ListMetricsInput) -> Vec<aws.cloudwatch.Metric> needs { aws.cloudwatch.CloudWatch } fails { aws.Error } {
+    let out: Vec<aws.cloudwatch.Metric> = []
+    let pages = aws.Pages.of(input.clone())
+    let count: u64 = 0
+    loop {
+        if pages.done { break }
+        if count >= MAX_LIST_PAGES { fail page_limit("ListMetrics") }
+        let .Some(page) = aws.cloudwatch.pages.list_metrics(mut pages)? else { break }
+        count += 1
+        for m in page.metrics ?? [] {
+            out.push(m.clone())
+        }
+    }
+    out
+}
+
+/// Follows `NextToken` until exhausted (or `MAX_LIST_PAGES`) and concatenates every dashboard page.
+pub fn list_dashboards_all(input: aws.cloudwatch.ListDashboardsInput) -> Vec<aws.cloudwatch.DashboardEntry> needs { aws.cloudwatch.CloudWatch } fails { aws.Error } {
+    let out: Vec<aws.cloudwatch.DashboardEntry> = []
+    let pages = aws.Pages.of(input.clone())
+    let count: u64 = 0
+    loop {
+        if pages.done { break }
+        if count >= MAX_LIST_PAGES { fail page_limit("ListDashboards") }
+        let .Some(page) = aws.cloudwatch.pages.list_dashboards(mut pages)? else { break }
+        count += 1
+        for entry in page.dashboard_entries ?? [] {
+            out.push(entry.clone())
+        }
+    }
+    out
+}
+
+priv fn status_is(code: Option<aws.cloudwatch.StatusCode>, name: str) -> bool {
+    match code {
+        .Some(c) => c.value == name,
+        .None => false,
+    }
+}
+
+priv fn combine_metric_result(
+    existing: aws.cloudwatch.MetricDataResult,
+    incoming: aws.cloudwatch.MetricDataResult,
+) -> aws.cloudwatch.MetricDataResult {
+    let timestamps = existing.timestamps.clone() ?? []
+    for t in incoming.timestamps ?? [] {
+        timestamps.push(t)
+    }
+    let values = existing.values.clone() ?? []
+    for v in incoming.values ?? [] {
+        values.push(v)
+    }
+    let status: Option<aws.cloudwatch.StatusCode> = match incoming.status_code {
+        .Some(code) => {
+            if code.value == "PartialData" { .Some(code.clone()) }
+            else if status_is(existing.status_code.clone(), "PartialData") { existing.status_code.clone() }
+            else { .Some(code.clone()) }
+        },
+        .None => existing.status_code.clone(),
+    }
+    let id: Option<str> = match existing.id {
+        .Some(value) => .Some(value.clone()),
+        .None => incoming.id.clone(),
+    }
+    let label: Option<str> = match existing.label {
+        .Some(value) => .Some(value.clone()),
+        .None => incoming.label.clone(),
+    }
+    aws.cloudwatch.MetricDataResult {
+        id: id,
+        label: label,
+        timestamps: .Some(timestamps),
+        values: .Some(values),
+        status_code: status,
+        messages: existing.messages.clone(),
+    }
+}
+
+priv fn merge_metric_data(
+    mut into: aws.cloudwatch.GetMetricDataOutput,
+    page: aws.cloudwatch.GetMetricDataOutput,
+) {
+    let rows = into.metric_data_results.clone() ?? []
+    for incoming in page.metric_data_results ?? [] {
+        let next: Vec<aws.cloudwatch.MetricDataResult> = []
+        let merged = false
+        for existing in rows {
+            if !merged && existing.id == incoming.id {
+                next.push(combine_metric_result(existing, incoming))
+                merged = true
+            } else {
+                next.push(existing.clone())
+            }
+        }
+        if !merged { next.push(incoming.clone()) }
+        rows = next
+    }
+    into.metric_data_results = .Some(rows)
+    into.next_token = page.next_token.clone()
+    into.messages = page.messages.clone()
+}
+
+/// Follows `NextToken` and concatenates every `MetricDataResults` page.
+pub fn get_metric_data_all(input: aws.cloudwatch.GetMetricDataInput) -> aws.cloudwatch.GetMetricDataOutput needs { aws.cloudwatch.CloudWatch } fails { aws.Error } {
+    let out = aws.cloudwatch.GetMetricDataOutput {}
+    let pages = aws.Pages.of(input.clone())
+    let count: u64 = 0
+    loop {
+        if pages.done { break }
+        if count >= MAX_METRIC_DATA_PAGES {
+            fail aws.Error {
+                kind: .Config,
+                code: "PageLimit",
+                message: "GetMetricData stopped after ${MAX_METRIC_DATA_PAGES} pages",
+            }
+        }
+        let .Some(page) = aws.cloudwatch.pages.get_metric_data(mut pages)? else { break }
+        count += 1
+        for r in page.metric_data_results ?? [] {
+            if status_is(r.status_code.clone(), "InternalError") {
+                fail aws.Error {
+                    kind: .Service,
+                    code: "InternalError",
+                    message: "GetMetricData returned InternalError for `${r.id ?? ""}`",
+                }
+            }
+        }
+        merge_metric_data(mut out, page)
+    }
+    out.next_token = .None
+    out
+}

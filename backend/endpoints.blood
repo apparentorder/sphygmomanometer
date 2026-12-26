@@ -1,0 +1,42 @@
+/// CloudWatch endpoint helpers over the generated Smithy rule set.
+namespace sphygmomanometer.endpoints
+
+priv fn require_region(r#region: str) -> () fails { aws.Error } {
+    if !aws.region_ok(r#region) {
+        fail aws.Error {
+            kind: .Config,
+            code: "InvalidRegion",
+            message: "`${r#region}` is not a region name",
+        }
+    }
+}
+
+/// Classic or dual-stack CloudWatch URL for `region`.
+/// Commercial dual-stack uses `monitoring.<region>.api.aws`.
+/// EUSC CloudWatch has no dual-stack endpoint, so it stays on `monitoring.<region>.amazonaws.eu`.
+pub fn cloudwatch_url(r#region: str) -> str fails { aws.Error } {
+    require_region(r#region)?
+    let config = cloudwatch_config(r#region)?
+    aws.rules.resolve(
+        aws.cloudwatch.endpoint_rules(),
+        "ListMetrics",
+        [],
+        [
+            aws.rules.Param { name: "AWS::Region", value: aws.rules.Value.Text { value: r#region.clone() } },
+            aws.rules.Param { name: "AWS::UseDualStack", value: aws.rules.Value.Flag { value: config.use_dual_stack } },
+            aws.rules.Param { name: "AWS::UseFIPS", value: aws.rules.Value.Flag { value: false } },
+        ],
+    )?.url
+}
+
+/// Config for live CloudWatch calls. Commercial regions ask the generated rules
+/// for dual-stack; EUSC stays on the classic partition DNS suffix.
+pub fn cloudwatch_config(r#region: str) -> aws.Config fails { aws.Error } {
+    require_region(r#region)?
+    let dual = aws.rules.partition_of(r#region).name == "aws"
+    aws.Config {
+        region_name: r#region.clone(),
+        use_dual_stack: dual,
+        use_fips: false,
+    }
+}

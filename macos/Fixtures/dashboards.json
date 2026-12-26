@@ -1,0 +1,77 @@
+[
+  {
+    "name": "ward-clinic",
+    "body": {
+      "widgets": [
+        {
+          "type": "metric",
+          "x": 0,
+          "y": 0,
+          "width": 12,
+          "height": 6,
+          "properties": {
+            "title": "EC2 CPU",
+            "stat": "Average",
+            "period": 60,
+            "region": "us-east-1",
+            "metrics": [
+              ["AWS/EC2", "CPUUtilization", "InstanceId", "i-0a1b2c3d4e5f"],
+              [".", ".", ".", "i-0f9e8d7c6b5a", { "label": "standby CPU" }]
+            ]
+          }
+        },
+        {
+          "type": "metric",
+          "x": 12,
+          "y": 0,
+          "width": 12,
+          "height": 6,
+          "properties": {
+            "title": "ALB requests",
+            "stat": "Sum",
+            "metrics": [
+              ["AWS/ApplicationELB", "RequestCount", "LoadBalancer", "app/ward-alb/50dc6c495c0c9188"]
+            ]
+          }
+        },
+        {
+          "type": "text",
+          "x": 0,
+          "y": 6,
+          "width": 24,
+          "height": 2,
+          "properties": {
+            "markdown": "Clinic ward overview"
+          }
+        },
+        {
+          "type": "metric",
+          "x": 0,
+          "y": 8,
+          "width": 12,
+          "height": 6,
+          "properties": {
+            "title": "Lambda errors",
+            "stat": "Sum",
+            "metrics": [
+              ["AWS/Lambda", "Errors", "FunctionName", "ingest-vitals"]
+            ]
+          }
+        },
+        {
+          "type": "metric",
+          "x": 12,
+          "y": 8,
+          "width": 12,
+          "height": 6,
+          "properties": {
+            "title": "CPU search",
+            "metrics": [
+              [{ "expression": "SEARCH('{AWS/EC2,InstanceId} MetricName=\"CPUUtilization\"', 'Average', 60)", "id": "e1" }]
+            ]
+          }
+        }
+      ]
+    }
+  }
+]

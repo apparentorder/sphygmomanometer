@@ -1,0 +1,8 @@
+# blood-aws tag for the vendored runtime and the CRT archives.
+# v0.7.0 publishes a prebuilt CRT for Linux x86-64, Linux arm64, and macOS arm64.
+# The sums are that release's SHA256SUMS. A platform with no sum is built from source.
+linux=v0.7.0
+macos=v0.7.0
+sha256-linux-x86_64=960a9d1f26c7a8ee1cfa20d2bf26d7a4fd2f8f7b6024b0e09e9c9ec4d697bbfc
+sha256-linux-arm64=1a68aeb8c678be667ab2d9fa096053cef5c8805c162ff59e0854c27175beb78a
+sha256-macos-arm64=d1804a88157f3a9eab4cd8960b8efa15c4b790e8c7a2b5b385cf21b970c089e6

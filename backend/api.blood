@@ -1,0 +1,306 @@
+/// JSON DTO layer shared by the FFI boundary and unit tests.
+namespace sphygmomanometer.api
+
+@derive(std.Json, Default)
+pub struct ApiError {
+    @std.Json(rename: "code")
+    pub code: str
+    @std.Json(rename: "message")
+    pub message: str
+    @std.Json(rename: "kind", omit_empty: true)
+    pub kind: Option<str> = .None
+    @std.Json(rename: "retryable")
+    pub retryable: bool = false
+}
+
+pub fn ApiError.from_aws(e: aws.Error) -> ApiError {
+    ApiError {
+        code: e.code.clone(),
+        message: e.message.clone(),
+        kind: .Some(e.kind.name()),
+        retryable: e.retryable,
+    }
+}
+
+@derive(std.Json, Default)
+pub struct JsonDimension {
+    @std.Json(rename: "name")
+    pub name: str
+    @std.Json(rename: "value")
+    pub value: str
+}
+
+@derive(std.Json, Default)
+pub struct JsonMetric {
+    @std.Json(rename: "namespace")
+    pub r#namespace: str = ""
+    @std.Json(rename: "metricName")
+    pub metric_name: str = ""
+    @std.Json(rename: "dimensions")
+    pub dimensions: Vec<JsonDimension> = []
+}
+
+@derive(std.Json, Default)
+pub struct ListMetricsJsonRequest {
+    @std.Json(rename: "namespace", omit_empty: true)
+    pub r#namespace: Option<str> = .None
+    @std.Json(rename: "metricName", omit_empty: true)
+    pub metric_name: Option<str> = .None
+    @std.Json(rename: "query", omit_empty: true)
+    pub query: Option<str> = .None
+    @std.Json(rename: "recentlyActive", omit_empty: true)
+    pub recently_active: Option<str> = .None
+}
+
+@derive(std.Json, Default)
+pub struct ListMetricsJsonResponse {
+    @std.Json(rename: "metrics")
+    pub metrics: Vec<JsonMetric> = []
+}
+
+@derive(std.Json, Default)
+pub struct JsonSelectedMetric {
+    @std.Json(rename: "id")
+    pub id: str
+    @std.Json(rename: "namespace")
+    pub r#namespace: str
+    @std.Json(rename: "metricName")
+    pub metric_name: str
+    @std.Json(rename: "dimensions")
+    pub dimensions: Vec<JsonDimension> = []
+    @std.Json(rename: "label", omit_empty: true)
+    pub label: Option<str> = .None
+    @std.Json(rename: "stat", omit_empty: true)
+    pub stat: Option<str> = .None
+}
+
+@derive(std.Json, Default)
+pub struct GetMetricDataJsonRequest {
+    @std.Json(rename: "metrics")
+    pub metrics: Vec<JsonSelectedMetric> = []
+    @std.Json(rename: "statistic")
+    pub statistic: str = "Average"
+    @std.Json(rename: "period")
+    pub period: str = "auto"
+    @std.Json(rename: "preset", omit_empty: true)
+    pub preset: Option<str> = .None
+    @std.Json(rename: "startTime", omit_empty: true)
+    pub start_time: Option<str> = .None
+    @std.Json(rename: "endTime", omit_empty: true)
+    pub end_time: Option<str> = .None
+}
+
+@derive(std.Json, Default)
+pub struct JsonSeries {
+    @std.Json(rename: "id")
+    pub id: str = ""
+    @std.Json(rename: "label")
+    pub label: str = ""
+    @std.Json(rename: "timestamps")
+    pub timestamps: Vec<str> = []
+    @std.Json(rename: "values")
+    pub values: Vec<f64> = []
+    @std.Json(rename: "statusCode", omit_empty: true)
+    pub status_code: Option<str> = .None
+}
+
+@derive(std.Json, Default)
+pub struct GetMetricDataJsonResponse {
+    @std.Json(rename: "series")
+    pub series: Vec<JsonSeries> = []
+}
+
+pub fn metric_to_json(m: aws.cloudwatch.Metric) -> JsonMetric {
+    let dims: Vec<JsonDimension> = []
+    for d in m.dimensions.clone() ?? [] {
+        dims.push(JsonDimension { name: d.name.clone() ?? "", value: d.value.clone() ?? "" })
+    }
+    JsonMetric {
+        r#namespace: m.r#namespace.clone() ?? "",
+        metric_name: m.metric_name.clone() ?? "",
+        dimensions: dims,
+    }
+}
+
+pub fn metrics_to_json(metrics: Vec<aws.cloudwatch.Metric>) -> ListMetricsJsonResponse {
+    let out: Vec<JsonMetric> = []
+    for m in metrics {
+        out.push(metric_to_json(m))
+    }
+    ListMetricsJsonResponse { metrics: out }
+}
+
+priv fn format_ts(t: aws.Timestamp) -> str {
+    std.time.format_rfc3339(aws.Timestamp.to_time(t))
+}
+
+pub fn result_to_json(r: aws.cloudwatch.MetricDataResult) -> JsonSeries {
+    let timestamps: Vec<str> = []
+    for t in r.timestamps.clone() ?? [] {
+        timestamps.push(format_ts(t))
+    }
+    let status: Option<str> = match r.status_code {
+        .Some(code) => .Some(code.value.clone()),
+        .None => .None,
+    }
+    JsonSeries {
+        id: r.id.clone() ?? "",
+        label: r.label.clone() ?? "",
+        timestamps: timestamps,
+        values: r.values.clone() ?? [],
+        status_code: status,
+    }
+}
+
+pub fn get_metric_data_to_json(
+    resp: aws.cloudwatch.GetMetricDataOutput,
+) -> GetMetricDataJsonResponse {
+    let series: Vec<JsonSeries> = []
+    for r in resp.metric_data_results ?? [] {
+        series.push(result_to_json(r))
+    }
+    GetMetricDataJsonResponse { series: series }
+}
+
+priv fn parse_rfc3339_ts(text: str) -> aws.Timestamp fails { aws.Error } {
+    let t = try { std.time.parse_rfc3339(text)? } catch {
+        std.Malformed { .. } => fail aws.Error {
+            kind: .Config,
+            code: "BadTimestamp",
+            message: "expected RFC 3339 timestamp, got `${text}`",
+        },
+    }
+    aws.Timestamp.from_time(t)
+}
+
+priv fn selected_from_json(m: JsonSelectedMetric) -> sphygmomanometer.query.SelectedMetric {
+    let dims: Vec<aws.cloudwatch.Dimension> = []
+    for d in m.dimensions {
+        dims.push(aws.cloudwatch.Dimension {
+            name: .Some(d.name.clone()),
+            value: .Some(d.value.clone()),
+        })
+    }
+    sphygmomanometer.query.SelectedMetric {
+        id: m.id.clone(),
+        r#namespace: m.r#namespace.clone(),
+        metric_name: m.metric_name.clone(),
+        dimensions: dims,
+        label: m.label.clone(),
+        stat: m.stat.clone(),
+    }
+}
+
+/// Builds a CloudWatch GetMetricData request from the FFI JSON shape.
+pub fn build_request_from_json(
+    req: GetMetricDataJsonRequest,
+    now: aws.Timestamp,
+) -> aws.cloudwatch.GetMetricDataInput fails { aws.Error } {
+    let stat = sphygmomanometer.query.Statistic.parse(req.statistic) ?? .Average
+    let period = sphygmomanometer.query.PeriodChoice.parse(req.period) ?? .Auto
+    let window = match req.preset {
+        .Some(p) => {
+            let preset = sphygmomanometer.query.TimePreset.parse(p) ?? .Hours1
+            sphygmomanometer.query.window_for_preset(preset, now)
+        },
+        .None => {
+            let start_text = req.start_time ?? ""
+            let end_text = req.end_time ?? ""
+            if start_text.is_empty() || end_text.is_empty() {
+                sphygmomanometer.query.window_for_preset(.Hours1, now)
+            } else {
+                (parse_rfc3339_ts(start_text)?, parse_rfc3339_ts(end_text)?)
+            }
+        },
+    }
+    let selected: Vec<sphygmomanometer.query.SelectedMetric> = []
+    for m in req.metrics {
+        selected.push(selected_from_json(m))
+    }
+    sphygmomanometer.query.build_get_metric_data(selected, stat, period, window.0, window.1)?
+}
+
+/// Lists metrics (all pages) then applies client-side filtering.
+pub fn list_metrics_json(
+    req: ListMetricsJsonRequest,
+) -> ListMetricsJsonResponse needs { aws.cloudwatch.CloudWatch } fails { aws.Error } {
+    let recently: Option<aws.cloudwatch.RecentlyActive> = match req.recently_active {
+        .Some(text) => .Some(aws.cloudwatch.RecentlyActive { value: text.clone() }),
+        .None => .None,
+    }
+    let raw = sphygmomanometer.cloudwatch.list_metrics_all(aws.cloudwatch.ListMetricsInput {
+        r#namespace: req.r#namespace.clone(),
+        metric_name: req.metric_name.clone(),
+        recently_active: recently,
+    })?
+    let filtered = sphygmomanometer.filter.filter_metrics(raw, sphygmomanometer.filter.MetricFilter {
+        query: req.query.clone() ?? "",
+        r#namespace: .None,
+        metric_name: .None,
+    })
+    metrics_to_json(filtered)
+}
+
+@derive(std.Json, Default)
+pub struct JsonDashboard {
+    @std.Json(rename: "name")
+    pub name: str = ""
+}
+
+@derive(std.Json, Default)
+pub struct ListDashboardsJsonResponse {
+    @std.Json(rename: "dashboards")
+    pub dashboards: Vec<JsonDashboard> = []
+}
+
+@derive(std.Json, Default)
+pub struct GetDashboardJsonRequest {
+    @std.Json(rename: "name")
+    pub name: str = ""
+}
+
+@derive(std.Json, Default)
+pub struct GetDashboardJsonResponse {
+    @std.Json(rename: "name")
+    pub name: str = ""
+    @std.Json(rename: "body")
+    pub body: str = ""
+}
+
+pub fn list_dashboards_json() -> ListDashboardsJsonResponse needs { aws.cloudwatch.CloudWatch } fails { aws.Error } {
+    let entries = sphygmomanometer.cloudwatch.list_dashboards_all(aws.cloudwatch.ListDashboardsInput {})?
+    let dashboards: Vec<JsonDashboard> = []
+    for entry in entries {
+        let name = (entry.dashboard_name ?? "").clone()
+        if !name.is_empty() {
+            dashboards.push(JsonDashboard { name: name.clone() })
+        }
+    }
+    ListDashboardsJsonResponse { dashboards: dashboards }
+}
+
+pub fn get_dashboard_json(req: GetDashboardJsonRequest) -> GetDashboardJsonResponse needs { aws.cloudwatch.CloudWatch } fails { aws.Error } {
+    if req.name.is_empty() {
+        fail aws.Error {
+            kind: .Config,
+            code: "BadDashboard",
+            message: "dashboard name is required",
+        }
+    }
+    let resp = aws.cloudwatch.CloudWatch.get_dashboard(aws.cloudwatch.GetDashboardInput {
+        dashboard_name: .Some(req.name.clone()),
+    })?
+    GetDashboardJsonResponse {
+        name: resp.dashboard_name ?? req.name.clone(),
+        body: resp.dashboard_body ?? "",
+    }
+}
+
+pub fn get_metric_data_json(
+    req: GetMetricDataJsonRequest,
+    now: aws.Timestamp,
+) -> GetMetricDataJsonResponse needs { aws.cloudwatch.CloudWatch } fails { aws.Error } {
+    let built = build_request_from_json(req, now)?
+    let resp = sphygmomanometer.cloudwatch.get_metric_data_all(built)?
+    get_metric_data_to_json(resp)
+}

@@ -1,0 +1,224 @@
+/// GetMetricData query helpers: statistics, periods, and time-range presets.
+namespace sphygmomanometer.query
+
+@derive(Copy, Eq, Default)
+pub enum Statistic {
+    @std.Default(default)
+    Average
+    Minimum
+    Maximum
+    Sum
+    P99
+}
+
+pub fn Statistic.wire(s: Statistic) -> str {
+    match s {
+        .Average => "Average",
+        .Minimum => "Minimum",
+        .Maximum => "Maximum",
+        .Sum => "Sum",
+        .P99 => "p99",
+    }
+}
+
+pub fn Statistic.parse(text: str) -> Option<Statistic> {
+    match text {
+        "Average" | "average" => .Some(.Average),
+        "Minimum" | "minimum" => .Some(.Minimum),
+        "Maximum" | "maximum" => .Some(.Maximum),
+        "Sum" | "sum" => .Some(.Sum),
+        "p99" | "P99" => .Some(.P99),
+        _ => .None,
+    }
+}
+
+@derive(Copy, Eq, Default)
+pub enum PeriodChoice {
+    Seconds60
+    Seconds300
+    Seconds900
+    Seconds3600
+    Seconds21600
+    Seconds86400
+    @std.Default(default)
+    Auto
+}
+
+pub fn PeriodChoice.seconds(p: PeriodChoice, range_seconds: i64) -> i32 {
+    let requested: i32 = match p {
+        .Seconds60 => 60,
+        .Seconds300 => 300,
+        .Seconds900 => 900,
+        .Seconds3600 => 3600,
+        .Seconds21600 => 21600,
+        .Seconds86400 => 86400,
+        .Auto => {
+            if range_seconds <= 24 * 3600 { 60 }
+            else if range_seconds <= 3 * 24 * 3600 { 300 }
+            else if range_seconds <= 7 * 24 * 3600 { 900 }
+            else { 3600 }
+        },
+    }
+    let span = if range_seconds < 0 { -range_seconds } else { range_seconds }
+    if span > 63 * 24 * 3600 && requested < 3600 { 3600 }
+    else if span > 15 * 24 * 3600 && requested < 300 { 300 }
+    else { requested }
+}
+
+pub fn PeriodChoice.parse(text: str) -> Option<PeriodChoice> {
+    match text {
+        "60" | "60s" => .Some(.Seconds60),
+        "300" | "300s" | "5m" => .Some(.Seconds300),
+        "900" | "900s" | "15m" => .Some(.Seconds900),
+        "3600" | "3600s" | "1h" => .Some(.Seconds3600),
+        "21600" | "21600s" | "6h" => .Some(.Seconds21600),
+        "86400" | "86400s" | "1d" => .Some(.Seconds86400),
+        "auto" | "Auto" => .Some(.Auto),
+        _ => .None,
+    }
+}
+
+@derive(Copy, Eq, Default)
+pub enum TimePreset {
+    @std.Default(default)
+    Hours1
+    Hours3
+    Hours6
+    Hours12
+    Days1
+    Days3
+    Weeks1
+    Weeks4
+    Months3
+    Months6
+    Custom
+}
+
+pub fn TimePreset.parse(text: str) -> Option<TimePreset> {
+    match text {
+        "1h" => .Some(.Hours1),
+        "3h" => .Some(.Hours3),
+        "6h" => .Some(.Hours6),
+        "12h" => .Some(.Hours12),
+        "1d" | "24h" => .Some(.Days1),
+        "3d" => .Some(.Days3),
+        "1w" => .Some(.Weeks1),
+        "4w" => .Some(.Weeks4),
+        "3mo" => .Some(.Months3),
+        "6mo" => .Some(.Months6),
+        "custom" | "Custom" => .Some(.Custom),
+        _ => .None,
+    }
+}
+
+pub fn TimePreset.range_seconds(p: TimePreset) -> i64 {
+    match p {
+        .Hours1 => 3600,
+        .Hours3 => 3 * 3600,
+        .Hours6 => 6 * 3600,
+        .Hours12 => 12 * 3600,
+        .Days1 => 24 * 3600,
+        .Days3 => 3 * 24 * 3600,
+        .Weeks1 => 7 * 24 * 3600,
+        .Weeks4 => 28 * 24 * 3600,
+        .Months3 => 90 * 24 * 3600,
+        .Months6 => 180 * 24 * 3600,
+        .Custom => 3600,
+    }
+}
+
+pub fn window_for_preset(preset: TimePreset, now: aws.Timestamp) -> (aws.Timestamp, aws.Timestamp) {
+    let secs = TimePreset.range_seconds(preset)
+    let end = now
+    let start = aws.Timestamp { ns: now.ns - secs * 1_000_000_000 }
+    (start, end)
+}
+
+@derive(Default)
+pub struct SelectedMetric {
+    pub id: str
+    pub r#namespace: str
+    pub metric_name: str
+    pub dimensions: Vec<aws.cloudwatch.Dimension> = []
+    pub label: Option<str> = .None
+    pub stat: Option<str> = .None
+}
+
+/// CloudWatch GetMetricData accepts at most 500 queries per call.
+pub const MAX_QUERIES: u64 = 500
+
+/// CloudWatch metric query ids: letter, then letters/digits/`_`, at most 255 chars.
+pub fn metric_id_ok(id: str) -> bool {
+    if id.is_empty() || id.len() > 255 { return false }
+    let first = id.byte(0)
+    if !((first >= 'a' && first <= 'z') || (first >= 'A' && first <= 'Z')) { return false }
+    for i in 1..id.len() {
+        let c = id.byte(i)
+        let ok = (c >= 'a' && c <= 'z')
+            || (c >= 'A' && c <= 'Z')
+            || (c >= '0' && c <= '9')
+            || c == '_'
+        if !ok { return false }
+    }
+    true
+}
+
+pub fn build_get_metric_data(
+    selected: Vec<SelectedMetric>,
+    stat: Statistic,
+    period: PeriodChoice,
+    start: aws.Timestamp,
+    end: aws.Timestamp,
+) -> aws.cloudwatch.GetMetricDataInput fails { aws.Error } {
+    if selected.len() > MAX_QUERIES {
+        fail aws.Error {
+            kind: .Config,
+            code: "TooManyQueries",
+            message: "GetMetricData accepts at most ${MAX_QUERIES} queries",
+        }
+    }
+    let range_secs = (end.ns - start.ns) / 1_000_000_000
+    if range_secs < 0 { range_secs = -range_secs }
+    let period_secs = PeriodChoice.seconds(period, range_secs)
+    if period_secs <= 0 {
+        fail aws.Error {
+            kind: .Config,
+            code: "BadPeriod",
+            message: "period must be a positive number of seconds",
+        }
+    }
+    let queries: Vec<aws.cloudwatch.MetricDataQuery> = []
+    for m in selected {
+        if !metric_id_ok(m.id) {
+            fail aws.Error {
+                kind: .Config,
+                code: "BadMetricId",
+                message: "metric id `${m.id}` must start with a letter and use only letters, digits, and `_`",
+            }
+        }
+        let query_stat = match m.stat.clone() {
+            .Some(text) => Statistic.parse(text) ?? stat,
+            .None => stat,
+        }
+        queries.push(aws.cloudwatch.MetricDataQuery {
+            id: .Some(m.id.clone()),
+            metric_stat: .Some(aws.cloudwatch.MetricStat {
+                metric: .Some(aws.cloudwatch.Metric {
+                    r#namespace: .Some(m.r#namespace.clone()),
+                    metric_name: .Some(m.metric_name.clone()),
+                    dimensions: .Some(m.dimensions.clone()),
+                }),
+                period: .Some(period_secs),
+                stat: .Some(Statistic.wire(query_stat)),
+            }),
+            label: m.label.clone(),
+            return_data: .Some(true),
+        })
+    }
+    aws.cloudwatch.GetMetricDataInput {
+        metric_data_queries: .Some(queries),
+        start_time: .Some(start),
+        end_time: .Some(end),
+        scan_by: .Some(aws.cloudwatch.ScanBy.TIMESTAMP_ASCENDING),
+    }
+}

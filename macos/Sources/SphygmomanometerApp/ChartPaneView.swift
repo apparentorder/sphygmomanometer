@@ -1,0 +1,146 @@
+import SwiftUI
+import SphygmomanometerCore
+
+struct ChartPaneView: View {
+    @Bindable var model: MetricsViewModel
+    var animateChart: Bool = true
+    var snapshotLayout: Bool = false
+    @State private var chartVisible = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            queryBar
+            chartBody
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .padding(16)
+    }
+
+    private var queryBar: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 16) {
+                rangeControls
+                Spacer(minLength: 12)
+                refreshControls
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Spacer()
+                    refreshControls
+                }
+                rangeControls
+            }
+        }
+        .font(InstrumentTheme.body)
+        .foregroundStyle(InstrumentTheme.ink)
+    }
+
+    private var rangeControls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            PeriodPicker(model: model, snapshotLayout: snapshotLayout) {
+                Task { await model.refreshChart() }
+            }
+            TimeRangePicker(model: model, snapshotLayout: snapshotLayout) {
+                Task { await model.refreshChart() }
+            }
+        }
+    }
+
+    private var refreshControls: some View {
+        VStack(alignment: .trailing, spacing: 6) {
+            HStack(alignment: .center, spacing: 12) {
+                if model.isRefreshingChart {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+                CostBadge(model: model)
+                refreshButton
+            }
+            RefreshIntervalPicker(model: model, snapshotLayout: snapshotLayout)
+        }
+    }
+
+    @ViewBuilder
+    private var chartBody: some View {
+        switch model.chartState {
+        case .idle, .empty:
+            if model.selectedMetrics.isEmpty {
+                WelcomeView()
+            } else {
+                ChartErrorView(message: "The selected window has no datapoints.")
+            }
+        case .loading:
+            if model.series.isEmpty {
+                LoadingChartView()
+            } else {
+                chartSurface
+            }
+        case .failed(let message):
+            ChartErrorView(message: message)
+        case .loaded:
+            chartSurface
+                .opacity(chartVisible || !animateChart ? 1 : 0)
+                .scaleEffect(chartVisible || !animateChart ? 1 : 0.985)
+                .onAppear {
+                    guard animateChart else {
+                        chartVisible = true
+                        return
+                    }
+                    withAnimation(.easeOut(duration: 0.45)) {
+                        chartVisible = true
+                    }
+                }
+        }
+    }
+
+    private var chartSurface: some View {
+        SeriesChartView(series: model.series, period: model.chartPeriodSeconds) { start, end in
+            guard model.zoom(from: start, to: end) else { return }
+            Task { await model.refreshChart() }
+        }
+        .padding(12)
+            .background(InstrumentTheme.slateRaised.opacity(0.65))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(InstrumentTheme.hairline, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .overlay(alignment: .topTrailing) {
+                if model.isRefreshingChart {
+                    ProgressView()
+                        .controlSize(.small)
+                        .padding(10)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if let message = model.refreshMessage {
+                    Text(message)
+                        .font(InstrumentTheme.caption)
+                        .foregroundStyle(InstrumentTheme.cuff)
+                        .padding(8)
+                }
+            }
+    }
+
+    static func formatY(_ value: Double, unit: String? = nil, byteScale: Double = 1) -> String {
+        MetricValueFormat.string(value, unit: unit, byteScale: byteScale)
+    }
+
+    @ViewBuilder
+    private var refreshButton: some View {
+        if snapshotLayout {
+            Text("Refresh")
+                .font(InstrumentTheme.body)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(InstrumentTheme.accent)
+                .foregroundStyle(InstrumentTheme.slate)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+        } else {
+            Button("Refresh") {
+                Task { await model.refreshChart() }
+            }
+            .keyboardShortcut("r", modifiers: [.command])
+            .buttonStyle(.borderedProminent)
+            .tint(InstrumentTheme.accent)
+        }
+    }
+
+}

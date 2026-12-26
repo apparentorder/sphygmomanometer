@@ -1,0 +1,14 @@
+.blood/
+**/target/
+**/.build/
+**/DerivedData/
+*.app/
+*.xcframework/
+*.o
+*.a
+*.so
+*.dylib
+backend/aws_crt/vendor/
+.DS_Store
+/tmp/
+*.log

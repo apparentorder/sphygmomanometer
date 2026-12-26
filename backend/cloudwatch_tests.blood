@@ -1,0 +1,373 @@
+namespace sphygmomanometer.cloudwatch
+
+priv shareable service Sent {
+    fn requests() -> Vec<aws.Request>
+}
+
+priv struct Script {
+    answers: Vec<Result<aws.HttpResponse, aws.Error>>
+    requests: Vec<aws.Request>
+}
+
+priv fn new_script(answers: Vec<Result<aws.HttpResponse, aws.Error>>) -> std.sync.Mutex<Script> {
+    std.sync.Mutex.new(Script { answers: answers.clone(), requests: [] })
+}
+
+priv fn next_answer(mut script: Script, req: aws.Request) -> Result<aws.HttpResponse, aws.Error> {
+    let at = script.requests.len()
+    script.requests.push(req.clone())
+    let last = script.answers.len() - 1
+    script.answers[if at < last { at } else { last }].clone()
+}
+
+priv layer Scripted(answers: Vec<Result<aws.HttpResponse, aws.Error>>): aws.Call, Sent {
+    let script: std.sync.Mutex<Script> = new_script(answers)
+
+    fn send(req: aws.Request) -> aws.HttpResponse fails { aws.Error } {
+        let answer = script.with { mut s => next_answer(mut s, req) }
+        match answer {
+            .Ok(response) => response,
+            .Err(e) => fail e,
+        }
+    }
+
+    fn token() -> str fails { aws.Error } {
+        "token-1"
+    }
+
+    fn requests() -> Vec<aws.Request> {
+        script.with { mut s => s.requests.clone() }
+    }
+}
+
+priv fn ok(body: str) -> Result<aws.HttpResponse, aws.Error> {
+    .Ok(aws.HttpResponse { status: 200, body: std.bytes.of_str(body) })
+}
+
+priv fn refused(status: u16, code: str) -> Result<aws.HttpResponse, aws.Error> {
+    .Err(aws.Error {
+        kind: .Service,
+        code: code.clone(),
+        message: "refused by the test",
+        status,
+        request_id: "req-1",
+        retryable: status == 429 || status >= 500,
+    })
+}
+
+priv fn header_value(req: aws.Request, name: str) -> str {
+    for h in req.headers {
+        if h.name == name { return h.value.clone() }
+    }
+    ""
+}
+
+priv const LIST_METRICS_JSON: str = """
+{
+  "Metrics": [
+    {
+      "Namespace": "AWS/EC2",
+      "MetricName": "CPUUtilization",
+      "Dimensions": [
+        { "Name": "InstanceId", "Value": "i-abc" }
+      ]
+    },
+    {
+      "Namespace": "AWS/Lambda",
+      "MetricName": "Invocations"
+    }
+  ],
+  "NextToken": "page-2"
+}
+"""
+
+priv const LIST_METRICS_PAGE2_JSON: str = """
+{
+  "Metrics": [
+    {
+      "Namespace": "AWS/S3",
+      "MetricName": "BucketSizeBytes"
+    }
+  ]
+}
+"""
+
+priv const GET_METRIC_DATA_JSON: str = """
+{
+  "MetricDataResults": [
+    {
+      "Id": "m1",
+      "Label": "CPU",
+      "Timestamps": ["2024-01-01T00:00:00Z", "2024-01-01T00:05:00Z"],
+      "Values": [1.5, 2.25],
+      "StatusCode": "Complete"
+    },
+    {
+      "Id": "m2",
+      "Label": "Mem",
+      "Timestamps": ["2024-01-01T00:00:00Z"],
+      "Values": [40.0],
+      "StatusCode": "Complete"
+    }
+  ]
+}
+"""
+
+test "ListMetrics encodes the JSON target and decodes Metrics" {
+    provide { Scripted([ok(LIST_METRICS_JSON)]), aws.cloudwatch.CloudWatch.Live } {
+        let out = aws.cloudwatch.CloudWatch.list_metrics(aws.cloudwatch.ListMetricsInput {
+            r#namespace: .Some("AWS/EC2"),
+            metric_name: .Some("CPUUtilization"),
+        })?
+        let metrics = out.metrics ?? []
+        assert metrics.len() == 2
+        assert metrics[0].r#namespace == .Some("AWS/EC2")
+        assert metrics[0].metric_name == .Some("CPUUtilization")
+        let dims = metrics[0].dimensions ?? []
+        assert dims.len() == 1
+        assert dims[0].name == .Some("InstanceId")
+        assert dims[0].value == .Some("i-abc")
+        assert out.next_token == .Some("page-2")
+
+        let sent = Sent.requests()
+        assert sent.len() == 1
+        assert sent[0].operation == "ListMetrics"
+        assert sent[0].method == "POST"
+        assert sent[0].path == "/"
+        assert header_value(sent[0], "x-amz-target") == "GraniteServiceVersion20100801.ListMetrics"
+        let body = std.text.from_utf8_lossy(sent[0].body)
+        assert body.contains("\"Namespace\":\"AWS/EC2\"")
+        assert body.contains("\"MetricName\":\"CPUUtilization\"")
+    }
+}
+
+test "list_metrics_all follows NextToken pages" {
+    provide {
+        Scripted([ok(LIST_METRICS_JSON), ok(LIST_METRICS_PAGE2_JSON)]),
+        aws.cloudwatch.CloudWatch.Live,
+    } {
+        let all = list_metrics_all(aws.cloudwatch.ListMetricsInput {})?
+        assert all.len() == 3
+        assert all[2].r#namespace == .Some("AWS/S3")
+        assert Sent.requests().len() == 2
+        let second = std.text.from_utf8_lossy(Sent.requests()[1].body)
+        assert second.contains("\"NextToken\":\"page-2\"")
+    }
+}
+
+test "GetMetricData encodes nested MetricStat and decodes multi-series results" {
+    provide { Scripted([ok(GET_METRIC_DATA_JSON)]), aws.cloudwatch.CloudWatch.Live } {
+        let req = aws.cloudwatch.GetMetricDataInput {
+            metric_data_queries: .Some([
+                aws.cloudwatch.MetricDataQuery {
+                    id: .Some("m1"),
+                    metric_stat: .Some(aws.cloudwatch.MetricStat {
+                        metric: .Some(aws.cloudwatch.Metric {
+                            r#namespace: .Some("AWS/EC2"),
+                            metric_name: .Some("CPUUtilization"),
+                            dimensions: .Some([
+                                aws.cloudwatch.Dimension {
+                                    name: .Some("InstanceId"),
+                                    value: .Some("i-abc"),
+                                },
+                            ]),
+                        }),
+                        period: .Some(300),
+                        stat: .Some("Average"),
+                    }),
+                    return_data: .Some(true),
+                },
+            ]),
+            start_time: .Some(aws.Timestamp.from_epoch_seconds(1_704_067_200)),
+            end_time: .Some(aws.Timestamp.from_epoch_seconds(1_704_070_800)),
+            scan_by: .Some(aws.cloudwatch.ScanBy.TIMESTAMP_ASCENDING),
+        }
+        let out = aws.cloudwatch.CloudWatch.get_metric_data(req)?
+        let series = out.metric_data_results ?? []
+        assert series.len() == 2
+        assert series[0].id == .Some("m1")
+        assert series[0].label == .Some("CPU")
+        assert (series[0].values ?? []).len() == 2
+        assert (series[0].timestamps ?? []).len() == 2
+        assert series[1].id == .Some("m2")
+
+        let body = std.text.from_utf8_lossy(Sent.requests()[0].body)
+        assert header_value(Sent.requests()[0], "x-amz-target") == "GraniteServiceVersion20100801.GetMetricData"
+        assert body.contains("\"Id\":\"m1\"")
+        assert body.contains("\"Namespace\":\"AWS/EC2\"")
+        assert body.contains("\"Name\":\"InstanceId\"")
+        assert body.contains("\"Period\":300")
+        assert body.contains("\"Stat\":\"Average\"")
+        assert body.contains("\"ScanBy\":\"TimestampAscending\"")
+    }
+}
+
+priv const LIST_DASHBOARDS_JSON: str = """
+{
+  "DashboardEntries": [
+    {
+      "DashboardName": "ward-clinic",
+      "DashboardArn": "arn:aws:cloudwatch::123456789012:dashboard/ward-clinic"
+    }
+  ],
+  "NextToken": "page-2"
+}
+"""
+
+priv const LIST_DASHBOARDS_PAGE2_JSON: str = """
+{
+  "DashboardEntries": [
+    { "DashboardName": "ward-edge" }
+  ]
+}
+"""
+
+priv const GET_DASHBOARD_JSON: str = """
+{
+  "DashboardName": "ward-clinic",
+  "DashboardBody": "{\\"widgets\\":[]}"
+}
+"""
+
+test "ListDashboards encodes the action and decodes dashboard names" {
+    provide { Scripted([ok(LIST_DASHBOARDS_JSON)]), aws.cloudwatch.CloudWatch.Live } {
+        let out = aws.cloudwatch.CloudWatch.list_dashboards(aws.cloudwatch.ListDashboardsInput {})?
+        let entries = out.dashboard_entries ?? []
+        assert entries.len() == 1
+        assert entries[0].dashboard_name == .Some("ward-clinic")
+        assert out.next_token == .Some("page-2")
+        let sent = Sent.requests()[0]
+        assert header_value(sent, "x-amz-target") == "GraniteServiceVersion20100801.ListDashboards"
+    }
+}
+
+test "list_dashboards_all follows NextToken pages" {
+    provide {
+        Scripted([ok(LIST_DASHBOARDS_JSON), ok(LIST_DASHBOARDS_PAGE2_JSON)]),
+        aws.cloudwatch.CloudWatch.Live,
+    } {
+        let all = list_dashboards_all(aws.cloudwatch.ListDashboardsInput {})?
+        assert all.len() == 2
+        assert all[1].dashboard_name == .Some("ward-edge")
+        let second = std.text.from_utf8_lossy(Sent.requests()[1].body)
+        assert second.contains("\"NextToken\":\"page-2\"")
+    }
+}
+
+test "GetDashboard encodes the name and returns the body" {
+    provide { Scripted([ok(GET_DASHBOARD_JSON)]), aws.cloudwatch.CloudWatch.Live } {
+        let out = aws.cloudwatch.CloudWatch.get_dashboard(aws.cloudwatch.GetDashboardInput {
+            dashboard_name: .Some("ward-clinic"),
+        })?
+        assert out.dashboard_name == .Some("ward-clinic")
+        assert out.dashboard_body == .Some("{\"widgets\":[]}")
+        let body = std.text.from_utf8_lossy(Sent.requests()[0].body)
+        assert header_value(Sent.requests()[0], "x-amz-target") == "GraniteServiceVersion20100801.GetDashboard"
+        assert body.contains("\"DashboardName\":\"ward-clinic\"")
+    }
+}
+
+test "CloudWatch service errors surface code and status" {
+    provide { Scripted([refused(403, "AccessDenied")]), aws.cloudwatch.CloudWatch.Live } {
+        let outcome = try aws.cloudwatch.CloudWatch.list_metrics(aws.cloudwatch.ListMetricsInput {})
+        assert outcome is .Err(e) && e.code == "AccessDenied" && e.status == 403
+    }
+}
+
+priv const GET_METRIC_DATA_INTERNAL_JSON: str = """
+{
+  "MetricDataResults": [
+    { "Id": "m1", "Label": "CPU", "StatusCode": "InternalError" }
+  ]
+}
+"""
+
+priv const GET_METRIC_DATA_PARTIAL_JSON: str = """
+{
+  "MetricDataResults": [
+    {
+      "Id": "m1",
+      "Label": "CPU",
+      "Timestamps": ["2024-01-01T00:00:00Z"],
+      "Values": [1.0],
+      "StatusCode": "PartialData"
+    }
+  ]
+}
+"""
+
+priv const GET_METRIC_DATA_PAGE2_JSON: str = """
+{
+  "MetricDataResults": [
+    {
+      "Id": "m1",
+      "Label": "CPU",
+      "Timestamps": ["2024-01-01T00:10:00Z"],
+      "Values": [3.0],
+      "StatusCode": "Complete"
+    }
+  ],
+  "NextToken": "gmd-2"
+}
+"""
+
+priv const GET_METRIC_DATA_PAGE3_JSON: str = """
+{
+  "MetricDataResults": [
+    {
+      "Id": "m1",
+      "Label": "CPU",
+      "Timestamps": ["2024-01-01T00:15:00Z"],
+      "Values": [4.0],
+      "StatusCode": "Complete"
+    }
+  ]
+}
+"""
+
+priv fn sample_gmd() -> aws.cloudwatch.GetMetricDataInput {
+    aws.cloudwatch.GetMetricDataInput {
+        metric_data_queries: .Some([
+            aws.cloudwatch.MetricDataQuery { id: .Some("m1"), return_data: .Some(true) },
+        ]),
+        start_time: .Some(aws.Timestamp.from_epoch_seconds(1_704_067_200)),
+        end_time: .Some(aws.Timestamp.from_epoch_seconds(1_704_070_800)),
+    }
+}
+
+test "get_metric_data_all fails on InternalError status" {
+    provide { Scripted([ok(GET_METRIC_DATA_INTERNAL_JSON)]), aws.cloudwatch.CloudWatch.Live } {
+        let outcome = try get_metric_data_all(sample_gmd())
+        assert outcome is .Err(e) && e.code == "InternalError"
+    }
+}
+
+test "get_metric_data_all surfaces PartialData status codes" {
+    provide { Scripted([ok(GET_METRIC_DATA_PARTIAL_JSON)]), aws.cloudwatch.CloudWatch.Live } {
+        let out = get_metric_data_all(sample_gmd())?
+        let series = out.metric_data_results ?? []
+        assert series.len() == 1
+        match series[0].status_code {
+            .Some(code) => assert code.value == "PartialData",
+            .None => assert false,
+        }
+        assert (series[0].values ?? []).len() == 1
+    }
+}
+
+test "get_metric_data_all follows NextToken pages" {
+    provide {
+        Scripted([ok(GET_METRIC_DATA_PAGE2_JSON), ok(GET_METRIC_DATA_PAGE3_JSON)]),
+        aws.cloudwatch.CloudWatch.Live,
+    } {
+        let out = get_metric_data_all(sample_gmd())?
+        let series = out.metric_data_results ?? []
+        assert series.len() == 1
+        assert series[0].id == .Some("m1")
+        assert (series[0].values ?? []).len() == 2
+        assert out.next_token is .None
+        assert Sent.requests().len() == 2
+        let second = std.text.from_utf8_lossy(Sent.requests()[1].body)
+        assert second.contains("\"NextToken\":\"gmd-2\"")
+    }
+}

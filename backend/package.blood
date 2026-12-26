@@ -1,0 +1,34 @@
+Package {
+    name: "sphygmomanometer"
+    version: "0.1.0"
+    entry: "sphygmomanometer.main"
+    ffi: Ffi {
+        symbols: ["sph_*", "sphygmo_set_profile"]
+        linux: Link {
+            c_sources: ["profile_env.c"]
+            c_flags: ["-std=c11", "-Wall", "-Wextra"]
+        }
+        macos: Link {
+            c_sources: ["profile_env.c"]
+            c_flags: ["-std=c11", "-Wall", "-Wextra"]
+        }
+    }
+    deps: [
+        Dep {
+            name: "aws"
+            source: .Path { path: "aws" }
+            caps: [.Clock, .Env, .Random]
+        }
+        Dep {
+            name: "aws.crt"
+            source: .Path { path: "aws_crt" }
+            caps: [.Clock, .Env, .Random]
+            allow_ffi: true
+        }
+        Dep {
+            name: "aws.cloudwatch"
+            source: .Path { path: "aws_cloudwatch" }
+            caps: [.Clock, .Env, .Random]
+        }
+    ]
+}

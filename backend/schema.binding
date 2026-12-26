@@ -1,0 +1,17 @@
+module Sphygmo
+header sphygmo.h
+symbols sph_
+types sph_
+error SphygmoError
+  1 bad_input
+  2 credentials
+handle Session shared
+fn list_profiles() -> string throws SphygmoError as sph_list_profiles
+fn list_regions() -> string throws SphygmoError as sph_list_regions
+fn session_open(profile string, region string) -> handle Session throws SphygmoError as sph_session_open
+fn session_close(session handle Session) as sph_session_close
+fn session_refresh(session handle Session) throws SphygmoError as sph_session_refresh
+fn list_metrics(session handle Session, request string) -> string throws SphygmoError as sph_list_metrics
+fn get_metric_data(session handle Session, request string) -> string throws SphygmoError as sph_get_metric_data
+fn list_dashboards(session handle Session, request string) -> string throws SphygmoError as sph_list_dashboards
+fn get_dashboard(session handle Session, request string) -> string throws SphygmoError as sph_get_dashboard

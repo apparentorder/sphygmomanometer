@@ -1,0 +1,156 @@
+namespace sphygmomanometer.profiles
+
+priv const SAMPLE_CONFIG: str = """
+[default]
+region = us-east-1
+output = json
+
+[profile work]
+region = eu-west-1
+sso_start_url = https://example.awsapps.com/start
+sso_region = eu-west-1
+sso_account_id = 123456789012
+sso_role_name = Admin
+
+[profile eusc]
+region = eusc-de-east-1
+credential_process = aws configure export-credentials --profile eusc-sso --format process
+
+[sso-session company]
+sso_start_url = https://example.awsapps.com/start
+sso_region = eu-west-1
+
+# comment
+[profile staging]
+region = us-west-2
+"""
+
+test "parse_config reads default, SSO, and credential_process profiles" {
+    let profiles = parse_config(SAMPLE_CONFIG)
+    assert profiles.len() == 4
+    assert profiles[0].name == "default"
+    assert profiles[0].r#region == .Some("us-east-1")
+    assert !profiles[0].sso
+
+    assert profiles[1].name == "work"
+    assert profiles[1].sso
+    assert profiles[1].r#region == .Some("eu-west-1")
+
+    assert profiles[2].name == "eusc"
+    assert profiles[2].r#region == .Some("eusc-de-east-1")
+    assert profiles[2].credential_process is .Some(_)
+
+    assert profiles[3].name == "staging"
+    assert !profiles[3].sso
+}
+
+test "parse_config ignores empty and unknown sections" {
+    let profiles = parse_config("[services foo]\ns3 =\n  endpoint_url = http://localhost\n\n[profile ok]\nregion = ap-south-1\n")
+    assert profiles.len() == 1
+    assert profiles[0].name == "ok"
+    assert profiles[0].r#region == .Some("ap-south-1")
+}
+
+test "config_path prefers AWS_CONFIG_FILE" {
+    provide { std.sys.Env.Test } {
+        std.sys.Env.Test.set("HOME", "/home/tester")
+        std.sys.Env.Test.set("AWS_CONFIG_FILE", "/tmp/custom-aws-config")
+        assert config_path()? == "/tmp/custom-aws-config"
+    }
+}
+
+test "config_path falls back to HOME/.aws/config" {
+    provide { std.sys.Env.Test } {
+        std.sys.Env.Test.unset("AWS_CONFIG_FILE")
+        std.sys.Env.Test.set("HOME", "/home/tester")
+        assert config_path()? == "/home/tester/.aws/config"
+    }
+}
+
+test "parse_credentials reads bare profile sections" {
+    let profiles = parse_credentials("""
+[default]
+aws_access_key_id = AKIADFLT
+aws_secret_access_key = secret
+
+[ci-bot]
+aws_access_key_id = AKIACI
+aws_secret_access_key = secret
+region = us-west-2
+""")
+    assert profiles.len() == 2
+    assert profiles[0].name == "default"
+    assert profiles[1].name == "ci-bot"
+    assert profiles[1].r#region == .Some("us-west-2")
+    assert !profiles[1].sso
+}
+
+test "load_profiles merges config and credentials-only profiles" {
+    provide {
+        std.sys.Env.Test,
+        std.sys.MemFs,
+    } {
+        std.sys.Env.Test.unset("AWS_CONFIG_FILE")
+        std.sys.Env.Test.unset("AWS_SHARED_CREDENTIALS_FILE")
+        std.sys.Env.Test.set("HOME", "/home/tester")
+        std.sys.Fs.make_dir_all("/home/tester/.aws")?
+        std.sys.write_text("/home/tester/.aws/config", SAMPLE_CONFIG)?
+        std.sys.write_text(
+            "/home/tester/.aws/credentials",
+            "[default]\naws_access_key_id = AKIADFLT\naws_secret_access_key = secret\n\n[ci-bot]\naws_access_key_id = AKIACI\naws_secret_access_key = secret\n",
+        )?
+        let profiles = load_profiles()?
+        assert profiles.len() == 5
+        assert profiles[1].name == "work"
+        assert profiles[4].name == "ci-bot"
+    }
+}
+
+test "credentials_path prefers AWS_SHARED_CREDENTIALS_FILE" {
+    provide { std.sys.Env.Test } {
+        std.sys.Env.Test.set("HOME", "/home/tester")
+        std.sys.Env.Test.set("AWS_SHARED_CREDENTIALS_FILE", "/tmp/custom-aws-credentials")
+        assert credentials_path()? == "/tmp/custom-aws-credentials"
+    }
+}
+
+test "load_profiles reads through MemFs" {
+    provide {
+        std.sys.Env.Test,
+        std.sys.MemFs,
+    } {
+        std.sys.Env.Test.unset("AWS_CONFIG_FILE")
+        std.sys.Env.Test.unset("AWS_SHARED_CREDENTIALS_FILE")
+        std.sys.Env.Test.set("HOME", "/home/tester")
+        std.sys.Fs.make_dir_all("/home/tester/.aws")?
+        std.sys.write_text("/home/tester/.aws/config", SAMPLE_CONFIG)?
+        let profiles = load_profiles()?
+        assert profiles.len() == 4
+        assert profiles[1].name == "work"
+    }
+}
+
+test "known_regions includes commercial and eusc partitions" {
+    let regions = known_regions()
+    assert regions.len() >= 20
+    let saw_eusc = false
+    let saw_commercial = false
+    for r in regions {
+        if r.id == "eusc-de-east-1" {
+            assert r.partition == "aws-eusc"
+            saw_eusc = true
+        }
+        if r.id == "eu-west-1" {
+            assert r.partition == "aws"
+            saw_commercial = true
+        }
+    }
+    assert saw_eusc && saw_commercial
+}
+
+test "profiles_json round-trips names" {
+    let profiles = parse_config(SAMPLE_CONFIG)
+    let text = profiles_json(profiles)
+    assert text.contains("\"name\":\"work\"")
+    assert text.contains("\"sso\":true")
+}

@@ -1,0 +1,1114 @@
+[
+  {
+    "namespace": "AWS/EC2",
+    "name": "CPUUtilization",
+    "dimensions": [
+      {
+        "name": "InstanceId",
+        "value": "i-0a1b2c3d4e5f"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/EC2",
+    "name": "NetworkIn",
+    "dimensions": [
+      {
+        "name": "InstanceId",
+        "value": "i-0a1b2c3d4e5f"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/EC2",
+    "name": "StatusCheckFailed",
+    "dimensions": [
+      {
+        "name": "InstanceId",
+        "value": "i-0a1b2c3d4e5f"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/EC2",
+    "name": "CPUUtilization",
+    "dimensions": [
+      {
+        "name": "InstanceId",
+        "value": "i-0f9e8d7c6b5a"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/EC2",
+    "name": "NetworkIn",
+    "dimensions": [
+      {
+        "name": "InstanceId",
+        "value": "i-0f9e8d7c6b5a"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/EC2",
+    "name": "StatusCheckFailed",
+    "dimensions": [
+      {
+        "name": "InstanceId",
+        "value": "i-0f9e8d7c6b5a"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApplicationELB",
+    "name": "RequestCount",
+    "dimensions": [
+      {
+        "name": "LoadBalancer",
+        "value": "app/ward-alb/50dc6c495c0c9188"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApplicationELB",
+    "name": "TargetResponseTime",
+    "dimensions": [
+      {
+        "name": "LoadBalancer",
+        "value": "app/ward-alb/50dc6c495c0c9188"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApplicationELB",
+    "name": "HTTPCode_Target_5XX_Count",
+    "dimensions": [
+      {
+        "name": "LoadBalancer",
+        "value": "app/ward-alb/50dc6c495c0c9188"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/RDS",
+    "name": "CPUUtilization",
+    "dimensions": [
+      {
+        "name": "DBInstanceIdentifier",
+        "value": "chart-primary"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/RDS",
+    "name": "DatabaseConnections",
+    "dimensions": [
+      {
+        "name": "DBInstanceIdentifier",
+        "value": "chart-primary"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/RDS",
+    "name": "FreeStorageSpace",
+    "dimensions": [
+      {
+        "name": "DBInstanceIdentifier",
+        "value": "chart-primary"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/Lambda",
+    "name": "Invocations",
+    "dimensions": [
+      {
+        "name": "FunctionName",
+        "value": "ingest-vitals"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/Lambda",
+    "name": "Duration",
+    "dimensions": [
+      {
+        "name": "FunctionName",
+        "value": "ingest-vitals"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/Lambda",
+    "name": "Errors",
+    "dimensions": [
+      {
+        "name": "FunctionName",
+        "value": "ingest-vitals"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/Lambda",
+    "name": "Invocations",
+    "dimensions": [
+      {
+        "name": "FunctionName",
+        "value": "notify-oncall"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/Lambda",
+    "name": "Duration",
+    "dimensions": [
+      {
+        "name": "FunctionName",
+        "value": "notify-oncall"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/Lambda",
+    "name": "Errors",
+    "dimensions": [
+      {
+        "name": "FunctionName",
+        "value": "notify-oncall"
+      }
+    ]
+  },
+  {
+    "namespace": "Sphygmo/Monitor",
+    "name": "CuffPressure",
+    "dimensions": [
+      {
+        "name": "Station",
+        "value": "triage-1"
+      },
+      {
+        "name": "Channel",
+        "value": "systolic"
+      }
+    ]
+  },
+  {
+    "namespace": "Sphygmo/Monitor",
+    "name": "CuffPressure",
+    "dimensions": [
+      {
+        "name": "Station",
+        "value": "triage-1"
+      },
+      {
+        "name": "Channel",
+        "value": "diastolic"
+      }
+    ]
+  },
+  {
+    "namespace": "Sphygmo/Monitor",
+    "name": "PulseRate",
+    "dimensions": [
+      {
+        "name": "Station",
+        "value": "triage-1"
+      }
+    ]
+  },
+  {
+    "namespace": "Sphygmo/Monitor",
+    "name": "SpO2",
+    "dimensions": [
+      {
+        "name": "Station",
+        "value": "triage-1"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApplicationELB",
+    "name": "HTTPCode_ELB_5XX_Count",
+    "dimensions": [
+      {
+        "name": "LoadBalancer",
+        "value": "app/ward-alb/50dc6c495c0c9188"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApplicationELB",
+    "name": "HTTPCode_Target_4XX_Count",
+    "dimensions": [
+      {
+        "name": "LoadBalancer",
+        "value": "app/ward-alb/50dc6c495c0c9188"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApplicationELB",
+    "name": "HealthyHostCount",
+    "dimensions": [
+      {
+        "name": "LoadBalancer",
+        "value": "app/ward-alb/50dc6c495c0c9188"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApplicationELB",
+    "name": "UnHealthyHostCount",
+    "dimensions": [
+      {
+        "name": "LoadBalancer",
+        "value": "app/ward-alb/50dc6c495c0c9188"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/EC2",
+    "name": "NetworkOut",
+    "dimensions": [
+      {
+        "name": "InstanceId",
+        "value": "i-0a1b2c3d4e5f"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/EC2",
+    "name": "NetworkOut",
+    "dimensions": [
+      {
+        "name": "InstanceId",
+        "value": "i-0f9e8d7c6b5a"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/Lambda",
+    "name": "Throttles",
+    "dimensions": [
+      {
+        "name": "FunctionName",
+        "value": "ingest-vitals"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/Lambda",
+    "name": "ConcurrentExecutions",
+    "dimensions": [
+      {
+        "name": "FunctionName",
+        "value": "ingest-vitals"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/Lambda",
+    "name": "Throttles",
+    "dimensions": [
+      {
+        "name": "FunctionName",
+        "value": "notify-oncall"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/Lambda",
+    "name": "ConcurrentExecutions",
+    "dimensions": [
+      {
+        "name": "FunctionName",
+        "value": "notify-oncall"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "Requests",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDCLINIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "BytesDownloaded",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDCLINIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "BytesUploaded",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDCLINIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "4xxErrorRate",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDCLINIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "5xxErrorRate",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDCLINIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "TotalErrorRate",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDCLINIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "Requests",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDSTATIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "BytesDownloaded",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDSTATIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "BytesUploaded",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDSTATIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "4xxErrorRate",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDSTATIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "5xxErrorRate",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDSTATIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/CloudFront",
+    "name": "TotalErrorRate",
+    "dimensions": [
+      {
+        "name": "DistributionId",
+        "value": "E2WARDSTATIC01"
+      },
+      {
+        "name": "Region",
+        "value": "Global"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/RDS",
+    "name": "FreeableMemory",
+    "dimensions": [
+      {
+        "name": "DBInstanceIdentifier",
+        "value": "chart-primary"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/RDS",
+    "name": "ReadLatency",
+    "dimensions": [
+      {
+        "name": "DBInstanceIdentifier",
+        "value": "chart-primary"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/RDS",
+    "name": "WriteLatency",
+    "dimensions": [
+      {
+        "name": "DBInstanceIdentifier",
+        "value": "chart-primary"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/RDS",
+    "name": "ReadIOPS",
+    "dimensions": [
+      {
+        "name": "DBInstanceIdentifier",
+        "value": "chart-primary"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/RDS",
+    "name": "WriteIOPS",
+    "dimensions": [
+      {
+        "name": "DBInstanceIdentifier",
+        "value": "chart-primary"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/RDS",
+    "name": "DiskQueueDepth",
+    "dimensions": [
+      {
+        "name": "DBInstanceIdentifier",
+        "value": "chart-primary"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/RDS",
+    "name": "SwapUsage",
+    "dimensions": [
+      {
+        "name": "DBInstanceIdentifier",
+        "value": "chart-primary"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/DynamoDB",
+    "name": "ConsumedReadCapacityUnits",
+    "dimensions": [
+      {
+        "name": "TableName",
+        "value": "ward-vitals"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/DynamoDB",
+    "name": "ConsumedWriteCapacityUnits",
+    "dimensions": [
+      {
+        "name": "TableName",
+        "value": "ward-vitals"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/DynamoDB",
+    "name": "ReadThrottleEvents",
+    "dimensions": [
+      {
+        "name": "TableName",
+        "value": "ward-vitals"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/DynamoDB",
+    "name": "WriteThrottleEvents",
+    "dimensions": [
+      {
+        "name": "TableName",
+        "value": "ward-vitals"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/DynamoDB",
+    "name": "ConditionalCheckFailedRequests",
+    "dimensions": [
+      {
+        "name": "TableName",
+        "value": "ward-vitals"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/AuroraDSQL",
+    "name": "TotalTransactions",
+    "dimensions": [
+      {
+        "name": "ClusterId",
+        "value": "dsql-ward"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/AuroraDSQL",
+    "name": "CommitLatency",
+    "dimensions": [
+      {
+        "name": "ClusterId",
+        "value": "dsql-ward"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/AuroraDSQL",
+    "name": "OccConflicts",
+    "dimensions": [
+      {
+        "name": "ClusterId",
+        "value": "dsql-ward"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/AuroraDSQL",
+    "name": "QueryTimeouts",
+    "dimensions": [
+      {
+        "name": "ClusterId",
+        "value": "dsql-ward"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/AuroraDSQL",
+    "name": "ReadDPU",
+    "dimensions": [
+      {
+        "name": "ClusterId",
+        "value": "dsql-ward"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/AuroraDSQL",
+    "name": "WriteDPU",
+    "dimensions": [
+      {
+        "name": "ClusterId",
+        "value": "dsql-ward"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/AuroraDSQL",
+    "name": "ComputeDPU",
+    "dimensions": [
+      {
+        "name": "ClusterId",
+        "value": "dsql-ward"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/AuroraDSQL",
+    "name": "ClusterConnectionCount",
+    "dimensions": [
+      {
+        "name": "ClusterId",
+        "value": "dsql-ward"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/AuroraDSQL",
+    "name": "ClusterStorageSize",
+    "dimensions": [
+      {
+        "name": "ClusterId",
+        "value": "dsql-ward"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "Count",
+    "dimensions": [
+      {
+        "name": "ApiName",
+        "value": "ward-gateway"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "Latency",
+    "dimensions": [
+      {
+        "name": "ApiName",
+        "value": "ward-gateway"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "IntegrationLatency",
+    "dimensions": [
+      {
+        "name": "ApiName",
+        "value": "ward-gateway"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "4XXError",
+    "dimensions": [
+      {
+        "name": "ApiName",
+        "value": "ward-gateway"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "5XXError",
+    "dimensions": [
+      {
+        "name": "ApiName",
+        "value": "ward-gateway"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "Count",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "h7k2m9q4wx"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "Latency",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "h7k2m9q4wx"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "IntegrationLatency",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "h7k2m9q4wx"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "4xx",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "h7k2m9q4wx"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "5xx",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "h7k2m9q4wx"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "DataProcessed",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "h7k2m9q4wx"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "ConnectCount",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "w3n8p1c6ty"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "MessageCount",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "w3n8p1c6ty"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "ClientError",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "w3n8p1c6ty"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "IntegrationError",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "w3n8p1c6ty"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "ExecutionError",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "w3n8p1c6ty"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/ApiGateway",
+    "name": "IntegrationLatency",
+    "dimensions": [
+      {
+        "name": "ApiId",
+        "value": "w3n8p1c6ty"
+      },
+      {
+        "name": "Stage",
+        "value": "prod"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "BucketSizeBytes",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "StorageType",
+        "value": "StandardStorage"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "BucketSizeBytes",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "StorageType",
+        "value": "StandardIAStorage"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "NumberOfObjects",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "StorageType",
+        "value": "AllStorageTypes"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "AllRequests",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "FilterId",
+        "value": "EntireBucket"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "GetRequests",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "FilterId",
+        "value": "EntireBucket"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "PutRequests",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "FilterId",
+        "value": "EntireBucket"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "BytesDownloaded",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "FilterId",
+        "value": "EntireBucket"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "BytesUploaded",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "FilterId",
+        "value": "EntireBucket"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "4xxErrors",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "FilterId",
+        "value": "EntireBucket"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "5xxErrors",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "FilterId",
+        "value": "EntireBucket"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "FirstByteLatency",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "FilterId",
+        "value": "EntireBucket"
+      }
+    ]
+  },
+  {
+    "namespace": "AWS/S3",
+    "name": "TotalRequestLatency",
+    "dimensions": [
+      {
+        "name": "BucketName",
+        "value": "ward-records"
+      },
+      {
+        "name": "FilterId",
+        "value": "EntireBucket"
+      }
+    ]
+  }
+]

@@ -1,0 +1,122 @@
+namespace sphygmomanometer.query
+
+test "Statistic and PeriodChoice parsing" {
+    assert Statistic.parse("p95") == .None
+    assert Statistic.parse("Minimum") == .Some(.Minimum)
+    assert Statistic.wire(.Minimum) == "Minimum"
+    assert Statistic.parse("p99") == .Some(.P99)
+    assert Statistic.wire(.P99) == "p99"
+    assert PeriodChoice.parse("300s") == .Some(.Seconds300)
+    assert PeriodChoice.parse("6h") == .Some(.Seconds21600)
+    assert PeriodChoice.parse("1d") == .Some(.Seconds86400)
+    assert PeriodChoice.seconds(.Seconds21600, 3600) == 21600
+    assert PeriodChoice.seconds(.Seconds86400, 3600) == 86400
+    assert PeriodChoice.seconds(.Auto, 10 * 60) == 60
+    assert PeriodChoice.seconds(.Auto, 24 * 3600) == 60
+    assert PeriodChoice.seconds(.Auto, 3 * 24 * 3600) == 300
+    assert PeriodChoice.seconds(.Auto, 7 * 24 * 3600) == 900
+    assert PeriodChoice.seconds(.Auto, 28 * 24 * 3600) == 3600
+    assert PeriodChoice.seconds(.Auto, 40 * 24 * 3600) == 3600
+    assert PeriodChoice.seconds(.Auto, 90 * 24 * 3600) == 3600
+    assert PeriodChoice.seconds(.Seconds60, 28 * 24 * 3600) == 300
+    assert PeriodChoice.seconds(.Seconds60, 180 * 24 * 3600) == 3600
+}
+
+test "relative presets cover the picker windows" {
+    assert TimePreset.parse("3h") == .Some(.Hours3)
+    assert TimePreset.parse("1d") == .Some(.Days1)
+    assert TimePreset.parse("4w") == .Some(.Weeks4)
+    assert TimePreset.parse("6mo") == .Some(.Months6)
+    assert TimePreset.range_seconds(.Months3) == 90 * 24 * 3600
+    let now = aws.Timestamp.from_epoch_seconds(1_700_000_000)
+    let window = window_for_preset(.Weeks1, now)
+    assert window.0.ns == now.ns - 7 * 24 * 3600 * 1_000_000_000
+}
+
+test "window_for_preset subtracts the right duration" {
+    let now = aws.Timestamp.from_epoch_seconds(1_700_000_000)
+    let window = window_for_preset(.Hours1, now)
+    let start = window.0
+    let end = window.1
+    assert end.ns == now.ns
+    assert start.ns == now.ns - 3600 * 1_000_000_000
+}
+
+test "build_get_metric_data fills MetricStat fields" {
+    let start = aws.Timestamp.from_epoch_seconds(1000)
+    let end = aws.Timestamp.from_epoch_seconds(1000 + 3600)
+    let req = build_get_metric_data(
+        [
+            SelectedMetric {
+                id: "m1",
+                r#namespace: "AWS/EC2",
+                metric_name: "CPUUtilization",
+                dimensions: [
+                    aws.cloudwatch.Dimension {
+                        name: .Some("InstanceId"),
+                        value: .Some("i-1"),
+                    },
+                ],
+                label: .Some("cpu"),
+            },
+        ],
+        .Average,
+        .Seconds300,
+        start,
+        end,
+    )?
+    let queries = req.metric_data_queries ?? []
+    assert queries.len() == 1
+    let q = queries[0]
+    assert q.id == .Some("m1")
+    assert q.label == .Some("cpu")
+    match q.metric_stat {
+        .Some(ms) => {
+            assert ms.period == .Some(300)
+            assert ms.stat == .Some("Average")
+            match ms.metric {
+                .Some(metric) => assert metric.r#namespace == .Some("AWS/EC2"),
+                .None => assert false,
+            }
+        },
+        .None => assert false,
+    }
+    match req.scan_by {
+        .Some(scan) => assert scan.value == "TimestampAscending",
+        .None => assert false,
+    }
+}
+
+test "metric_id_ok accepts CloudWatch ids" {
+    assert metric_id_ok("m1")
+    assert metric_id_ok("q_cpu")
+    assert !metric_id_ok("1bad")
+    assert !metric_id_ok("bad-id")
+    assert !metric_id_ok("")
+}
+
+test "build_get_metric_data rejects too many queries and bad ids" {
+    let start = aws.Timestamp.from_epoch_seconds(1000)
+    let end = aws.Timestamp.from_epoch_seconds(1600)
+    let bad = try build_get_metric_data(
+        [SelectedMetric { id: "1x", r#namespace: "AWS/EC2", metric_name: "CPUUtilization" }],
+        .Average,
+        .Seconds60,
+        start,
+        end,
+    )
+    assert bad is .Err(e) && e.code == "BadMetricId"
+
+    let many: Vec<SelectedMetric> = []
+    let i: u64 = 0
+    while i < MAX_QUERIES + 1 {
+        many.push(SelectedMetric {
+            id: "mx",
+            r#namespace: "AWS/EC2",
+            metric_name: "CPUUtilization",
+        })
+        i += 1
+    }
+    let too_many = try build_get_metric_data(many, .Average, .Seconds60, start, end)
+    assert too_many is .Err(e) && e.code == "TooManyQueries"
+}

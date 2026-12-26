@@ -1,0 +1,47 @@
+[
+  {
+    "id": "us-east-1",
+    "partition": "commercial",
+    "displayName": "US East (N. Virginia)"
+  },
+  {
+    "id": "us-east-2",
+    "partition": "commercial",
+    "displayName": "US East (Ohio)"
+  },
+  {
+    "id": "us-west-1",
+    "partition": "commercial",
+    "displayName": "US West (N. California)"
+  },
+  {
+    "id": "us-west-2",
+    "partition": "commercial",
+    "displayName": "US West (Oregon)"
+  },
+  {
+    "id": "eu-west-1",
+    "partition": "commercial",
+    "displayName": "Europe (Ireland)"
+  },
+  {
+    "id": "eu-central-1",
+    "partition": "commercial",
+    "displayName": "Europe (Frankfurt)"
+  },
+  {
+    "id": "ap-southeast-1",
+    "partition": "commercial",
+    "displayName": "Asia Pacific (Singapore)"
+  },
+  {
+    "id": "ap-northeast-1",
+    "partition": "commercial",
+    "displayName": "Asia Pacific (Tokyo)"
+  },
+  {
+    "id": "eusc-de-east-1",
+    "partition": "eusc",
+    "displayName": "EU Sovereign Cloud (Germany)"
+  }
+]

@@ -1,0 +1,69 @@
+/// What a response of the restXml, awsQuery and ec2Query protocols says when its call failed.
+namespace aws.internal
+
+/// The text of `name` in an error document: inside its `<Error>` element. Amazon S3 sends
+/// that element as the document itself, the other restXml services and the awsQuery ones
+/// inside `<ErrorResponse>`, and the ec2Query protocol inside `<Response><Errors>`.
+priv fn error_text(root: aws.xml.Node, name: str) -> str {
+    for child in root.children {
+        if child.name == "Error" {
+            if child.child_text(name) is .Some(text) { return text }
+        }
+        if child.name == "Errors" {
+            for inner in child.children {
+                if inner.name == "Error" {
+                    if inner.child_text(name) is .Some(text) { return text }
+                }
+            }
+        }
+    }
+    root.child_text(name) ?? ""
+}
+
+/// The code of an error that says nothing but its status, as the answer to a `HEAD` request
+/// does: a missing object is `NotFound`, which is what Amazon S3's model calls it.
+priv fn status_code_name(status: u16) -> str {
+    match status {
+        301 => "MovedPermanently",
+        304 => "NotModified",
+        400 => "BadRequest",
+        401 => "Unauthorized",
+        403 => "Forbidden",
+        404 => "NotFound",
+        405 => "MethodNotAllowed",
+        409 => "Conflict",
+        412 => "PreconditionFailed",
+        416 => "RequestedRangeNotSatisfiable",
+        429 => "TooManyRequests",
+        500 => "InternalServerError",
+        501 => "NotImplemented",
+        502 => "BadGateway",
+        503 => "ServiceUnavailable",
+        504 => "GatewayTimeout",
+        _ => "UnknownError",
+    }
+}
+
+/// The failure an error document describes: `root` is the document the body of `resp` is.
+priv fn xml_error_in(move resp: aws.HttpResponse, root: aws.xml.Node) -> aws.Error {
+    let code = error_text(root, "Code").trim()
+    if code.is_empty() { code = status_code_name(resp.status) }
+    let id = request_id(resp)
+    if id.is_empty() { id = error_text(root, "RequestId").trim() }
+    // ec2Query spells it its own way.
+    if id.is_empty() { id = (root.child_text("RequestID") ?? "").trim() }
+    service_error(code, error_text(root, "Message"), id, move resp)
+}
+
+/// The error a restXml, awsQuery or ec2Query response carries: the code and the message of
+/// its error document, or for a response without one a code that names its status.
+priv fn xml_error(move resp: aws.HttpResponse) -> aws.Error {
+    let parsed = try aws.xml.parse(resp.body)
+    match parsed {
+        .Ok(root) => xml_error_in(move resp, root),
+        .Err(_) => {
+            let message = if blank(resp.body) { "" } else { std.text.from_utf8_lossy(resp.body) }
+            service_error(status_code_name(resp.status), message, request_id(resp), move resp)
+        },
+    }
+}
