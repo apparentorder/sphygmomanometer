@@ -68,3 +68,136 @@ pub const RESOURCE_NOT_FOUND_EXCEPTION: str = "ResourceNotFoundException"
 /// The request failed validation. One or more input parameters do not satisfy the constraints that
 /// the operation requires.
 pub const VALIDATION_EXCEPTION: str = "ValidationException"
+
+/// The errors the model of CloudWatch names, each with its structure: what the service sends with
+/// the error beside its code. `of` tells which one an `aws.Error` is.
+pub enum Modeled {
+    ConcurrentModificationException(aws.cloudwatch.ConcurrentModificationException),
+    ConflictException(aws.cloudwatch.ConflictException),
+    DashboardInvalidInputError(aws.cloudwatch.DashboardInvalidInputError),
+    DashboardNotFoundError(aws.cloudwatch.DashboardNotFoundError),
+    InternalServiceFault(aws.cloudwatch.InternalServiceFault),
+    InvalidFormatFault(aws.cloudwatch.InvalidFormatFault),
+    InvalidNextToken(aws.cloudwatch.InvalidNextToken),
+    InvalidParameterCombinationException(aws.cloudwatch.InvalidParameterCombinationException),
+    InvalidParameterValueException(aws.cloudwatch.InvalidParameterValueException),
+    KmsAccessDeniedException(aws.cloudwatch.KmsAccessDeniedException),
+    KmsKeyDisabledException(aws.cloudwatch.KmsKeyDisabledException),
+    KmsKeyNotFoundException(aws.cloudwatch.KmsKeyNotFoundException),
+    LimitExceededException(aws.cloudwatch.LimitExceededException),
+    LimitExceededFault(aws.cloudwatch.LimitExceededFault),
+    MissingRequiredParameterException(aws.cloudwatch.MissingRequiredParameterException),
+    ResourceConflict(aws.cloudwatch.ResourceConflict),
+    ResourceNotFound(aws.cloudwatch.ResourceNotFound),
+    ResourceNotFoundException(aws.cloudwatch.ResourceNotFoundException),
+    ValidationException(aws.cloudwatch.ValidationException),
+    /// None of them: an error the service has and its model does not, or a failure that is
+    /// no answer of the service, as `aws.Error.kind` says.
+    Unknown,
+}
+
+/// Which error of the model `e` is, with the members the answer of the service gave it. The code
+/// decides, so an error with no answer to read, as a test makes one from a code alone, is its
+/// variant with nothing set but the message. Every operation still fails with `aws.Error`, which
+/// has the message, the status and the request id.
+pub fn of(e: aws.Error) -> Modeled {
+    if e.kind != .Service { return .Unknown }
+    match e.code {
+        "ConcurrentModificationException" => {
+            let members = aws.internal.error_json<aws.cloudwatch.ConcurrentModificationException>(e)
+            members.message = aws.internal.error_message(members.message, e)
+            .ConcurrentModificationException(members)
+        },
+        "ConflictException" => {
+            let members = aws.internal.error_json<aws.cloudwatch.ConflictException>(e)
+            members.message = aws.internal.error_message(members.message, e)
+            .ConflictException(members)
+        },
+        "DashboardInvalidInputError" => {
+            let members = aws.internal.error_json<aws.cloudwatch.DashboardInvalidInputError>(e)
+            members.message = aws.internal.error_message(members.message, e)
+            .DashboardInvalidInputError(members)
+        },
+        "DashboardNotFoundError" => {
+            let members = aws.internal.error_json<aws.cloudwatch.DashboardNotFoundError>(e)
+            members.message = aws.internal.error_message(members.message, e)
+            .DashboardNotFoundError(members)
+        },
+        "InternalServiceFault" => {
+            let members = aws.internal.error_json<aws.cloudwatch.InternalServiceFault>(e)
+            members.message = aws.internal.error_message(members.message, e)
+            .InternalServiceFault(members)
+        },
+        "InvalidFormatFault" => {
+            let members = aws.internal.error_json<aws.cloudwatch.InvalidFormatFault>(e)
+            members.message = aws.internal.error_message(members.message, e)
+            .InvalidFormatFault(members)
+        },
+        "InvalidNextToken" => {
+            let members = aws.internal.error_json<aws.cloudwatch.InvalidNextToken>(e)
+            members.message = aws.internal.error_message(members.message, e)
+            .InvalidNextToken(members)
+        },
+        "InvalidParameterCombinationException" => {
+            let members = aws.internal.error_json<aws.cloudwatch.InvalidParameterCombinationException>(e)
+            members.message = aws.internal.error_message(members.message, e)
+            .InvalidParameterCombinationException(members)
+        },
+        "InvalidParameterValueException" => {
+            let members = aws.internal.error_json<aws.cloudwatch.InvalidParameterValueException>(e)
+            members.message = aws.internal.error_message(members.message, e)
+            .InvalidParameterValueException(members)
+        },
+        "KmsAccessDeniedException" => {
+            let members = aws.internal.error_json<aws.cloudwatch.KmsAccessDeniedException>(e)
+            members.message = aws.internal.error_message(members.message, e)
+            .KmsAccessDeniedException(members)
+        },
+        "KmsKeyDisabledException" => {
+            let members = aws.internal.error_json<aws.cloudwatch.KmsKeyDisabledException>(e)
+            members.message = aws.internal.error_message(members.message, e)
+            .KmsKeyDisabledException(members)
+        },
+        "KmsKeyNotFoundException" => {
+            let members = aws.internal.error_json<aws.cloudwatch.KmsKeyNotFoundException>(e)
+            members.message = aws.internal.error_message(members.message, e)
+            .KmsKeyNotFoundException(members)
+        },
+        "LimitExceededException" => {
+            let members = aws.internal.error_json<aws.cloudwatch.LimitExceededException>(e)
+            members.message = aws.internal.error_message(members.message, e)
+            .LimitExceededException(members)
+        },
+        "LimitExceededFault" => {
+            let members = aws.internal.error_json<aws.cloudwatch.LimitExceededFault>(e)
+            members.message = aws.internal.error_message(members.message, e)
+            .LimitExceededFault(members)
+        },
+        "MissingRequiredParameterException" => {
+            let members = aws.internal.error_json<aws.cloudwatch.MissingRequiredParameterException>(e)
+            members.message = aws.internal.error_message(members.message, e)
+            .MissingRequiredParameterException(members)
+        },
+        "ResourceConflict" => {
+            let members = aws.internal.error_json<aws.cloudwatch.ResourceConflict>(e)
+            members.message = aws.internal.error_message(members.message, e)
+            .ResourceConflict(members)
+        },
+        "ResourceNotFound" => {
+            let members = aws.internal.error_json<aws.cloudwatch.ResourceNotFound>(e)
+            members.message = aws.internal.error_message(members.message, e)
+            .ResourceNotFound(members)
+        },
+        "ResourceNotFoundException" => {
+            let members = aws.internal.error_json<aws.cloudwatch.ResourceNotFoundException>(e)
+            members.message = aws.internal.error_message(members.message, e)
+            .ResourceNotFoundException(members)
+        },
+        "ValidationException" => {
+            let members = aws.internal.error_json<aws.cloudwatch.ValidationException>(e)
+            members.message = aws.internal.error_message(members.message, e)
+            .ValidationException(members)
+        },
+        _ => .Unknown,
+    }
+}

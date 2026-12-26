@@ -236,7 +236,7 @@ pub fn sph_list_metrics(
                         aws.CredentialsProvider.Static(creds),
                         aws.crt.Live.WithProvider(aws.crt.Options.from_env()),
                         aws.Call.Live(config),
-                        aws.Call.Retry(aws.RetryPolicy {}),
+                        aws.Call.Retry.Standard(aws.RetryStrategy {}),
                         aws.cloudwatch.CloudWatch.Live,
                     } {
                         sphygmomanometer.api.list_metrics_json(req)?
@@ -287,7 +287,7 @@ pub fn sph_get_metric_data(
                         aws.CredentialsProvider.Static(creds),
                         aws.crt.Live.WithProvider(aws.crt.Options.from_env()),
                         aws.Call.Live(config),
-                        aws.Call.Retry(aws.RetryPolicy {}),
+                        aws.Call.Retry.Standard(aws.RetryStrategy {}),
                         aws.cloudwatch.CloudWatch.Live,
                     } {
                         sphygmomanometer.api.get_metric_data_json(req, now)?
@@ -328,7 +328,7 @@ pub fn sph_list_dashboards(
                         aws.CredentialsProvider.Static(creds),
                         aws.crt.Live.WithProvider(aws.crt.Options.from_env()),
                         aws.Call.Live(config),
-                        aws.Call.Retry(aws.RetryPolicy {}),
+                        aws.Call.Retry.Standard(aws.RetryStrategy {}),
                         aws.cloudwatch.CloudWatch.Live,
                     } {
                         sphygmomanometer.api.list_dashboards_json()?
@@ -378,7 +378,7 @@ pub fn sph_get_dashboard(
                         aws.CredentialsProvider.Static(creds),
                         aws.crt.Live.WithProvider(aws.crt.Options.from_env()),
                         aws.Call.Live(config),
-                        aws.Call.Retry(aws.RetryPolicy {}),
+                        aws.Call.Retry.Standard(aws.RetryStrategy {}),
                         aws.cloudwatch.CloudWatch.Live,
                     } {
                         sphygmomanometer.api.get_dashboard_json(req)?

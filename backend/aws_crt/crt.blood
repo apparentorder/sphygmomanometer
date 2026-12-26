@@ -22,7 +22,8 @@
 /// readable when the response is there, and the task waits on that with `std.sys.Poll`, a wait
 /// Blood's scheduler knows about. The worker is free for other tasks meanwhile, and a timeout or
 /// a cancellation around the call ends the wait, and the exchange with it. Signing and resolving
-/// credentials are still one blocking call each, with a deadline.
+/// credentials are still one blocking call each, with a deadline. So is asking for the bearer
+/// token of an IAM Identity Center session, which waits the same way while a token is renewed.
 ///
 /// A request that asks for its response as it arrives (`aws.HttpRequest.streamed`) gets it that
 /// way when it is a success: the head first, and then the body piece by piece, each piece waited
@@ -43,8 +44,16 @@ priv const ERR_CANCELLED: i32 = -8
 priv const ERR_CLOSED: i32 = -9
 /// `Native.http_open`: the call has no stream to open, and `Native.http_take` says what it has.
 priv const NOT_A_STREAM: i32 = 1
-/// `Native.stream_read`: nothing came since the last piece.
+/// `Native.stream_read`: nothing came since the last piece. `Native.exchange_write`: not now.
 priv const PENDING: i32 = 2
+/// `Native.exchange_write`: the exchange is over before its body.
+priv const ANSWERED: i32 = 3
+
+/// What `Native.sign` is asked for: Signature Version 4, Signature Version 4A, or Signature
+/// Version 4 with the credentials of an S3 Express session. The numbers of `shim.c`.
+priv const SIGN_V4: u32 = 0
+priv const SIGN_V4A: u32 = 1
+priv const SIGN_S3EXPRESS: u32 = 2
 
 /// The most `shim.c` keeps of a streamed body, and so the most one read can hand over.
 priv const STREAM_WINDOW: u64 = 262_144
@@ -60,6 +69,8 @@ priv const ERR_CAP: u64 = 512
 /// token; the ones it issues today are a few hundred bytes to a few thousand. A longer one fails
 /// the call as `CrtFailure` instead of coming back cut.
 priv const KEY_CAP: u64 = 8192
+/// Room for an account id, which is twelve digits. A longer one reads as none.
+priv const ACCOUNT_CAP: u64 = 256
 
 /// The C symbols of `shim.c`. Provide it next to a layer of this package:
 /// `provide { aws.crt.Native, aws.crt.Live(options), .. }`.
@@ -129,14 +140,52 @@ pub shareable extern service Native {
 
     priv fn stream_close(runtime: u64, stream: u64) = "blood_aws_stream_close"
 
-    priv fn clock_ns() -> u64 = "blood_aws_clock_ns"
-
-    priv fn sign(
+    priv fn exchange_begin(
         runtime: u64,
         method: [u8],
         url: [u8],
         headers: [u8],
+        timeout_ms: u64,
+        streamed: u32,
+        mut code: i32,
+        mut err_buf: [u8],
+        mut err_len: std.ffi.CSize,
+    ) -> u64 = "blood_aws_exchange_begin"
+
+    priv fn exchange_write(
+        entered: std.ffi.MutPtr<u8>,
+        piece: [u8],
+        end: u32,
+        mut err_buf: [u8],
+        mut err_len: std.ffi.CSize,
+    ) -> i32 = "blood_aws_exchange_write"
+
+    priv fn exchange_wait(entered: std.ffi.MutPtr<u8>, for_answer: u32, slice_ms: u64) -> u32 = "blood_aws_exchange_wait"
+
+    priv fn exchange_ready(entered: std.ffi.MutPtr<u8>, for_answer: u32) -> u32 = "blood_aws_exchange_ready"
+
+    priv fn exchange_left_ns(entered: std.ffi.MutPtr<u8>) -> u64 = "blood_aws_exchange_left_ns"
+
+    priv fn exchange_write_fd(entered: std.ffi.MutPtr<u8>) -> i32 = "blood_aws_exchange_write_fd"
+
+    priv fn exchange_answer(
+        entered: std.ffi.MutPtr<u8>,
+        mut open: u32,
+        mut code: i32,
+        mut err_buf: [u8],
+        mut err_len: std.ffi.CSize,
+    ) -> Option<std.ffi.MutPtr<u8>> = "blood_aws_exchange_answer"
+
+    priv fn clock_ns() -> u64 = "blood_aws_clock_ns"
+
+    priv fn sign(
+        runtime: u64,
+        how: u32,
+        method: [u8],
+        url: [u8],
+        headers: [u8],
         body: [u8],
+        payload: [u8],
         signing_region: [u8],
         signing_name: [u8],
         epoch_ms: u64,
@@ -147,7 +196,14 @@ pub shareable extern service Native {
         mut code: i32,
         mut err_buf: [u8],
         mut err_len: std.ffi.CSize,
-    ) -> Option<std.ffi.MutPtr<u8>> = "blood_aws_sign"
+    ) -> Option<std.ffi.MutPtr<u8>> = "blood_aws_sign_how"
+
+    priv fn sigv4a_verify(
+        string_to_sign: [u8],
+        signature: [u8],
+        pub_x: [u8],
+        pub_y: [u8],
+    ) -> i32 = "blood_aws_sigv4a_verify"
 
     priv fn credentials_get(
         runtime: u64,
@@ -158,9 +214,34 @@ pub shareable extern service Native {
         mut secret_key_len: std.ffi.CSize,
         mut token: [u8],
         mut token_len: std.ffi.CSize,
+        mut account: [u8],
+        mut account_len: std.ffi.CSize,
         mut err_buf: [u8],
         mut err_len: std.ffi.CSize,
     ) -> i32 = "blood_aws_credentials_get"
+
+    priv fn credentials_identity(
+        runtime: u64,
+        timeout_ms: u64,
+        mut access_key: [u8],
+        mut access_key_len: std.ffi.CSize,
+        mut account: [u8],
+        mut account_len: std.ffi.CSize,
+        mut err_buf: [u8],
+        mut err_len: std.ffi.CSize,
+    ) -> i32 = "blood_aws_credentials_identity"
+
+    priv fn sso_token_get(
+        runtime: u64,
+        timeout_ms: u64,
+        mut token: [u8],
+        mut token_len: std.ffi.CSize,
+        mut expires_s: u64,
+        mut err_buf: [u8],
+        mut err_len: std.ffi.CSize,
+    ) -> i32 = "blood_aws_sso_token_get"
+
+    priv fn sso_look_in(runtime: u64, config_file: [u8], profile: [u8], cache_dir: [u8], oidc_url: [u8]) -> i32 = "blood_aws_sso_look_in"
 
     priv fn result_status(result: std.ffi.MutPtr<u8>) -> u32 = "blood_aws_result_status"
 
@@ -433,7 +514,7 @@ priv fn send_on(h: Handle, req: aws.HttpRequest, timeout_ms: u64, how: Waiting) 
         req.body,
         timeout_ms,
         if how is .OnDescriptor { 1u32 } else { 0u32 },
-        if req.streamed { 1u32 } else { 0u32 },
+        how_of(req),
         mut fd,
         mut code,
         mut err_buf.slice_mut(0, ERR_CAP),
@@ -595,8 +676,194 @@ pub fn Runtime.close_response(rt: Runtime, stream: u64) needs { Native } {
     Native.stream_close(rt.handle.id, stream)
 }
 
+/// What a write to, or the end of, a request that is no longer there fails as.
+/// What the shim is told of an exchange: bit 0, the response of a success is wanted as it
+/// arrives; bit 1, the exchange is one of HTTP/2 or fails.
+priv fn how_of(req: aws.HttpRequest) -> u32 {
+    let how: u32 = if req.streamed { 1u32 } else { 0u32 }
+    if req.http2 { how + 2u32 } else { how }
+}
+
+priv fn upload_closed(upload: u64) -> aws.Error {
+    aws.Error {
+        kind: .Config,
+        code: "UploadClosed",
+        message: "no request ${upload} is being written: it was closed, the transport it was begun on was closed, or this transport never began one under that number",
+    }
+}
+
+/// `aws.Transport.begin`: the request goes out with its headers, and its body is what
+/// `write_on` hands over afterwards.
+priv fn begin_on(h: Handle, req: aws.HttpRequest, timeout_ms: u64) -> u64 needs { Native } fails { aws.Error } {
+    let headers = pack_headers(req.headers)?
+    if std.tasks.scope_cancelled() {
+        fail failure(ERR_CANCELLED, "cancelled before the request was sent", false)
+    }
+    let err_buf = std.Vec.zeroed_u8(ERR_CAP)
+    let err_len = std.ffi.CSize.from_u64(0)
+    let code: i32 = 0
+    let id = Native.exchange_begin(
+        h.id,
+        req.method,
+        req.url,
+        headers,
+        timeout_ms,
+        how_of(req),
+        mut code,
+        mut err_buf.slice_mut(0, ERR_CAP),
+        mut err_len,
+    )
+    if id == 0 {
+        fail failure(code, err_text(err_buf, err_len.to_u64(), "the request failed"), false)
+    }
+    id
+}
+
+/// Waits on `fd` until the exchange behind `entered` takes a piece (`for_answer` 0) or has an
+/// answer (1), its time is up, or the task is cancelled. As in `poll_until_over`, only what the
+/// shim says ends the wait.
+priv fn poll_exchange(entered: std.ffi.MutPtr<u8>, fd: i32, for_answer: u32) needs { Native, std.sys.Poll } fails { std.sys.IoError } {
+    let poller = std.sys.Poll.open()?
+    defer { let _ = try std.sys.Poll.close(mut poller) }
+    std.sys.Poll.register(mut poller, fd, std.sys.Token { raw: 1 }, std.sys.Interest.of(.Readable))?
+    let events: Vec<std.sys.PollEvent> = []
+    loop {
+        if Native.exchange_ready(entered, for_answer) != 0 || std.tasks.scope_cancelled() { break }
+        let left = Native.exchange_left_ns(entered)
+        if left == 0 { break }
+        let asked = if left > 3_600_000_000_000 { 3_600_000_000_000 } else { left }
+        let _ = std.sys.Poll.wait(mut poller, mut events, .Some(asked))?
+    }
+}
+
+/// The same wait inside C, which holds the worker.
+priv fn wait_exchange_in_c(entered: std.ffi.MutPtr<u8>, for_answer: u32) needs { Native } {
+    loop {
+        if Native.exchange_wait(entered, for_answer, WAIT_SLICE_MS) != 0 { break }
+        if Native.exchange_left_ns(entered) == 0 || std.tasks.scope_cancelled() { break }
+    }
+}
+
+priv fn wait_exchange(entered: std.ffi.MutPtr<u8>, fd: i32, for_answer: u32, how: Waiting) needs { Native, std.sys.Poll } {
+    let polled = if fd >= 0 && how is .OnDescriptor { (try poll_exchange(entered, fd, for_answer)) is .Ok(_) } else { false }
+    if !polled { wait_exchange_in_c(entered, for_answer) }
+}
+
+/// How `hand_over` ended.
+priv enum Handed {
+    /// The shim has the piece, or the end.
+    Taken,
+    /// The exchange is over before its body: its answer says how.
+    Answered,
+    /// The shim took nothing for as long as the exchange waits.
+    TimeUp,
+}
+
+/// Hands `piece` to the exchange behind `entered`, or with `end` the end of its body, waiting
+/// while the shim takes nothing.
+priv fn hand_over(entered: std.ffi.MutPtr<u8>, fd: i32, piece: [u8], end: bool, how: Waiting) -> Handed needs { Native, std.sys.Poll } fails { aws.Error } {
+    let err_buf = std.Vec.zeroed_u8(ERR_CAP)
+    let err_len = std.ffi.CSize.from_u64(0)
+    loop {
+        let code = Native.exchange_write(entered, piece, if end { 1u32 } else { 0u32 }, mut err_buf.slice_mut(0, ERR_CAP), mut err_len)
+        if code == 0 { return .Taken }
+        if code == ANSWERED { return .Answered }
+        if code != PENDING {
+            fail failure(code, err_text(err_buf, err_len.to_u64(), "the body was not written"), false)
+        }
+        if std.tasks.scope_cancelled() {
+            fail failure(ERR_CANCELLED, "cancelled while writing the body of the request", false)
+        }
+        if Native.exchange_left_ns(entered) == 0 { return .TimeUp }
+        wait_exchange(entered, fd, 0, how)
+    }
+}
+
+/// `aws.Transport.write`: the next bytes of the body of the request `upload`.
+priv fn write_on(h: Handle, upload: u64, piece: [u8], how: Waiting) -> bool needs { Native, std.sys.Poll } fails { aws.Error } {
+    let fd: i32 = -1
+    let .Some(entered) = Native.stream_enter(h.id, upload, mut fd) else {
+        fail upload_closed(upload)
+    }
+    defer Native.stream_leave(entered)
+    // A writer waits on a descriptor of its own: the other is the reader's.
+    fd = Native.exchange_write_fd(entered)
+    let at: u64 = 0
+    while at < piece.len() {
+        let end = if piece.len() - at > STREAM_WINDOW { at + STREAM_WINDOW } else { piece.len() }
+        match hand_over(entered, fd, piece[at..end], false, how)? {
+            .Taken => {}
+            .Answered => { return false }
+            .TimeUp => {
+                // The request ends here, unfinished: a body in chunks that was ended now would
+                // pass for whole.
+                Native.stream_close(h.id, upload)
+                fail failure(ERR_TIMEOUT, "timed out writing the body of the request: the service took nothing for as long as this transport waits", false)
+            }
+        }
+        at = end
+    }
+    true
+}
+
+/// `aws.Transport.finish`: the end of the body of the request `upload`, and the response.
+/// Says that the body is over. An exchange that is over before its body has its answer
+/// already, and one whose time is up says so when it is asked for its answer.
+priv fn end_on(h: Handle, upload: u64, how: Waiting) needs { Native, std.sys.Poll } fails { aws.Error } {
+    let fd: i32 = -1
+    let .Some(entered) = Native.stream_enter(h.id, upload, mut fd) else {
+        fail upload_closed(upload)
+    }
+    defer Native.stream_leave(entered)
+    let none: Vec<u8> = []
+    let _ = hand_over(entered, Native.exchange_write_fd(entered), none, true, how)?
+}
+
+priv fn finish_on(h: Handle, upload: u64, how: Waiting) -> aws.HttpResponse needs { Native, std.sys.Poll } fails { aws.Error } {
+    end_on(h, upload, how)?
+    answer_on(h, upload, how)?
+}
+
+/// Waits for the answer of an exchange, with its body ended or not, and takes it.
+priv fn answer_on(h: Handle, upload: u64, how: Waiting) -> aws.HttpResponse needs { Native, std.sys.Poll } fails { aws.Error } {
+    let fd: i32 = -1
+    let .Some(entered) = Native.stream_enter(h.id, upload, mut fd) else {
+        fail upload_closed(upload)
+    }
+    defer Native.stream_leave(entered)
+    loop {
+        if Native.exchange_ready(entered, 1) != 0 || Native.exchange_left_ns(entered) == 0 { break }
+        if std.tasks.scope_cancelled() { break }
+        wait_exchange(entered, fd, 1, how)
+    }
+    let err_buf = std.Vec.zeroed_u8(ERR_CAP)
+    let err_len = std.ffi.CSize.from_u64(0)
+    let code: i32 = 0
+    let open: u32 = 0
+    let .Some(result) = Native.exchange_answer(entered, mut open, mut code, mut err_buf.slice_mut(0, ERR_CAP), mut err_len) else {
+        // What ended without an answer holds nothing more: its number goes now. An answer that
+        // was taken before ended nothing, and whoever reads it keeps it.
+        if open != 2 { Native.stream_close(h.id, upload) }
+        fail failure(code, err_text(err_buf, err_len.to_u64(), "the request failed"), false)
+    }
+    defer Native.result_free(result)
+    if open != 0 {
+        // The response is open under the number the request had: the caller's to read and close.
+        return aws.HttpResponse { status: Native.result_status(result).to_u16(), headers: result_headers(result), stream: upload }
+    }
+    Native.stream_close(h.id, upload)
+    aws.HttpResponse {
+        status: Native.result_status(result).to_u16(),
+        headers: result_headers(result),
+        body: result_body(result),
+    }
+}
+
+/// `req` signed the way `how` says (`SIGN_V4`, `SIGN_V4A`, `SIGN_S3EXPRESS`). For Signature
+/// Version 4A `signing_region` is the set of regions the signature holds in.
 priv fn sign_request(
     h: Handle,
+    how: u32,
     req: aws.HttpRequest,
     signing_region: str,
     signing_name: str,
@@ -613,10 +880,12 @@ priv fn sign_request(
     let code: i32 = 0
     let .Some(result) = Native.sign(
         h.id,
+        how,
         req.method,
         req.url,
         headers,
         req.body,
+        req.payload,
         signing_region,
         signing_name,
         (now.ns / 1_000_000).to_u64(),
@@ -637,6 +906,8 @@ priv fn sign_request(
         headers: result_headers(result),
         body: req.body.clone(),
         streamed: req.streamed,
+        payload: req.payload.clone(),
+        http2: req.http2,
     }
 }
 
@@ -655,11 +926,12 @@ pub fn Runtime.sign(
     now: std.time.Timestamp,
     creds: aws.Credentials,
 ) -> aws.HttpRequest needs { Native } fails { aws.Error } {
-    sign_with(rt.handle, req, signing_region, signing_name, now, creds)?
+    sign_with(rt.handle, SIGN_V4, req, signing_region, signing_name, now, creds)?
 }
 
 priv fn sign_with(
     h: Handle,
+    how: u32,
     req: aws.HttpRequest,
     signing_region: str,
     signing_name: str,
@@ -669,11 +941,12 @@ priv fn sign_with(
     if creds.access_key_id.is_empty() {
         fail aws.Error { kind: .Credentials, code: "NoCredentials", message: "the access key id is empty" }
     }
-    sign_request(h, req, signing_region, signing_name, now, creds, 0)?
+    sign_request(h, how, req, signing_region, signing_name, now, creds, 0)?
 }
 
 priv fn sign_with_chain_on(
     h: Handle,
+    how: u32,
     req: aws.HttpRequest,
     signing_region: str,
     signing_name: str,
@@ -682,7 +955,7 @@ priv fn sign_with_chain_on(
 ) -> aws.HttpRequest needs { Native } fails { aws.Error } {
     // An empty access key tells the shim to take the chain's credentials.
     let from_chain = aws.Credentials { access_key_id: "", secret_access_key: "" }
-    sign_request(h, req, signing_region, signing_name, now, from_chain, timeout_ms)?
+    sign_request(h, how, req, signing_region, signing_name, now, from_chain, timeout_ms)?
 }
 
 /// As `Runtime.sign`, with the credentials the default provider chain resolves. The secret key
@@ -696,11 +969,20 @@ pub fn Runtime.sign_with_chain(
     now: std.time.Timestamp,
     timeout_ms: u64,
 ) -> aws.HttpRequest needs { Native } fails { aws.Error } {
-    sign_with_chain_on(rt.handle, req, signing_region, signing_name, now, timeout_ms)?
+    sign_with_chain_on(rt.handle, SIGN_V4, req, signing_region, signing_name, now, timeout_ms)?
 }
 
 /// The credentials the default provider chain resolves: environment, shared config and
 /// credentials files, web identity, ECS and EC2 instance metadata, in that order.
+///
+/// A profile that names a role of IAM Identity Center (`sso_account_id`, `sso_role_name`) or a
+/// session of `aws login` (`login_session`), and no `role_arn`, is resolved by the CRT's
+/// provider for it, after the environment, in the order of the AWS CLI: the role of IAM
+/// Identity Center comes before static keys in the same profile, and `aws login` comes after
+/// the keys of the credentials file and before those of the config file. The token of an IAM
+/// Identity Center session that has expired is renewed first where `aws sso login` left the
+/// means to. A session that gives no credentials fails the call: nothing is looked for
+/// further down.
 ///
 /// The buffers the keys cross the boundary in are wiped before this returns. The value it
 /// returns is the caller's to look after.
@@ -720,6 +1002,9 @@ priv fn credentials_on(h: Handle, timeout_ms: u64) -> aws.Credentials needs { Na
     let access_key_len = std.ffi.CSize.from_u64(0)
     let secret_key_len = std.ffi.CSize.from_u64(0)
     let token_len = std.ffi.CSize.from_u64(0)
+    // No secret: the account the credentials belong to, where their source says it.
+    let account = std.Vec.zeroed_u8(ACCOUNT_CAP)
+    let account_len = std.ffi.CSize.from_u64(0)
     let err_buf = std.Vec.zeroed_u8(ERR_CAP)
     let err_len = std.ffi.CSize.from_u64(0)
     let code = Native.credentials_get(
@@ -731,6 +1016,8 @@ priv fn credentials_on(h: Handle, timeout_ms: u64) -> aws.Credentials needs { Na
         mut secret_key_len,
         mut token.slice_mut(0, KEY_CAP),
         mut token_len,
+        mut account.slice_mut(0, ACCOUNT_CAP),
+        mut account_len,
         mut err_buf.slice_mut(0, ERR_CAP),
         mut err_len,
     )
@@ -741,7 +1028,80 @@ priv fn credentials_on(h: Handle, timeout_ms: u64) -> aws.Credentials needs { Na
         access_key_id: std.text.from_utf8_lossy(access_key[0..access_key_len.to_u64()]),
         secret_access_key: std.text.from_utf8_lossy(secret_key[0..secret_key_len.to_u64()]),
         session_token: std.text.from_utf8_lossy(token[0..token_len.to_u64()]),
+        account_id: std.text.from_utf8_lossy(account[0..account_len.to_u64()]),
     }
+}
+
+/// Whose the credentials of the default chain are.
+priv struct Identity {
+    key_id: str
+    account_id: str
+}
+
+/// The access key id of the chain's credentials and the account their source names. Neither
+/// is a secret, and nothing else of the credentials is copied into Blood memory: asking for
+/// the account does not break what `Runtime.sign_with_chain` promises of the secret key.
+priv fn identity_on(h: Handle, timeout_ms: u64) -> Identity needs { Native } fails { aws.Error } {
+    let access_key = std.Vec.zeroed_u8(KEY_CAP)
+    let access_key_len = std.ffi.CSize.from_u64(0)
+    let account = std.Vec.zeroed_u8(ACCOUNT_CAP)
+    let account_len = std.ffi.CSize.from_u64(0)
+    let err_buf = std.Vec.zeroed_u8(ERR_CAP)
+    let err_len = std.ffi.CSize.from_u64(0)
+    let code = Native.credentials_identity(
+        h.id,
+        timeout_ms,
+        mut access_key.slice_mut(0, KEY_CAP),
+        mut access_key_len,
+        mut account.slice_mut(0, ACCOUNT_CAP),
+        mut account_len,
+        mut err_buf.slice_mut(0, ERR_CAP),
+        mut err_len,
+    )
+    if code != 0 {
+        fail failure(code, err_text(err_buf, err_len.to_u64(), "no credentials were found"), true)
+    }
+    Identity {
+        key_id: std.text.from_utf8_lossy(access_key[0..access_key_len.to_u64()]),
+        account_id: std.text.from_utf8_lossy(account[0..account_len.to_u64()]),
+    }
+}
+
+/// The bearer token of the IAM Identity Center session that the profile names, as
+/// `Live` provides it.
+///
+/// The buffer the token crosses the boundary in is wiped before this returns.
+priv fn sso_token_on(h: Handle, timeout_ms: u64) -> str needs { Native } fails { aws.Error } {
+    let token = std.Vec.zeroed_u8(KEY_CAP)
+    defer {
+        std.Vec.zeroize(mut token)
+    }
+    let token_len = std.ffi.CSize.from_u64(0)
+    let expires_s: u64 = 0
+    let err_buf = std.Vec.zeroed_u8(ERR_CAP)
+    let err_len = std.ffi.CSize.from_u64(0)
+    let code = Native.sso_token_get(
+        h.id,
+        timeout_ms,
+        mut token.slice_mut(0, KEY_CAP),
+        mut token_len,
+        mut expires_s,
+        mut err_buf.slice_mut(0, ERR_CAP),
+        mut err_len,
+    )
+    if code != 0 {
+        fail token_failure(code, err_text(err_buf, err_len.to_u64(), "no bearer token was found"))
+    }
+    std.text.from_utf8_lossy(token[0..token_len.to_u64()])
+}
+
+/// What a failed lookup of a bearer token means to `aws`: no token, where a lookup of
+/// credentials says no credentials.
+priv fn token_failure(code: i32, message: str) -> aws.Error {
+    if code == ERR_CREDENTIALS || code == ERR_TIMEOUT {
+        return aws.Error { kind: .Credentials, code: "NoToken", message: message.clone() }
+    }
+    failure(code, message, false)
 }
 
 /// The CRT's name and description of one of its error codes, as in `AWS_ERROR_SUCCESS: Success.`
@@ -754,10 +1114,23 @@ pub fn error_text(code: i32) -> str needs { Native } {
 /// The CRT as transport, signer and credentials provider.
 ///
 /// Requests go over HTTP/1.1 on pooled TLS connections, are signed with Signature Version 4 by
-/// aws-c-auth, and the default credential provider chain supplies the keys. A response that was
+/// aws-c-auth, or with Signature Version 4A where an endpoint takes nothing else, and the
+/// default credential provider chain supplies the keys. A call to a directory bucket of S3
+/// Express is signed with the session `aws.Call.S3Express` hands over. A response that was
 /// asked for as it arrives is handed over open, and read in pieces; one that is still open when
 /// the block of the layer ends is closed with the runtime.
-pub layer Live(options: Options): aws.Transport, aws.Signer, aws.CredentialsProvider needs { Native, std.sys.Clock, std.sys.Poll } fails { aws.Error } {
+///
+/// It is an `aws.TokenProvider` too, for `aws.Call.Bearer.WithProvider`: the token of the IAM
+/// Identity Center session the profile names (`sso_session`), from the cache of
+/// `aws sso login`. The runtime keeps what it read, and reads the file again when it was
+/// written again (by a login, or by the AWS CLI) or when the token is within fifteen minutes
+/// of its end. Such a token is renewed with the session's refresh token and written back to
+/// that cache, as the AWS CLI does, once a minute at most; while it still holds, a call is
+/// kept for five seconds at most by that, and never fails of it. A token that has expired and
+/// cannot be renewed fails the call as `NoToken`, with a message that says to run
+/// `aws sso login`. A call for an expired token blocks its worker like a lookup of
+/// credentials, for `Options.credentials_timeout_ms` at most.
+pub layer Live(options: Options): aws.Transport, aws.Signer, aws.CredentialsProvider, aws.TokenProvider needs { Native, std.sys.Clock, std.sys.Poll } fails { aws.Error } {
     let handle: Handle = open_handle(options)?
     defer close_handle(handle)
 
@@ -777,12 +1150,79 @@ pub layer Live(options: Options): aws.Transport, aws.Signer, aws.CredentialsProv
         Native.stream_close(handle.id, stream)
     }
 
+    fn uploads() -> bool {
+        true
+    }
+
+    fn begin(req: aws.HttpRequest) -> u64 fails { aws.Error } {
+        begin_on(handle, req, options.request_timeout_ms)?
+    }
+
+    fn write(upload: u64, piece: Vec<u8>) -> bool fails { aws.Error } {
+        write_on(handle, upload, piece, .OnDescriptor)?
+    }
+
+    fn finish(upload: u64) -> aws.HttpResponse fails { aws.Error } {
+        finish_on(handle, upload, .OnDescriptor)?
+    }
+
+    fn end(upload: u64) fails { aws.Error } {
+        end_on(handle, upload, .OnDescriptor)?
+    }
+
+    fn answer(upload: u64) -> aws.HttpResponse fails { aws.Error } {
+        answer_on(handle, upload, .OnDescriptor)?
+    }
+
     fn sign(req: aws.HttpRequest, signing_region: str, signing_name: str) -> aws.HttpRequest fails { aws.Error } {
-        sign_with_chain_on(handle, req, signing_region, signing_name, std.sys.Clock.wall(), options.credentials_timeout_ms)?
+        sign_with_chain_on(handle, SIGN_V4, req, signing_region, signing_name, std.sys.Clock.wall(), options.credentials_timeout_ms)?
+    }
+
+    // Signature Version 4A, by aws-c-auth, which derives the P-256 key from the credentials of
+    // the chain for the one signature: like the secret key, it never leaves C.
+    fn sign_v4a(req: aws.HttpRequest, region_set: str, signing_name: str) -> aws.HttpRequest fails { aws.Error } {
+        sign_with_chain_on(handle, SIGN_V4A, req, region_set, signing_name, std.sys.Clock.wall(), options.credentials_timeout_ms)?
+    }
+
+    // The session is the caller's to give: the chain is not asked.
+    fn sign_s3express(req: aws.HttpRequest, signing_region: str, signing_name: str, session: aws.Credentials) -> aws.HttpRequest fails { aws.Error } {
+        sign_with(handle, SIGN_S3EXPRESS, req, signing_region, signing_name, std.sys.Clock.wall(), session)?
+    }
+
+    // The account and the key id are no secrets, and are asked for without the secret key.
+    fn account_id() -> str fails { aws.Error } {
+        identity_on(handle, options.credentials_timeout_ms)?.account_id
+    }
+
+    fn key_id() -> str fails { aws.Error } {
+        identity_on(handle, options.credentials_timeout_ms)?.key_id
+    }
+
+    // The events of a stream are signed in Blood, with the credentials the chain resolves:
+    // what the signature is computed from is `aws.sigv4.sign_event`, which is checked against
+    // the vector of the CRT's own signer.
+    fn sign_event(prior: str, message: Vec<u8>, signing_region: str, signing_name: str, key_id: str) -> aws.EventSigned fails { aws.Error } {
+        let creds = credentials_on(handle, options.credentials_timeout_ms)?
+        aws.sigv4.same_key(creds, key_id)?
+        aws.sigv4.sign_event(prior, message, creds, signing_region, signing_name, std.sys.Clock.wall())?
+    }
+
+    // A request is presigned in Blood too, with the credentials the chain resolves:
+    // `aws.sigv4.presign` is checked against the vectors of the CRT's own signer. The secret
+    // key is in Blood memory for it, as it is for the events of a stream.
+    fn presign(req: aws.HttpRequest, signing_region: str, signing_name: str, expires_s: u64) -> aws.Presigned fails { aws.Error } {
+        let creds = credentials_on(handle, options.credentials_timeout_ms)?
+        aws.sigv4.presign(req, creds, signing_region, signing_name, std.sys.Clock.wall(), expires_s)?
     }
 
     fn credentials() -> aws.Credentials fails { aws.Error } {
         credentials_on(handle, options.credentials_timeout_ms)?
+    }
+
+    // The token of the IAM Identity Center session of the profile. Like the credentials, it is
+    // had in one blocking call, which `credentials_timeout_ms` bounds.
+    fn token() -> str fails { aws.Error } {
+        sso_token_on(handle, options.credentials_timeout_ms)?
     }
 }
 
@@ -808,8 +1248,60 @@ pub layer Live.WithProvider(options: Options): aws.Transport, aws.Signer needs {
         Native.stream_close(handle.id, stream)
     }
 
+    fn uploads() -> bool {
+        true
+    }
+
+    fn begin(req: aws.HttpRequest) -> u64 fails { aws.Error } {
+        begin_on(handle, req, options.request_timeout_ms)?
+    }
+
+    fn write(upload: u64, piece: Vec<u8>) -> bool fails { aws.Error } {
+        write_on(handle, upload, piece, .OnDescriptor)?
+    }
+
+    fn finish(upload: u64) -> aws.HttpResponse fails { aws.Error } {
+        finish_on(handle, upload, .OnDescriptor)?
+    }
+
+    fn end(upload: u64) fails { aws.Error } {
+        end_on(handle, upload, .OnDescriptor)?
+    }
+
+    fn answer(upload: u64) -> aws.HttpResponse fails { aws.Error } {
+        answer_on(handle, upload, .OnDescriptor)?
+    }
+
     fn sign(req: aws.HttpRequest, signing_region: str, signing_name: str) -> aws.HttpRequest fails { aws.Error } {
         let creds = aws.CredentialsProvider.credentials()?
-        sign_with(handle, req, signing_region, signing_name, std.sys.Clock.wall(), creds)?
+        sign_with(handle, SIGN_V4, req, signing_region, signing_name, std.sys.Clock.wall(), creds)?
+    }
+
+    fn sign_v4a(req: aws.HttpRequest, region_set: str, signing_name: str) -> aws.HttpRequest fails { aws.Error } {
+        let creds = aws.CredentialsProvider.credentials()?
+        sign_with(handle, SIGN_V4A, req, region_set, signing_name, std.sys.Clock.wall(), creds)?
+    }
+
+    fn sign_s3express(req: aws.HttpRequest, signing_region: str, signing_name: str, session: aws.Credentials) -> aws.HttpRequest fails { aws.Error } {
+        sign_with(handle, SIGN_S3EXPRESS, req, signing_region, signing_name, std.sys.Clock.wall(), session)?
+    }
+
+    fn account_id() -> str fails { aws.Error } {
+        aws.CredentialsProvider.credentials()?.account_id
+    }
+
+    fn key_id() -> str fails { aws.Error } {
+        aws.CredentialsProvider.credentials()?.access_key_id
+    }
+
+    fn sign_event(prior: str, message: Vec<u8>, signing_region: str, signing_name: str, key_id: str) -> aws.EventSigned fails { aws.Error } {
+        let creds = aws.CredentialsProvider.credentials()?
+        aws.sigv4.same_key(creds, key_id)?
+        aws.sigv4.sign_event(prior, message, creds, signing_region, signing_name, std.sys.Clock.wall())?
+    }
+
+    fn presign(req: aws.HttpRequest, signing_region: str, signing_name: str, expires_s: u64) -> aws.Presigned fails { aws.Error } {
+        let creds = aws.CredentialsProvider.credentials()?
+        aws.sigv4.presign(req, creds, signing_region, signing_name, std.sys.Clock.wall(), expires_s)?
     }
 }

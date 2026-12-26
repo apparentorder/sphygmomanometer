@@ -19,8 +19,30 @@ pub struct RestOp {
     /// The label that names an S3 bucket. It is the first segment of `uri`, and `aws.Call.Live`
     /// moves it into the host name when it can.
     pub bucket: str = ""
-    /// The service refuses the request without a checksum of its body.
+    /// The service refuses the request without a checksum of its body. A request that has none
+    /// is given a CRC32 (`x-amz-checksum-crc32`), whatever `aws.Config.request_checksums` says.
+    /// A body that is written piece by piece is given it behind its last byte, where
+    /// `aws.Call.Live` sends such a trailer.
     pub checksum: bool = false
+    /// The header of the member of the input that names the algorithm of a checksum of the
+    /// request body (`x-amz-sdk-checksum-algorithm`), for an operation that takes such a
+    /// checksum: the `requestAlgorithmMember` of `aws.protocols#httpChecksum`. A request that
+    /// names an algorithm there is given the checksum, in `x-amz-checksum-{algorithm}`, and
+    /// one that names none is given the one `aws.Call.Live` adds by default
+    /// (`aws.Config.request_checksums`). A checksum the input states itself is left as it is.
+    pub checksum_algorithm: str = ""
+    /// The header of the member of the input that asks the service for the checksum of its
+    /// answer (`x-amz-checksum-mode`, which says `ENABLED`): the `requestValidationModeMember`
+    /// of the same trait. `aws.Call.Live` asks by default (`aws.Config.response_checksums`).
+    pub checksum_mode: str = ""
+    /// The algorithms of the checksums an answer can state of its body, as the model lists them
+    /// (`responseAlgorithms`), with a space between them: `CRC64NVME CRC32 CRC32C SHA256 SHA1`.
+    /// An answer that states one this client computes is checked against it: see
+    /// `aws.checksum.to_check`.
+    pub checksum_answers: str = ""
+    /// The service takes a body that the signature of the request does not cover
+    /// (`aws.auth#unsignedPayload`): what lets an upload start without the hash of its body.
+    pub unsigned_payload: bool = false
 }
 
 /// The pieces of the HTTP request an input is bound to.
@@ -45,6 +67,8 @@ pub struct HttpParts {
     pub token: str = ""
     /// The input has an idempotency token, the caller gave none and neither does `token`.
     pub wants_token: bool = false
+    /// Why the input cannot be sent: it holds a union that is `Unknown`. Empty when it can.
+    pub refused: str = ""
 }
 
 /// What `@aws.Http(...)` may say.
@@ -75,8 +99,8 @@ pub struct HttpAttrs {
     /// structure in the protocol's body format. A structure that is not set sends `{}` in
     /// JSON, and nothing in XML.
     pub payload: str = ""
-    /// With `payload: "data"`: the structure stands for a union. Not set, it sends no body in
-    /// JSON either.
+    /// With `payload: "data"`: the member is a union. Not set, it sends no body in JSON
+    /// either.
     pub union: bool = false
     /// The member's name in a body that several members share: a JSON key or an XML element.
     /// With `payload: "data"` in XML, the root element.
@@ -85,6 +109,9 @@ pub struct HttpAttrs {
     pub media_type: str = ""
     /// The member also fills this label of the operation's host prefix.
     pub host_label: str = ""
+    /// A member of a JSON body that is a float, or a list or a map of floats: it travels
+    /// through `aws.JsonFloat`, which writes and reads the floats that are no numbers.
+    pub float: bool = false
     /// An input member that is the operation's idempotency token, an `Option<str>`: left
     /// unset, it travels as a fresh token from `aws.Call.token`.
     pub token: bool = false
@@ -118,7 +145,7 @@ pub trait Http {}
         aws.internal.put_label, aws.internal.put_host_label, aws.internal.put_query,
         aws.internal.put_query_map, aws.internal.put_header, aws.internal.put_prefix_headers,
         aws.internal.put_header_base64, aws.internal.put_header_base64_opt,
-        aws.internal.begin_json, aws.internal.put_json, aws.internal.end_json,
+        aws.internal.begin_json, aws.internal.put_json, aws.internal.put_json_float, aws.internal.end_json,
         aws.internal.put_payload_raw, aws.internal.put_payload_json, aws.internal.put_payload_json_struct,
         aws.internal.begin_xml, aws.internal.end_xml, aws.internal.put_payload_xml,
         aws.internal.put_payload_xml_opt, aws.internal.put_xml, aws.internal.put_xml_opt,
@@ -137,7 +164,7 @@ pub trait RestInput {
     uses: [
         aws.internal.absent, aws.internal.get_header, aws.internal.get_prefix_headers,
         aws.internal.get_header_base64, aws.internal.get_header_base64_opt,
-        aws.internal.get_status, aws.internal.get_json, aws.internal.get_payload_raw,
+        aws.internal.get_status, aws.internal.get_json, aws.internal.get_json_float, aws.internal.get_payload_raw,
         aws.internal.get_payload_json, aws.xml.Node, aws.internal.xml_body,
         aws.internal.get_payload_xml, aws.internal.get_payload_xml_opt, aws.internal.get_xml,
         aws.internal.get_xml_opt, aws.internal.get_xml_list, aws.internal.get_xml_opt_list,
@@ -147,6 +174,28 @@ pub trait RestInput {
 )
 pub trait RestOutput {
     fn unbind(resp: HttpResponse) -> Self fails { Error }
+
+    /// Whether `unbind` reads the body as an XML document, and so takes an error document in
+    /// a successful answer as the failure of the call (`Request.late_errors`). The deriver says
+    /// yes for an output with members in an XML body.
+    fn xml_document() -> bool { false }
+}
+
+/// The output of an operation that has none: what `aws.Upload` gives for one.
+@derive(Default)
+pub struct NoOutput {}
+
+impl RestOutput for NoOutput {
+    fn unbind(resp: HttpResponse) -> NoOutput fails { Error } {
+        NoOutput {}
+    }
+}
+
+/// Ends the body and returns the output of the operation. An error response is the failure, as
+/// it is of every call; so is an end before the length that was said. An upload answers once.
+pub fn Upload.finish<O: RestOutput>(mut u: Upload<O>) -> O needs { Call } fails { Error } {
+    let resp = u.finish_response()?
+    aws.internal.rest_output<O>(resp)?
 }
 
 /// A map whose entries travel as query parameters or as headers.
@@ -297,16 +346,32 @@ pub fn or_token(mut parts: aws.HttpParts, value: Option<str>) -> Option<str> {
     .Some(parts.token.clone())
 }
 
+/// Keeps the first reason the input cannot be sent for; `reason` is empty when a member can.
+priv fn note_refused(mut parts: aws.HttpParts, reason: str) {
+    if parts.refused.is_empty() && !reason.is_empty() { parts.refused = reason.clone() }
+}
+
 /// Opens the JSON object the body members of an input share. An input that has such members
 /// sends the object even when none of them is set.
 pub fn begin_json(mut parts: aws.HttpParts) {
     parts.json = "{"
 }
 
-/// One member of the shared JSON body; an absent one is left out. So is a float that is not
-/// a number or not finite, which `std.json` writes as `null`.
+/// One member of the shared JSON body; an absent one is left out.
 pub fn put_json<T: std.Json>(mut parts: aws.HttpParts, name: str, value: T) {
     let text = std.json.encode(value)
+    note_refused(mut parts, json_refused(text))
+    if text == "null" { return }
+    if parts.json.len() > 1 { parts.json.push(",") }
+    parts.json.push(std.json.encode(name))
+    parts.json.push(":")
+    parts.json.push(text)
+}
+
+/// `put_json` for a member that is a float, or a list or a map of floats: one that is no
+/// number travels as the string Smithy names it by.
+pub fn put_json_float<T: aws.JsonFloat>(mut parts: aws.HttpParts, name: str, value: T) {
+    let text = T.to_float_json(value)
     if text == "null" { return }
     if parts.json.len() > 1 { parts.json.push(",") }
     parts.json.push(std.json.encode(name))
@@ -331,6 +396,7 @@ pub fn put_payload_raw<P: aws.Payload>(mut parts: aws.HttpParts, value: P, media
 /// A payload written as JSON that is a union or a document: one that is not set sends no body.
 pub fn put_payload_json<T: std.Json>(mut parts: aws.HttpParts, value: T) {
     let text = std.json.encode(value)
+    note_refused(mut parts, json_refused(text))
     if text == "null" { return }
     parts.body = std.bytes.of_str(text)
     parts.content_type = "application/json"
@@ -340,6 +406,7 @@ pub fn put_payload_json<T: std.Json>(mut parts: aws.HttpParts, value: T) {
 /// restJson1 has it.
 pub fn put_payload_json_struct<T: std.Json>(mut parts: aws.HttpParts, value: T) {
     let text = std.json.encode(value)
+    note_refused(mut parts, json_refused(text))
     parts.body = std.bytes.of_str(if text == "null" { "{}" } else { text })
     parts.content_type = "application/json"
 }
@@ -354,6 +421,7 @@ pub fn begin_xml(mut parts: aws.HttpParts, root: str) {
 
 pub fn end_xml(mut parts: aws.HttpParts) {
     let w = std.mem.replace(mut parts.xml, aws.xml.Writer.new())
+    note_refused(mut parts, w.refused())
     parts.body = std.bytes.of_str(w.finish())
     parts.content_type = "application/xml"
 }
@@ -364,6 +432,7 @@ pub fn put_payload_xml<T: aws.Xml>(mut parts: aws.HttpParts, root: str, value: T
     w.open(root)
     if !parts.xml_namespace.is_empty() { w.attr("xmlns", parts.xml_namespace) }
     T.to_xml(value, mut w)
+    note_refused(mut parts, w.refused())
     parts.body = std.bytes.of_str(w.finish())
     parts.content_type = "application/xml"
 }
@@ -455,6 +524,23 @@ pub fn get_json<T: std.Json + std.Default>(resp: aws.HttpResponse, name: str) ->
     }
 }
 
+/// `get_json` for a member that is a float, or a list or a map of floats.
+pub fn get_json_float<T: aws.JsonFloat + std.Default>(resp: aws.HttpResponse, name: str) -> T fails { aws.Error } {
+    if blank(resp.body) { return std.Default.default() }
+    try {
+        let c = std.json.Cursor.new(resp.body)
+        match c.opt_field(name)? {
+            .Some(member) => {
+                let at = member.offset()
+                aws.JsonFloat.from_float_json<T>(resp.body, mut at, 1)?
+            },
+            .None => std.Default.default(),
+        }
+    } catch {
+        std.json.Bad { at, expected, .. } => fail bad_json("member `${name}` of the response body", at, expected),
+    }
+}
+
 /// A member that is the body as it is. The body of an open response is still on the wire: the
 /// member is then left as a new structure has it, and the bytes are read from the response.
 pub fn get_payload_raw<P: aws.Payload + std.Default>(resp: aws.HttpResponse) -> P {
@@ -481,8 +567,64 @@ priv fn xml_document(resp: aws.HttpResponse) -> aws.xml.Node fails { aws.Error }
             message: "the response body is not the XML the model describes: ${reason} at byte ${at}",
         },
     }
-    if root.name == "Error" && root.has_child("Code") { fail xml_error_in(resp, root) }
+    if late_error_in(resp, root) is .Some(e) { fail e }
     root
+}
+
+/// The failure `root`, the document the body of `resp` is, describes when it is an error
+/// document. The response is only lent here, so what the error keeps of it is copied: the body
+/// only when it is short enough to be kept.
+priv fn late_error_in(resp: aws.HttpResponse, root: aws.xml.Node) -> Option<aws.Error> {
+    if root.name != "Error" || !root.has_child("Code") { return .None }
+    .Some(xml_error_in(aws.HttpResponse { status: resp.status, headers: resp.headers.clone(), body: error_body_of(resp.body) }, root))
+}
+
+/// Whether `body` has the bytes of `text` at `at`.
+priv fn has_at(body: [u8], at: u64, text: str) -> bool {
+    if body.len() < at || body.len() - at < text.len() { return false }
+    for i in 0..text.len() {
+        if body[at + i] != text.byte(i) { return false }
+    }
+    true
+}
+
+/// Whether the document in `body` begins with an `<Error>` element, behind what may stand
+/// before the root of a document: a byte-order mark, an XML declaration, comments. It keeps
+/// `late_error` from parsing every listing twice.
+priv fn opens_as_error(body: [u8]) -> bool {
+    // The byte-order mark of UTF-8.
+    let at: u64 = if body.len() >= 3 && body[0] == 0xEF && body[1] == 0xBB && body[2] == 0xBF { 3 } else { 0 }
+    loop {
+        while at < body.len() && (body[at] == ' ' || body[at] == '\n' || body[at] == '\r' || body[at] == '\t') { at += 1 }
+        if at + 1 >= body.len() || body[at] != '<' { return false }
+        if has_at(body, at, "<!--") {
+            // A comment ends at the next `-->`.
+            at += 4
+            while at < body.len() && !has_at(body, at, "-->") { at += 1 }
+            at += 3
+        } else {
+            if body[at + 1] != '?' { break }
+            // An XML declaration ends at the next `>`.
+            while at < body.len() && body[at] != '>' { at += 1 }
+            at += 1
+        }
+    }
+    let name = "<Error"
+    if at + name.len() >= body.len() { return false }
+    for i in 0..name.len() {
+        if body[at + i] != name.byte(i) { return false }
+    }
+    let after = body[at + name.len()]
+    after == '>' || after == ' ' || after == '/' || after == '\n' || after == '\r' || after == '\t'
+}
+
+/// The error document a service sent in a whole, successful answer, when there is one: what
+/// `xml_body` fails with when the output is read. A retry layer asks this of the answer to a
+/// call marked `Request.late_errors`, since it sees the answer before anything reads it.
+pub fn late_error(resp: aws.HttpResponse) -> Option<aws.Error> {
+    if resp.stream != 0 || !opens_as_error(resp.body) { return .None }
+    let .Some(root) = (try aws.xml.parse(resp.body)).ok() else { return .None }
+    late_error_in(resp, root)
 }
 
 /// The element whose children are the body members of an output: the root of the document,
@@ -581,6 +723,27 @@ priv fn has_checksum(headers: Vec<aws.Header>) -> bool {
 
 /// The request of the operation `op` whose input was bound to `parts`.
 pub fn rest_request(api: aws.Api, op: aws.RestOp, parts: aws.HttpParts) -> aws.Request fails { aws.Error } {
+    request_of(api, op, parts, .Held)?
+}
+
+/// Where the body of a request is when the request is put together.
+priv enum BodyIs {
+    /// In the input: what is computed from a body is computed from it.
+    Held
+    /// With whoever sends the presigned request (`aws.Call.presign`): nothing is computed.
+    Elsewhere
+    /// Still to come, written piece by piece (`aws.Call.begin`): what is computed from it is
+    /// left to `aws.Call.Live`, which sees the pieces.
+    Later
+}
+
+/// The failure of a request that names an algorithm no checksum is computed for.
+priv fn no_such_checksum(op: aws.RestOp, algorithm: str) -> aws.Error {
+    aws.checksum.not_computed(op.name, algorithm)
+}
+
+/// `rest_request` for a body that is where `body` says.
+priv fn request_of(api: aws.Api, op: aws.RestOp, parts: aws.HttpParts, body: BodyIs) -> aws.Request fails { aws.Error } {
     let pattern = op.uri.clone()
     let fixed = ""
     if (try op.uri.find("?")).ok() is .Some(mark) {
@@ -632,9 +795,37 @@ pub fn rest_request(api: aws.Api, op: aws.RestOp, parts: aws.HttpParts) -> aws.R
     if !parts.content_type.is_empty() && !has_header(headers, "content-type") {
         headers.push(aws.Header { name: "content-type", value: parts.content_type.clone() })
     }
-    if op.checksum && !has_checksum(headers) {
-        headers.push(aws.Header { name: "content-md5", value: std.enc.base64_str(std.crypto.md5(parts.body), .Standard) })
+    // A checksum of the body: the one the input states is left alone, the one it names an
+    // algorithm for is computed, and a service that refuses the request without one is given
+    // a CRC32, named in the header of the algorithm where the operation has one, whatever the
+    // settings say: what the AWS SDKs send since 2025, and S3 Express takes no MD5. What is
+    // left is the choice of `aws.Call.Live`. A presigned request keeps what its input says,
+    // the name of an algorithm too, and is given nothing that is computed from a body. A body
+    // that is still to come has all of it left to `aws.Call.Live`, which is told what the
+    // operation takes and requires.
+    let wanted = ""
+    let required = false
+    if !has_checksum(headers) && !(body is .Elsewhere) {
+        let named: Option<str> = if op.checksum_algorithm.is_empty() { .None } else { aws.find_header(headers, op.checksum_algorithm) }
+        if body is .Later {
+            if named is .Some(algorithm) {
+                if !aws.checksum.known(algorithm) { fail no_such_checksum(op, algorithm) }
+            }
+            wanted = op.checksum_algorithm.clone()
+            required = op.checksum
+        } else if named is .Some(algorithm) {
+            let .Some(value) = aws.checksum.of(algorithm, parts.body) else { fail no_such_checksum(op, algorithm) }
+            headers.push(aws.Header { name: aws.checksum.header_name(algorithm), value })
+        } else if op.checksum {
+            if !op.checksum_algorithm.is_empty() { headers.push(aws.Header { name: op.checksum_algorithm.clone(), value: aws.checksum.CRC32 }) }
+            headers.push(aws.Header { name: aws.checksum.header_name(aws.checksum.CRC32), value: aws.checksum.of(aws.checksum.CRC32, parts.body) ?? "" })
+        } else {
+            wanted = op.checksum_algorithm.clone()
+        }
     }
+    // A request for a range of bytes does not ask: the checksum next to a range is not held
+    // against its bytes (`aws.checksum.to_check`).
+    let mode = if op.checksum_mode.is_empty() || has_header(headers, op.checksum_mode) || has_header(headers, "range") { "" } else { op.checksum_mode.clone() }
 
     aws.Request {
         api: api.clone(),
@@ -645,6 +836,9 @@ pub fn rest_request(api: aws.Api, op: aws.RestOp, parts: aws.HttpParts) -> aws.R
         body: parts.body.clone(),
         host_prefix: expand(op, op.host_prefix, parts.host_labels, true)?,
         bucket,
+        checksum_algorithm: wanted,
+        checksum_mode: mode,
+        checksum_required: required,
     }
 }
 
@@ -652,7 +846,7 @@ pub fn rest_request(api: aws.Api, op: aws.RestOp, parts: aws.HttpParts) -> aws.R
 /// can be retried is an error document S3 sent after answering 200.
 priv fn decoded<O: aws.RestOutput>(resp: aws.HttpResponse) -> O fails { aws.Error } {
     try { O.unbind(resp)? } catch {
-        aws.Error { kind, code, message, retryable, .. } => fail aws.Error { kind, code, message, status: resp.status, request_id: request_id(resp), retryable },
+        aws.Error { kind, code, message, retryable, headers, body, .. } => fail aws.Error { kind, code, message, status: resp.status, request_id: request_id(resp), retryable, headers, body },
     }
 }
 
@@ -665,6 +859,7 @@ priv fn new_parts(api: aws.Api, move token: str) -> aws.HttpParts {
 priv fn bound<I: aws.RestInput>(api: aws.Api, input: I) -> aws.HttpParts needs { aws.Call } fails { aws.Error } {
     let parts = new_parts(api, "")
     I.bind(input, mut parts)
+    if !parts.refused.is_empty() { fail unsendable(parts.refused) }
     if !parts.wants_token { return parts }
     let again = new_parts(api, aws.Call.token()?)
     I.bind(input, mut again)
@@ -673,8 +868,12 @@ priv fn bound<I: aws.RestInput>(api: aws.Api, input: I) -> aws.HttpParts needs {
 
 /// An operation with an input and an output structure.
 pub fn call_rest<I: aws.RestInput, O: aws.RestOutput>(api: aws.Api, op: aws.RestOp, input: I) -> O needs { aws.Call } fails { aws.Error } {
-    let resp = aws.Call.send(rest_request(api, op, bound<I>(api, input)?)?)?
-    decoded<O>(resp)?
+    let req = rest_request(api, op, bound<I>(api, input)?)?
+    req.late_errors = O.xml_document()
+    // An answer that states a checksum of its body is read only if the body has it:
+    // `aws.Call.Live` looks, beneath the layers that send a call again.
+    req.checksum_answers = op.checksum_answers.clone()
+    decoded<O>(aws.Call.send(req)?)?
 }
 
 /// An operation with no output.
@@ -684,13 +883,55 @@ pub fn call_rest_unit<I: aws.RestInput>(api: aws.Api, op: aws.RestOp, input: I) 
 
 /// An operation with no input.
 pub fn call_rest_empty<O: aws.RestOutput>(api: aws.Api, op: aws.RestOp) -> O needs { aws.Call } fails { aws.Error } {
-    let resp = aws.Call.send(rest_request(api, op, new_parts(api, ""))?)?
-    decoded<O>(resp)?
+    let req = rest_request(api, op, new_parts(api, ""))?
+    req.late_errors = O.xml_document()
+    decoded<O>(aws.Call.send(req)?)?
 }
 
 /// An operation with neither input nor output.
 pub fn call_rest_bare(api: aws.Api, op: aws.RestOp) needs { aws.Call } fails { aws.Error } {
     let _ = aws.Call.send(rest_request(api, op, new_parts(api, ""))?)?
+}
+
+/// The call of the operation `op` with `input` as a presigned request, good for `expires_s`
+/// seconds: `aws.Call.presign` of the request `call_rest` would send, without a checksum of
+/// its body. The `presign` functions of a generated client call it.
+///
+/// The body of `input` is not used: whoever sends the request sends a body of their own, so no
+/// checksum and no MD5 is computed from the one the input holds, where a call that is sent
+/// would be given one. What the input says in headers is signed and handed back to be sent: a
+/// checksum it states (`x-amz-checksum-crc32`, `Content-MD5`), which the body that is sent then
+/// has to have, and the name of an algorithm (`x-amz-sdk-checksum-algorithm`), which leaves the
+/// checksum itself to the sender. That is what `generate_presigned_url` of the AWS SDK for
+/// Python does.
+pub fn presign_rest<I: aws.RestInput>(api: aws.Api, op: aws.RestOp, input: I, expires_s: u64) -> aws.Presigned needs { aws.Call } fails { aws.Error } {
+    aws.Call.presign(request_of(api, op, bound<I>(api, input)?, .Elsewhere)?, expires_s)?
+}
+
+/// `presign_rest` for an operation with no input.
+pub fn presign_rest_empty(api: aws.Api, op: aws.RestOp, expires_s: u64) -> aws.Presigned needs { aws.Call } fails { aws.Error } {
+    aws.Call.presign(request_of(api, op, new_parts(api, ""), .Elsewhere)?, expires_s)?
+}
+
+/// The output the response of a REST call carries: `aws.Upload.finish` reads it with this.
+pub fn rest_output<O: aws.RestOutput>(resp: aws.HttpResponse) -> O fails { aws.Error } {
+    decoded<O>(resp)?
+}
+
+/// An operation whose body is written piece by piece: the request goes out with what `input`
+/// says, and the upload that comes back takes the bytes. No checksum is computed here, where
+/// the body is not at hand: `aws.Call.Live` is told what the operation takes and requires
+/// (`Request.checksum_algorithm`, `Request.checksum_required`) and sends the checksum behind
+/// the body, or in a header where the body goes out whole after all.
+pub fn call_rest_upload<I: aws.RestInput, O: aws.RestOutput>(api: aws.Api, op: aws.RestOp, input: I, options: aws.UploadOptions) -> aws.Upload<O> needs { aws.Call } fails { aws.Error } {
+    // What the operation says of the checksum of an answer is not asked of an upload.
+    let written = aws.RestOp { name: op.name.clone(), method: op.method.clone(), uri: op.uri.clone(), host_prefix: op.host_prefix.clone(), bucket: op.bucket.clone(), checksum: op.checksum, checksum_algorithm: op.checksum_algorithm.clone(), unsigned_payload: op.unsigned_payload }
+    let parts = bound<I>(api, input)?
+    // `request_of` leaves the length to the transport: an upload says it itself.
+    let length = aws.find_header(parts.headers, "content-length")
+    let req = request_of(api, written, parts, .Later)?
+    if length is .Some(n) { req.headers.push(aws.Header { name: "content-length", value: n }) }
+    aws.Upload.begin<O>(req, options, op.unsigned_payload)?
 }
 
 /// What `HttpResponse.stream` says in the head `streamed` reads an output from: the body is
@@ -700,10 +941,11 @@ priv const HEAD_ONLY: u64 = 0xFFFF_FFFF_FFFF_FFFF
 /// The answer of a call that asked for its response as it arrives: the output the status and
 /// the headers give, and the body. The member of the output that is the body stays unset. A
 /// response whose head cannot be read is closed before the call fails.
-priv fn streamed<O: aws.RestOutput>(move resp: aws.HttpResponse) -> aws.Streamed<O> needs { aws.Call } fails { aws.Error } {
+priv fn streamed<O: aws.RestOutput>(move resp: aws.HttpResponse, answers: str, path: str) -> aws.Streamed<O> needs { aws.Call } fails { aws.Error } {
     let head = aws.HttpResponse { status: resp.status, headers: resp.headers.clone(), stream: HEAD_ONLY }
+    let stated = aws.checksum.to_check(answers, path, resp.status, resp.headers)
     match try decoded<O>(head) {
-        .Ok(output) => aws.Streamed.of<O>(move output, aws.Body.of(move resp)),
+        .Ok(output) => aws.Streamed.of<O>(move output, aws.Body.checked(move resp, stated)),
         .Err(e) => {
             aws.Body.of(move resp).close()
             fail e
@@ -716,5 +958,5 @@ priv fn streamed<O: aws.RestOutput>(move resp: aws.HttpResponse) -> aws.Streamed
 pub fn call_rest_stream<I: aws.RestInput, O: aws.RestOutput>(api: aws.Api, op: aws.RestOp, input: I) -> aws.Streamed<O> needs { aws.Call } fails { aws.Error } {
     let req = rest_request(api, op, bound<I>(api, input)?)?
     req.streamed = aws.Call.streams()
-    streamed<O>(aws.Call.send(req)?)?
+    streamed<O>(aws.Call.send(req)?, op.checksum_answers, req.path)?
 }

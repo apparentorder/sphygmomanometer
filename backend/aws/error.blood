@@ -15,6 +15,9 @@ pub enum ErrorKind {
     Serialization
     /// The client cannot work as it is set up: region, endpoint, a system without random bytes.
     Config
+    /// A wait ended without what was waited for: an answer said it will not come, or the time
+    /// ran out (`aws.Waiter`).
+    Wait
 }
 
 pub fn ErrorKind.name(k: ErrorKind) -> str {
@@ -25,6 +28,7 @@ pub fn ErrorKind.name(k: ErrorKind) -> str {
         .Signing => "signing",
         .Serialization => "serialization",
         .Config => "config",
+        .Wait => "wait",
     }
 }
 
@@ -41,7 +45,24 @@ pub struct Error {
     pub request_id: str = ""
     /// Whether sending the same request again can succeed.
     pub retryable: bool = false
+    /// The headers of the service's error response. Empty for an error made on this side.
+    pub headers: Vec<Header> = []
+    /// The body of the service's error response, or the payload of the message that ended a
+    /// stream of events with an error. The members of an error of the model are read from it
+    /// and from `headers` by the `error.of` of the service's package
+    /// (`aws.dynamodb.error.of(e)`). Empty for an error made on this side.
+    ///
+    /// At most `ERROR_BODY_MAX` bytes are kept. A longer body is not kept at all, since the
+    /// start of one would decode to nonsense: `body` is then empty, `code` and `message` are
+    /// still those the service sent, and `error.of` gives the structure with the members that
+    /// travel in headers and nothing else.
+    pub body: Vec<u8> = []
 }
+
+/// The most bytes of an error response that `Error.body` keeps: 1 MiB. An error lives as long
+/// as the program holds it, in a log line or a retry, and a service decides how long its body
+/// is.
+pub const ERROR_BODY_MAX: u64 = 1048576
 
 /// One line for logs and for `main`'s last `catch`.
 pub fn Error.describe(e: Error) -> str {

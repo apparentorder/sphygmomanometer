@@ -2,7 +2,7 @@
 /// Amazon CloudWatch (`CloudWatch`, API version 2010-08-01), generated from its Smithy model.
 Package {
     name: "aws.cloudwatch"
-    version: "0.3.0"
+    version: "0.6.0"
     caps: [.Clock, .Env, .Random]
     deps: [Dep { name: "aws", caps: [.Clock, .Env, .Random] }]
 }

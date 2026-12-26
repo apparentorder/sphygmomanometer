@@ -11,11 +11,29 @@ pub struct Writer {
     /// The body is for the ec2Query protocol, where a list has no `member` in its keys and
     /// an empty one is left out.
     priv ec2: bool = false
+    /// Why what was written cannot be sent: a union that is `Unknown` was to be written.
+    priv refused: str = ""
 }
 
 /// A writer for an awsQuery body, or with `ec2` for an ec2Query body.
 pub fn Writer.new(ec2: bool) -> Writer {
     Writer { out: "", ec2 }
+}
+
+/// A writer that goes on from `form`, the body another writer finished: what `aws.Call.Live`
+/// reads the form of a call with that it adds a pair to.
+pub fn Writer.resumed(form: str) -> Writer {
+    Writer { out: form.clone() }
+}
+
+/// Says that the body cannot be sent, and why. The first reason is kept.
+pub fn Writer.refuse(mut w: Writer, reason: str) {
+    if w.refused.is_empty() { w.refused = reason.clone() }
+}
+
+/// Why the body cannot be sent; empty when it can.
+pub fn Writer.refused(w: Writer) -> str {
+    w.refused.clone()
 }
 
 /// Whether the body is for the ec2Query protocol.
@@ -39,6 +57,46 @@ pub fn Writer.has(w: Writer, key: str) -> bool {
     std.url.encode_component(mut wanted, key)
     wanted.push("=")
     w.out.starts_with(wanted) || w.out.contains("&${wanted}")
+}
+
+/// Where the pair that was added under exactly `key` is in the body: where it starts, where
+/// its value starts and where that ends. Of several pairs under one key, the first.
+priv fn Writer.span(w: Writer, key: str) -> Option<(u64, u64, u64)> {
+    let wanted = ""
+    std.url.encode_component(mut wanted, key)
+    wanted.push("=")
+    // A pair starts at the start of the body, or behind an `&`.
+    let start: u64 = 0
+    if !w.out.starts_with(wanted) {
+        let .Some(before) = (try w.out.find("&${wanted}")).ok() else { return .None }
+        start = before + 1
+    }
+    let from = start + wanted.len()
+    let end = (try std.text.find_from(w.out, "&", from)).ok() ?? w.out.len()
+    .Some((start, from, end))
+}
+
+/// The value that was added under exactly `key`, or `.None` when there is none.
+pub fn Writer.value(w: Writer, key: str) -> Option<str> {
+    let .Some((_, from, end)) = w.span(key) else { return .None }
+    let value = ""
+    // What `pair` wrote is a percent encoding, so it reads back.
+    if (try std.url.decode_segment(w.out[from..end], mut value)) is .Err(_) { return .None }
+    .Some(value)
+}
+
+/// Takes the pair that was added under exactly `key` out of the body. Nothing changes when
+/// there is none.
+pub fn Writer.remove(mut w: Writer, key: str) {
+    let .Some((start, _, end)) = w.span(key) else { return }
+    // The pair goes with the `&` that joins it to its neighbour.
+    w.out = if end < w.out.len() {
+        "${w.out[0..start]}${w.out[end + 1..]}"
+    } else if start > 0 {
+        w.out[0..start - 1].clone()
+    } else {
+        ""
+    }
 }
 
 /// The body.

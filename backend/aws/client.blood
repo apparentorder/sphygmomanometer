@@ -17,6 +17,17 @@ namespace aws
 /// `headers` lists what every call of the service carries besides what its operations say,
 /// as lines of `name: value`: `headers: "x-amz-glacier-version: 2012-06-01"` (see
 /// `aws.Api.headers`).
+///
+/// `retryable` lists the codes of the errors the model marks as ones another try can get
+/// past, with a space between them, and `throttling` those of them it marks as throttling:
+/// `retryable: "ConflictException TooBusy", throttling: "TooBusy"` (see `aws.Api.retryable`).
+///
+/// `discovery` names the operation that says where the operations listed in `discovered` go,
+/// with a space between them, for a service the regional endpoint does not handle all of:
+/// `discovery: "DescribeEndpoints", discovered: "Query CancelQuery"` (see `aws.Api.discovered`
+/// and `aws.Call.Discovery`). `discoverable` lists, the same way, the operations that can go
+/// where `discovery` says and are handled at the regional endpoint too (see
+/// `aws.Api.discoverable`).
 pub trait api {}
 
 /// Operation attribute. `name` is the operation's name in the model, and all an operation
@@ -28,6 +39,12 @@ pub trait api {}
 /// label that is an S3 bucket, and `checksum: true` says the service wants a checksum of the
 /// request body. `auth` says how the operation is authenticated when that is not the
 /// service's way: `auth: "none"` for one sent without a signature.
+///
+/// What the model says of checksums beyond that (`aws.protocols#httpChecksum`):
+/// `checksum_algorithm` is the header of the member that names the algorithm of a checksum of
+/// the request body, `checksum_mode` the header of the member that asks the service for a
+/// checksum of its answer, and `checksum_answers` the algorithms such a checksum can be of,
+/// with a space between them (see `aws.RestOp`).
 ///
 /// `endpoint_params` names a function from the operation's input to the parameters it gives
 /// the endpoint rules, `fn(Input) -> Vec<aws.rules.Param>`:
@@ -41,6 +58,19 @@ pub trait api {}
 /// `@aws.op(name: "CreateTable", token: "ClientToken")`. Left unset by the caller, the member
 /// is sent with a fresh token from `aws.Call.token`. In a REST service the member says so
 /// itself: `@aws.Http(body: "ClientToken", token: true)`.
+///
+/// `presigned_url` on an operation of an awsQuery or ec2Query service names the key of the
+/// member that takes a presigned URL of the operation itself, for a copy from another region:
+/// `@aws.op(name: "CopyDBSnapshot", presigned_url: "PreSignedUrl")`. Left unset by a caller
+/// who names a source region (`SourceRegion`) other than the region of the call, the member is
+/// sent with a URL `aws.Call.Live` presigns for the source region (see `aws.PresignedCopy`).
+/// `sends_regions: true` beside it says that
+/// `SourceRegion` and `DestinationRegion` are members the service takes, as `CopySnapshot` of
+/// Amazon EC2 has them; without it `SourceRegion` is a member only the client reads.
+///
+/// `http2: true` on an operation of an awsJson service that answers with events says that
+/// the service sends them over HTTP/2 only, so the call asks for it:
+/// `@aws.op(name: "SubscribeToShard", http2: true)`.
 pub trait op {}
 
 /// `@derive(aws.Client)` on a `service` whose header carries `@aws.api(...)` writes:
@@ -66,6 +96,17 @@ pub trait op {}
 ///   without its event stream, and the events of the stream, each an `E`, which implements
 ///   `aws.EventUnion`.
 ///
+/// An operation of a REST service can also be sent events while it answers with events. It
+/// returns `aws.Duplex<V, O, E>`: `V` is what the program sends, which implements
+/// `aws.EventInput`, and `O` and `E` are what `aws.Events<O, E>` has. The input is the
+/// structure without its event stream, and the call goes over HTTP/2.
+///
+/// And an operation of a REST service can take its body as it comes. It then has a second
+/// parameter, an `aws.UploadOptions`, and returns `aws.Upload<O>`: the request goes out with
+/// what the input says, the bytes are written to the upload, and `finish` gives the output
+/// `O`, or `aws.NoOutput` for an operation that has none. `@aws.op(unsigned_payload: true)`
+/// says that the service takes such a body without a signature over it.
+///
 /// Declare the service `pub shareable service`: `Live` needs only `aws.Call`, which is
 /// shareable, and only a shareable service can be called from `std.tasks.par_map` and other
 /// parallel closures.
@@ -73,17 +114,20 @@ pub trait op {}
     aws.internal.derive_client,
     outputs: ["fn {T}.api", "layer {T}.Live"],
     uses: [
-        aws.api, aws.op, aws.Api, aws.Call, aws.RestOp, aws.internal.addressed, aws.internal.with_auth,
+        aws.api, aws.op, aws.Api, aws.Call, aws.RestOp, aws.PresignedCopy, aws.internal.addressed, aws.internal.with_auth,
         aws.internal.call_json, aws.internal.call_json_unit,
         aws.internal.call_json_empty, aws.internal.call_json_bare,
         aws.internal.call_rest, aws.internal.call_rest_unit,
         aws.internal.call_rest_empty, aws.internal.call_rest_bare,
         aws.internal.call_query, aws.internal.call_query_unit,
         aws.internal.call_query_empty, aws.internal.call_query_bare,
+        aws.internal.call_query_presigned,
         aws.internal.call_cbor, aws.internal.call_cbor_unit,
         aws.internal.call_cbor_empty, aws.internal.call_cbor_bare,
         aws.internal.call_rest_stream, aws.internal.call_rest_events,
         aws.internal.call_json_events, aws.internal.call_cbor_events,
+        aws.internal.call_rest_upload,
+        aws.internal.call_rest_duplex, aws.internal.call_json_events_h2,
     ],
 )
 pub trait Client {}
@@ -113,8 +157,11 @@ priv const API_KEYS: [str; 5] = ["sdk_id", "endpoint_prefix", "signing_name", "p
 
 /// The `@aws.api(...)` keys only some services use: an awsJson and an rpcv2Cbor service
 /// must give `target_prefix`, a restXml service may give `xml_namespace`, and any service
-/// may give `headers`.
-priv const API_OPTIONAL_KEYS: [str; 3] = ["target_prefix", "xml_namespace", "headers"]
+/// may give `headers`, `retryable` and `throttling`, the codes of the errors its model
+/// marks so, and `discovery`, `discovered` and `discoverable`, the operation that says where
+/// the operations with a discovered endpoint go, those operations, and the ones that can go
+/// there.
+priv const API_OPTIONAL_KEYS: [str; 8] = ["target_prefix", "xml_namespace", "headers", "retryable", "throttling", "discovery", "discovered", "discoverable"]
 
 /// The `@aws.api(...)` key that names the function returning the endpoint rule set of the
 /// service: `endpoint_rules: aws.sqs.endpoint_rules`. What it returns becomes
@@ -144,7 +191,7 @@ priv fn is_api_key(key: str) -> bool {
 }
 
 /// The text keys of `@aws.op(...)`, which are the text fields of `aws.RestOp`.
-priv const OP_KEYS: [str; 5] = ["name", "method", "uri", "host_prefix", "bucket"]
+priv const OP_KEYS: [str; 8] = ["name", "method", "uri", "host_prefix", "bucket", "checksum_algorithm", "checksum_mode", "checksum_answers"]
 
 priv fn is_op_key(key: str) -> bool {
     for known in OP_KEYS {
@@ -161,6 +208,14 @@ priv fn events_types(s: std.meta.Schema, ty: std.meta.Ty) -> Option<(std.meta.Ty
     .None
 }
 
+/// `V`, `O` and `E` when `ty` is `aws.Duplex<V, O, E>`.
+priv fn duplex_types(s: std.meta.Schema, ty: std.meta.Ty) -> Option<(std.meta.Ty, std.meta.Ty, std.meta.Ty)> {
+    if std.meta.ty_node(s, ty) is std.meta.TyNode.Named { def, args } {
+        if args.len() == 3 && std.meta.def_info(s, def).path == "aws.Duplex" { return .Some((args[0], args[1], args[2])) }
+    }
+    .None
+}
+
 priv fn build_client(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta.Refused } {
     let std.meta.DefInfo { name, shape, .. } = std.meta.def_info(s, s.target)
     let std.meta.DefShape.Service { ops, attrs, .. } = shape else {
@@ -171,6 +226,7 @@ priv fn build_client(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta
     let api_def = std.meta.declared_use(s, "aws.Api")?
     let call_svc = std.meta.declared_use(s, "aws.Call")?
     let rest_op = std.meta.declared_use(s, "aws.RestOp")?
+    let presigned_copy = std.meta.declared_use(s, "aws.PresignedCopy")?
     let addressed = std.meta.declared_use(s, "aws.internal.addressed")?
     let with_auth = std.meta.declared_use(s, "aws.internal.with_auth")?
     let call_json = std.meta.declared_use(s, "aws.internal.call_json")?
@@ -185,6 +241,7 @@ priv fn build_client(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta
     let call_query_unit = std.meta.declared_use(s, "aws.internal.call_query_unit")?
     let call_query_empty = std.meta.declared_use(s, "aws.internal.call_query_empty")?
     let call_query_bare = std.meta.declared_use(s, "aws.internal.call_query_bare")?
+    let call_query_presigned = std.meta.declared_use(s, "aws.internal.call_query_presigned")?
     let call_cbor = std.meta.declared_use(s, "aws.internal.call_cbor")?
     let call_cbor_unit = std.meta.declared_use(s, "aws.internal.call_cbor_unit")?
     let call_cbor_empty = std.meta.declared_use(s, "aws.internal.call_cbor_empty")?
@@ -193,6 +250,9 @@ priv fn build_client(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta
     let call_rest_events = std.meta.declared_use(s, "aws.internal.call_rest_events")?
     let call_json_events = std.meta.declared_use(s, "aws.internal.call_json_events")?
     let call_cbor_events = std.meta.declared_use(s, "aws.internal.call_cbor_events")?
+    let call_rest_upload = std.meta.declared_use(s, "aws.internal.call_rest_upload")?
+    let call_rest_duplex = std.meta.declared_use(s, "aws.internal.call_rest_duplex")?
+    let call_json_events_h2 = std.meta.declared_use(s, "aws.internal.call_json_events_h2")?
 
     // The service description, from `@aws.api(...)`.
     let values: Map<str, str> = []
@@ -258,7 +318,11 @@ priv fn build_client(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta
         let op_name = op.sig.name.clone()
         let texts: Map<str, str> = []
         let checksum = false
+        let unsigned_payload = false
+        let http2 = false
         let token = ""
+        let presigned_url = ""
+        let sends_regions = false
         let op_auth = ""
         let params_fn: Option<std.meta.Def> = .None
         for a in op.attrs {
@@ -273,8 +337,16 @@ priv fn build_client(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta
                     op_auth = attr_auth(op_name, arg)?
                 } else if arg.key == "checksum" {
                     checksum = attr_flag(op_name, arg)?
+                } else if arg.key == "unsigned_payload" {
+                    unsigned_payload = attr_flag(op_name, arg)?
+                } else if arg.key == "http2" {
+                    http2 = attr_flag(op_name, arg)?
                 } else if arg.key == "token" {
                     token = attr_text(op_name, arg)?
+                } else if arg.key == "presigned_url" {
+                    presigned_url = attr_text(op_name, arg)?
+                } else if arg.key == "sends_regions" {
+                    sends_regions = attr_flag(op_name, arg)?
                 } else if is_op_key(arg.key) {
                     texts.insert(arg.key.clone(), attr_text(op_name, arg)?)
                 } else {
@@ -284,11 +356,22 @@ priv fn build_client(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta
         }
         let wire = texts.get_cloned("name") ?? ""
         if wire.is_empty() { fail refused(op_name, "the operation needs `@aws.op(name: \"...\")`") }
-        if op.sig.params.len() > 1 { fail refused(op_name, "an operation takes one input structure or nothing") }
+        let out_ty = op.sig.return_type
+        // A body that is written as it comes: the operation takes its options as well.
+        let upload_of = std.meta.instance_item(s, out_ty, "aws.Upload")
+        if upload_of is .Some(_) {
+            if op.sig.params.len() != 2 {
+                fail refused(op_name, "an operation whose body is written as it comes takes its input structure and an `aws.UploadOptions`")
+            }
+            if !rest { fail refused(op_name, "`aws.Upload` is the payload of a REST request: an ${protocol} service has none") }
+        } else if op.sig.params.len() > 1 {
+            fail refused(op_name, "an operation takes one input structure or nothing")
+        }
+        if unsigned_payload && !rest { fail refused(op_name, "`unsigned_payload` has no meaning in an ${protocol} service") }
 
         let api_call = std.meta.fn_call(mut b, api_fn, [])
         if params_fn is .Some(written) {
-            if op.sig.params.len() != 1 {
+            if op.sig.params.len() == 0 {
                 fail refused(op_name, "`endpoint_params` reads the input, and the operation has none")
             }
             let read = std.meta.param(mut b, 0)
@@ -299,13 +382,28 @@ priv fn build_client(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta
             let how = std.meta.str_lit(mut b, op_auth)
             api_call = quote { $with_auth($api_call, $how) }
         }
-        let out_ty = op.sig.return_type
         let returns_unit = std.meta.ty_node(s, out_ty) is std.meta.TyNode.Unit
         // An answer that is read as it arrives: its bytes, or its events.
         let bytes_of = std.meta.instance_item(s, out_ty, "aws.Streamed")
         let events_of = events_types(s, out_ty)
+        let duplex_of = duplex_types(s, out_ty)
         if (bytes_of is .Some(_) || events_of is .Some(_)) && op.sig.params.len() != 1 {
             fail refused(op_name, "an operation whose answer is read as it arrives takes one input structure")
+        }
+        if duplex_of is .Some(_) && op.sig.params.len() != 1 {
+            fail refused(op_name, "an operation that is sent events while it answers takes one input structure: what the request says before the events")
+        }
+        if duplex_of is .Some(_) && !rest {
+            fail refused(op_name, "`aws.Duplex` sends events as the payload of a REST request: an ${protocol} service has none")
+        }
+        if sends_regions && presigned_url.is_empty() {
+            fail refused(op_name, "`sends_regions` says how the regions of `presigned_url` travel: it has no meaning without that key")
+        }
+        if !presigned_url.is_empty() && (!query || op.sig.params.len() != 1 || returns_unit) {
+            fail refused(op_name, "`presigned_url` names a member of the input of an awsQuery or ec2Query operation that has an input structure and an output structure")
+        }
+        if http2 && (rest || query || cbor || events_of is .None) {
+            fail refused(op_name, "`http2` asks an awsJson service for an answer in events over HTTP/2: it has no meaning for another operation")
         }
         if bytes_of is .Some(_) && !rest {
             fail refused(op_name, "`aws.Streamed` is the payload of a REST answer: an ${protocol} service has none")
@@ -325,14 +423,22 @@ priv fn build_client(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta
                 op_inits.push(std.meta.FieldInit { name: key.clone(), value: std.meta.str_lit(mut b, texts.get_cloned(key) ?? "") })
             }
             op_inits.push(std.meta.FieldInit { name: "checksum", value: std.meta.bool_lit(mut b, checksum) })
+            op_inits.push(std.meta.FieldInit { name: "unsigned_payload", value: std.meta.bool_lit(mut b, unsigned_payload) })
             let how: std.meta.Expr = quote { $rest_op { ..$op_inits } }
-            if op.sig.params.len() == 1 {
+            if upload_of is .Some(stored) {
+                let in_ty = op.sig.params[0].ty
+                let input = std.meta.param(mut b, 0)
+                let options = std.meta.param(mut b, 1)
+                quote { $call_rest_upload::<$(in_ty), $(stored)>($api_call, $how, $input, $options)? }
+            } else if op.sig.params.len() == 1 {
                 let in_ty = op.sig.params[0].ty
                 let input = std.meta.param(mut b, 0)
                 if bytes_of is .Some(whole) {
                     quote { $call_rest_stream::<$(in_ty), $(whole)>($api_call, $how, $input)? }
                 } else if events_of is .Some((rest_of, event)) {
                     quote { $call_rest_events::<$(in_ty), $(rest_of), $(event)>($api_call, $how, $input)? }
+                } else if duplex_of is .Some((said, rest_of, event)) {
+                    quote { $call_rest_duplex::<$(in_ty), $(said), $(rest_of), $(event)>($api_call, $how, $input)? }
                 } else if returns_unit {
                     quote { $call_rest_unit::<$(in_ty)>($api_call, $how, $input)? }
                 } else {
@@ -344,6 +450,9 @@ priv fn build_client(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta
                 quote { $call_rest_empty::<$(out_ty)>($api_call, $how)? }
             }
         } else {
+            for key in ["checksum_algorithm", "checksum_mode", "checksum_answers"] {
+                if texts.contains(key) { fail refused(op_name, "`${key}` has no meaning in an ${protocol} service: it names a header, and the protocol has none of the operation's") }
+            }
             for key in ["method", "uri", "bucket"] {
                 if texts.contains(key) { fail refused(op_name, "`${key}` has no meaning in an ${protocol} service: the protocol fixes the method and the path of every operation") }
             }
@@ -366,8 +475,17 @@ priv fn build_client(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta
                 let input = std.meta.param(mut b, 0)
                 let token_lit = std.meta.str_lit(mut b, token)
                 if events_of is .Some((rest_of, event)) {
-                    let with_events = if cbor { call_cbor_events } else { call_json_events }
+                    let with_events = if cbor { call_cbor_events } else if http2 { call_json_events_h2 } else { call_json_events }
                     quote { $with_events::<$(in_ty), $(rest_of), $(event)>($api_call, $wire_lit, $prefix_lit, $token_lit, $input)? }
+                } else if !presigned_url.is_empty() {
+                    let member_lit = std.meta.str_lit(mut b, presigned_url)
+                    let regions_lit = std.meta.bool_lit(mut b, sends_regions)
+                    let copy_inits: Vec<std.meta.FieldInit> = [
+                        std.meta.FieldInit { name: "url_member", value: member_lit },
+                        std.meta.FieldInit { name: "sends_regions", value: regions_lit },
+                    ]
+                    let copy: std.meta.Expr = quote { $presigned_copy { ..$copy_inits } }
+                    quote { $call_query_presigned::<$(in_ty), $(out_ty)>($api_call, $wire_lit, $prefix_lit, $token_lit, $copy, $input)? }
                 } else if returns_unit {
                     quote { $with_input::<$(in_ty)>($api_call, $wire_lit, $prefix_lit, $token_lit, $input)? }
                 } else {

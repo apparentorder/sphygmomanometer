@@ -283,6 +283,20 @@ pub struct CompositeAlarm {
     pub action_configuration: Option<ActionConfiguration> = .None
 }
 
+/// More than one process tried to modify a resource at the same time.
+@derive(std.Json, Default)
+pub struct ConcurrentModificationException {
+    @std.Json(rename: "Message", omit_empty: true)
+    pub message: Option<str> = .None
+}
+
+/// This operation attempted to create a resource that already exists.
+@derive(std.Json, Default)
+pub struct ConflictException {
+    @std.Json(rename: "Message", omit_empty: true)
+    pub message: Option<str> = .None
+}
+
 /// Specifies the resource ARN and optional metric selections for a
 /// CreateResourceMetricsConfiguration request.
 @derive(std.Json, Default)
@@ -324,6 +338,22 @@ pub struct DashboardEntry {
     pub size: Option<i64> = .None
 }
 
+/// Some part of the dashboard data is invalid.
+@derive(std.Json, Default)
+pub struct DashboardInvalidInputError {
+    @std.Json(rename: "message", omit_empty: true)
+    pub message: Option<str> = .None
+    @std.Json(rename: "dashboardValidationMessages", omit_empty: true)
+    pub dashboard_validation_messages: Option<Vec<DashboardValidationMessage>> = .None
+}
+
+/// The specified dashboard does not exist.
+@derive(std.Json, Default)
+pub struct DashboardNotFoundError {
+    @std.Json(rename: "message", omit_empty: true)
+    pub message: Option<str> = .None
+}
+
 /// An error or warning for the operation.
 @derive(std.Json, Default)
 pub struct DashboardValidationMessage {
@@ -336,32 +366,70 @@ pub struct DashboardValidationMessage {
 }
 
 /// Encapsulates the statistical data that CloudWatch computes from metric data.
-@derive(std.Json, Default)
+@derive(Default)
 pub struct Datapoint {
     /// The time stamp used for the data point.
-    @std.Json(rename: "Timestamp", omit_empty: true)
     pub timestamp: Option<aws.Timestamp> = .None
     /// The number of metric values that contributed to the aggregate value of this data point.
-    @std.Json(rename: "SampleCount", omit_empty: true)
     pub sample_count: Option<f64> = .None
     /// The average of the metric values that correspond to the data point.
-    @std.Json(rename: "Average", omit_empty: true)
     pub average: Option<f64> = .None
     /// The sum of the metric values for the data point.
-    @std.Json(rename: "Sum", omit_empty: true)
     pub sum: Option<f64> = .None
     /// The minimum metric value for the data point.
-    @std.Json(rename: "Minimum", omit_empty: true)
     pub minimum: Option<f64> = .None
     /// The maximum metric value for the data point.
-    @std.Json(rename: "Maximum", omit_empty: true)
     pub maximum: Option<f64> = .None
     /// The standard unit for the data point.
-    @std.Json(rename: "Unit", omit_empty: true)
     pub unit: Option<StandardUnit> = .None
     /// The percentile statistic for the data point.
-    @std.Json(rename: "ExtendedStatistics", omit_empty: true)
     pub extended_statistics: Option<Map<str, f64>> = .None
+}
+
+// Written out, not derived: `std.Json` cannot write a float that is no number.
+impl std.Json for Datapoint {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        let more = false
+        std.json.put(mut out, mut at, "{")
+        aws.internal.json_member_opt<aws.Timestamp>(mut out, mut at, mut more, "Timestamp", x.timestamp)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "SampleCount", x.sample_count)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "Average", x.average)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "Sum", x.sum)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "Minimum", x.minimum)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "Maximum", x.maximum)
+        aws.internal.json_member_opt<StandardUnit>(mut out, mut at, mut more, "Unit", x.unit)
+        aws.internal.json_float_member_opt<Map<str, f64>>(mut out, mut at, mut more, "ExtendedStatistics", x.extended_statistics)
+        std.json.put(mut out, mut at, "}")
+    }
+
+    fn from_json(bytes: [u8], mut at: u64) -> Datapoint fails { std.json.Bad } {
+        Datapoint.from_json_at(bytes, mut at, 0)?
+    }
+
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Datapoint fails { std.json.Bad } {
+        let out: Datapoint = std.Default.default()
+        aws.internal.json_open(bytes, mut at, depth)?
+        let first = true
+        loop {
+            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            match key {
+                "Timestamp" => out.timestamp = aws.internal.json_value<Option<aws.Timestamp>>(bytes, mut at, depth, key)?,
+                "SampleCount" => out.sample_count = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "Average" => out.average = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "Sum" => out.sum = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "Minimum" => out.minimum = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "Maximum" => out.maximum = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "Unit" => out.unit = aws.internal.json_value<Option<StandardUnit>>(bytes, mut at, depth, key)?,
+                "ExtendedStatistics" => out.extended_statistics = aws.internal.json_float_value<Option<Map<str, f64>>>(bytes, mut at, depth, key)?,
+                _ => aws.internal.json_skip(bytes, mut at, depth)?,
+            }
+        }
+        out
+    }
+
+    fn absent() -> Datapoint fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, field: .None, expected: "Datapoint", found: .Missing }
+    }
 }
 
 @derive(std.Json, Default)
@@ -812,30 +880,111 @@ pub struct EntityMetricData {
 /// The evaluation criteria for an alarm. This is a union type that currently supports
 /// PromQLCriteria.
 ///
-/// A union: exactly one member is set.
-@derive(std.Json, Default)
-pub struct EvaluationCriteria {
+/// A union: a value is one variant, the member that is set.
+pub enum EvaluationCriteria {
     /// The PromQL criteria for the alarm evaluation.
-    @std.Json(rename: "PromQLCriteria", omit_empty: true)
-    pub prom_ql_criteria: Option<AlarmPromQLCriteria> = .None
+    PromQLCriteria(AlarmPromQLCriteria),
+    /// A member this client does not know, by its name: the service has it and the model
+    /// this was generated from does not. Empty for a value of which no member is set,
+    /// which is the default. It cannot be sent: a call whose input holds one fails.
+    Unknown(str),
+}
+
+impl std.Default for EvaluationCriteria {
+    fn default() -> EvaluationCriteria { .Unknown("") }
+}
+
+impl std.Json for EvaluationCriteria {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .PromQLCriteria(v) => aws.internal.json_one<AlarmPromQLCriteria>(mut out, mut at, "PromQLCriteria", v),
+            .Unknown(name) => aws.internal.json_unknown(mut out, mut at, "EvaluationCriteria", name),
+        }
+    }
+
+    fn from_json(bytes: [u8], mut at: u64) -> EvaluationCriteria fails { std.json.Bad } {
+        EvaluationCriteria.from_json_at(bytes, mut at, 0)?
+    }
+
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> EvaluationCriteria fails { std.json.Bad } {
+        let out: EvaluationCriteria = .Unknown("")
+        aws.internal.json_open(bytes, mut at, depth)?
+        let first = true
+        loop {
+            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            match key {
+                "PromQLCriteria" => out = .PromQLCriteria(aws.internal.json_value<AlarmPromQLCriteria>(bytes, mut at, depth, key)?),
+                _ => {
+                    aws.internal.json_skip(bytes, mut at, depth)?
+                    if out is .Unknown("") { out = .Unknown(key) }
+                },
+            }
+        }
+        out
+    }
+
+    fn absent() -> EvaluationCriteria fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, field: .None, expected: "EvaluationCriteria", found: .Missing }
+    }
 }
 
 /// The evaluation window that an alarm uses to select the range of metric data that it evaluates
 /// each time it runs. This is a union type. Set exactly one of its members, SlidingWindow or
 /// WallClockWindow. If you don't set EvaluationWindow, the alarm uses a SlidingWindow by default.
 ///
-/// A union: exactly one member is set.
-@derive(std.Json, Default)
-pub struct EvaluationWindow {
+/// A union: a value is one variant, the member that is set.
+pub enum EvaluationWindow {
     /// A wall clock window, which aligns the evaluated range to fixed clock boundaries that match
     /// the alarm's period, such as the top of the hour, midnight, or the start of the calendar
     /// week.
-    @std.Json(rename: "WallClockWindow", omit_empty: true)
-    pub wall_clock_window: Option<WallClockWindow> = .None
+    WallClockWindow(WallClockWindow),
     /// A sliding window, which advances each time the alarm is evaluated, forming a rolling time
     /// window. This is the default evaluation window.
-    @std.Json(rename: "SlidingWindow", omit_empty: true)
-    pub sliding_window: Option<SlidingWindow> = .None
+    SlidingWindow(SlidingWindow),
+    /// A member this client does not know, by its name: the service has it and the model
+    /// this was generated from does not. Empty for a value of which no member is set,
+    /// which is the default. It cannot be sent: a call whose input holds one fails.
+    Unknown(str),
+}
+
+impl std.Default for EvaluationWindow {
+    fn default() -> EvaluationWindow { .Unknown("") }
+}
+
+impl std.Json for EvaluationWindow {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        match x {
+            .WallClockWindow(v) => aws.internal.json_one<WallClockWindow>(mut out, mut at, "WallClockWindow", v),
+            .SlidingWindow(v) => aws.internal.json_one<SlidingWindow>(mut out, mut at, "SlidingWindow", v),
+            .Unknown(name) => aws.internal.json_unknown(mut out, mut at, "EvaluationWindow", name),
+        }
+    }
+
+    fn from_json(bytes: [u8], mut at: u64) -> EvaluationWindow fails { std.json.Bad } {
+        EvaluationWindow.from_json_at(bytes, mut at, 0)?
+    }
+
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> EvaluationWindow fails { std.json.Bad } {
+        let out: EvaluationWindow = .Unknown("")
+        aws.internal.json_open(bytes, mut at, depth)?
+        let first = true
+        loop {
+            let .Some(key) = aws.internal.json_union_key(bytes, mut at, mut first, depth)? else { break }
+            match key {
+                "WallClockWindow" => out = .WallClockWindow(aws.internal.json_value<WallClockWindow>(bytes, mut at, depth, key)?),
+                "SlidingWindow" => out = .SlidingWindow(aws.internal.json_value<SlidingWindow>(bytes, mut at, depth, key)?),
+                _ => {
+                    aws.internal.json_skip(bytes, mut at, depth)?
+                    if out is .Unknown("") { out = .Unknown(key) }
+                },
+            }
+        }
+        out
+    }
+
+    fn absent() -> EvaluationWindow fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, field: .None, expected: "EvaluationWindow", found: .Missing }
+    }
 }
 
 @derive(std.Json, Default)
@@ -957,30 +1106,66 @@ pub struct GetInsightRuleReportInput {
     pub order_by: Option<str> = .None
 }
 
-@derive(std.Json, Default)
+@derive(Default)
 pub struct GetInsightRuleReportOutput {
     /// An array of the strings used as the keys for this rule. The keys are the dimensions used to
     /// classify contributors. If the rule contains more than one key, then each unique combination
     /// of values for the keys is counted as a unique contributor.
-    @std.Json(rename: "KeyLabels", omit_empty: true)
     pub key_labels: Option<Vec<str>> = .None
     /// Specifies whether this rule aggregates contributor data by COUNT or SUM.
-    @std.Json(rename: "AggregationStatistic", omit_empty: true)
     pub aggregation_statistic: Option<str> = .None
     /// The sum of the values from all individual contributors that match the rule.
-    @std.Json(rename: "AggregateValue", omit_empty: true)
     pub aggregate_value: Option<f64> = .None
     /// An approximate count of the unique contributors found by this rule in this time period.
-    @std.Json(rename: "ApproximateUniqueCount", omit_empty: true)
     pub approximate_unique_count: Option<i64> = .None
     /// An array of the unique contributors found by this rule in this time period. If the rule
     /// contains multiple keys, each combination of values for the keys counts as a unique
     /// contributor.
-    @std.Json(rename: "Contributors", omit_empty: true)
     pub contributors: Option<Vec<InsightRuleContributor>> = .None
     /// A time series of metric data points that matches the time period in the rule request.
-    @std.Json(rename: "MetricDatapoints", omit_empty: true)
     pub metric_datapoints: Option<Vec<InsightRuleMetricDatapoint>> = .None
+}
+
+// Written out, not derived: `std.Json` cannot write a float that is no number.
+impl std.Json for GetInsightRuleReportOutput {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        let more = false
+        std.json.put(mut out, mut at, "{")
+        aws.internal.json_member_opt<Vec<str>>(mut out, mut at, mut more, "KeyLabels", x.key_labels)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "AggregationStatistic", x.aggregation_statistic)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "AggregateValue", x.aggregate_value)
+        aws.internal.json_member_opt<i64>(mut out, mut at, mut more, "ApproximateUniqueCount", x.approximate_unique_count)
+        aws.internal.json_member_opt<Vec<InsightRuleContributor>>(mut out, mut at, mut more, "Contributors", x.contributors)
+        aws.internal.json_member_opt<Vec<InsightRuleMetricDatapoint>>(mut out, mut at, mut more, "MetricDatapoints", x.metric_datapoints)
+        std.json.put(mut out, mut at, "}")
+    }
+
+    fn from_json(bytes: [u8], mut at: u64) -> GetInsightRuleReportOutput fails { std.json.Bad } {
+        GetInsightRuleReportOutput.from_json_at(bytes, mut at, 0)?
+    }
+
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GetInsightRuleReportOutput fails { std.json.Bad } {
+        let out: GetInsightRuleReportOutput = std.Default.default()
+        aws.internal.json_open(bytes, mut at, depth)?
+        let first = true
+        loop {
+            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            match key {
+                "KeyLabels" => out.key_labels = aws.internal.json_value<Option<Vec<str>>>(bytes, mut at, depth, key)?,
+                "AggregationStatistic" => out.aggregation_statistic = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "AggregateValue" => out.aggregate_value = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "ApproximateUniqueCount" => out.approximate_unique_count = aws.internal.json_value<Option<i64>>(bytes, mut at, depth, key)?,
+                "Contributors" => out.contributors = aws.internal.json_value<Option<Vec<InsightRuleContributor>>>(bytes, mut at, depth, key)?,
+                "MetricDatapoints" => out.metric_datapoints = aws.internal.json_value<Option<Vec<InsightRuleMetricDatapoint>>>(bytes, mut at, depth, key)?,
+                _ => aws.internal.json_skip(bytes, mut at, depth)?,
+            }
+        }
+        out
+    }
+
+    fn absent() -> GetInsightRuleReportOutput fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, field: .None, expected: "GetInsightRuleReportOutput", found: .Missing }
+    }
 }
 
 @derive(std.Json, Default)
@@ -1281,64 +1466,232 @@ pub struct InsightRule {
 /// One of the unique contributors found by a Contributor Insights rule. If the rule contains
 /// multiple keys, then a unique contributor is a unique combination of values from all the keys in
 /// the rule.
-@derive(std.Json, Default)
+@derive(Default)
 pub struct InsightRuleContributor {
     /// One of the log entry field keywords that is used to define contributors for this rule.
-    @std.Json(rename: "Keys", omit_empty: true)
     pub keys: Option<Vec<str>> = .None
     /// An approximation of the aggregate value that comes from this contributor.
-    @std.Json(rename: "ApproximateAggregateValue", omit_empty: true)
     pub approximate_aggregate_value: Option<f64> = .None
     /// An array of the data points where this contributor is present. Only the data points when
     /// this contributor appeared are included in the array.
-    @std.Json(rename: "Datapoints", omit_empty: true)
     pub datapoints: Option<Vec<InsightRuleContributorDatapoint>> = .None
 }
 
+// Written out, not derived: `std.Json` cannot write a float that is no number.
+impl std.Json for InsightRuleContributor {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        let more = false
+        std.json.put(mut out, mut at, "{")
+        aws.internal.json_member_opt<Vec<str>>(mut out, mut at, mut more, "Keys", x.keys)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "ApproximateAggregateValue", x.approximate_aggregate_value)
+        aws.internal.json_member_opt<Vec<InsightRuleContributorDatapoint>>(mut out, mut at, mut more, "Datapoints", x.datapoints)
+        std.json.put(mut out, mut at, "}")
+    }
+
+    fn from_json(bytes: [u8], mut at: u64) -> InsightRuleContributor fails { std.json.Bad } {
+        InsightRuleContributor.from_json_at(bytes, mut at, 0)?
+    }
+
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> InsightRuleContributor fails { std.json.Bad } {
+        let out: InsightRuleContributor = std.Default.default()
+        aws.internal.json_open(bytes, mut at, depth)?
+        let first = true
+        loop {
+            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            match key {
+                "Keys" => out.keys = aws.internal.json_value<Option<Vec<str>>>(bytes, mut at, depth, key)?,
+                "ApproximateAggregateValue" => out.approximate_aggregate_value = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "Datapoints" => out.datapoints = aws.internal.json_value<Option<Vec<InsightRuleContributorDatapoint>>>(bytes, mut at, depth, key)?,
+                _ => aws.internal.json_skip(bytes, mut at, depth)?,
+            }
+        }
+        out
+    }
+
+    fn absent() -> InsightRuleContributor fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, field: .None, expected: "InsightRuleContributor", found: .Missing }
+    }
+}
+
 /// One data point related to one contributor.
-@derive(std.Json, Default)
+@derive(Default)
 pub struct InsightRuleContributorDatapoint {
     /// The timestamp of the data point.
-    @std.Json(rename: "Timestamp", omit_empty: true)
     pub timestamp: Option<aws.Timestamp> = .None
     /// The approximate value that this contributor added during this timestamp.
-    @std.Json(rename: "ApproximateValue", omit_empty: true)
     pub approximate_value: Option<f64> = .None
 }
 
+// Written out, not derived: `std.Json` cannot write a float that is no number.
+impl std.Json for InsightRuleContributorDatapoint {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        let more = false
+        std.json.put(mut out, mut at, "{")
+        aws.internal.json_member_opt<aws.Timestamp>(mut out, mut at, mut more, "Timestamp", x.timestamp)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "ApproximateValue", x.approximate_value)
+        std.json.put(mut out, mut at, "}")
+    }
+
+    fn from_json(bytes: [u8], mut at: u64) -> InsightRuleContributorDatapoint fails { std.json.Bad } {
+        InsightRuleContributorDatapoint.from_json_at(bytes, mut at, 0)?
+    }
+
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> InsightRuleContributorDatapoint fails { std.json.Bad } {
+        let out: InsightRuleContributorDatapoint = std.Default.default()
+        aws.internal.json_open(bytes, mut at, depth)?
+        let first = true
+        loop {
+            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            match key {
+                "Timestamp" => out.timestamp = aws.internal.json_value<Option<aws.Timestamp>>(bytes, mut at, depth, key)?,
+                "ApproximateValue" => out.approximate_value = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                _ => aws.internal.json_skip(bytes, mut at, depth)?,
+            }
+        }
+        out
+    }
+
+    fn absent() -> InsightRuleContributorDatapoint fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, field: .None, expected: "InsightRuleContributorDatapoint", found: .Missing }
+    }
+}
+
 /// One data point from the metric time series returned in a Contributor Insights rule report.
-@derive(std.Json, Default)
+@derive(Default)
 pub struct InsightRuleMetricDatapoint {
     /// The timestamp of the data point.
-    @std.Json(rename: "Timestamp", omit_empty: true)
     pub timestamp: Option<aws.Timestamp> = .None
     /// The number of unique contributors who published data during this timestamp.
-    @std.Json(rename: "UniqueContributors", omit_empty: true)
     pub unique_contributors: Option<f64> = .None
     /// The maximum value provided by one contributor during this timestamp. Each timestamp is
     /// evaluated separately, so the identity of the max contributor could be different for each
     /// timestamp.
-    @std.Json(rename: "MaxContributorValue", omit_empty: true)
     pub max_contributor_value: Option<f64> = .None
     /// The number of occurrences that matched the rule during this data point.
-    @std.Json(rename: "SampleCount", omit_empty: true)
     pub sample_count: Option<f64> = .None
     /// The average value from all contributors during the time period represented by that data
     /// point.
-    @std.Json(rename: "Average", omit_empty: true)
     pub average: Option<f64> = .None
     /// The sum of the values from all contributors during the time period represented by that data
     /// point.
-    @std.Json(rename: "Sum", omit_empty: true)
     pub sum: Option<f64> = .None
     /// The minimum value from a single contributor during the time period represented by that data
     /// point.
-    @std.Json(rename: "Minimum", omit_empty: true)
     pub minimum: Option<f64> = .None
     /// The maximum value from a single occurence from a single contributor during the time period
     /// represented by that data point.
-    @std.Json(rename: "Maximum", omit_empty: true)
     pub maximum: Option<f64> = .None
+}
+
+// Written out, not derived: `std.Json` cannot write a float that is no number.
+impl std.Json for InsightRuleMetricDatapoint {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        let more = false
+        std.json.put(mut out, mut at, "{")
+        aws.internal.json_member_opt<aws.Timestamp>(mut out, mut at, mut more, "Timestamp", x.timestamp)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "UniqueContributors", x.unique_contributors)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "MaxContributorValue", x.max_contributor_value)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "SampleCount", x.sample_count)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "Average", x.average)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "Sum", x.sum)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "Minimum", x.minimum)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "Maximum", x.maximum)
+        std.json.put(mut out, mut at, "}")
+    }
+
+    fn from_json(bytes: [u8], mut at: u64) -> InsightRuleMetricDatapoint fails { std.json.Bad } {
+        InsightRuleMetricDatapoint.from_json_at(bytes, mut at, 0)?
+    }
+
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> InsightRuleMetricDatapoint fails { std.json.Bad } {
+        let out: InsightRuleMetricDatapoint = std.Default.default()
+        aws.internal.json_open(bytes, mut at, depth)?
+        let first = true
+        loop {
+            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            match key {
+                "Timestamp" => out.timestamp = aws.internal.json_value<Option<aws.Timestamp>>(bytes, mut at, depth, key)?,
+                "UniqueContributors" => out.unique_contributors = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "MaxContributorValue" => out.max_contributor_value = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "SampleCount" => out.sample_count = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "Average" => out.average = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "Sum" => out.sum = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "Minimum" => out.minimum = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "Maximum" => out.maximum = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                _ => aws.internal.json_skip(bytes, mut at, depth)?,
+            }
+        }
+        out
+    }
+
+    fn absent() -> InsightRuleMetricDatapoint fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, field: .None, expected: "InsightRuleMetricDatapoint", found: .Missing }
+    }
+}
+
+/// Request processing has failed due to some unknown error, exception, or failure.
+@derive(std.Json, Default)
+pub struct InternalServiceFault {
+    @std.Json(rename: "Message", omit_empty: true)
+    pub message: Option<str> = .None
+}
+
+/// Data was not syntactically valid JSON.
+@derive(std.Json, Default)
+pub struct InvalidFormatFault {
+    @std.Json(rename: "message", omit_empty: true)
+    pub message: Option<str> = .None
+}
+
+/// The next token specified is invalid.
+@derive(std.Json, Default)
+pub struct InvalidNextToken {
+    @std.Json(rename: "message", omit_empty: true)
+    pub message: Option<str> = .None
+}
+
+/// Parameters were used together that cannot be used together.
+@derive(std.Json, Default)
+pub struct InvalidParameterCombinationException {
+    @std.Json(rename: "message", omit_empty: true)
+    pub message: Option<str> = .None
+}
+
+/// The value of an input parameter is bad or out-of-range.
+@derive(std.Json, Default)
+pub struct InvalidParameterValueException {
+    @std.Json(rename: "message", omit_empty: true)
+    pub message: Option<str> = .None
+}
+
+/// The operation was denied because either the calling principal lacks the required Amazon Web
+/// Services Key Management Service (Amazon Web Services KMS) permission on the key, or the key
+/// policy does not grant Amazon CloudWatch the permissions it needs to use the key. Verify that the
+/// caller has kms:Decrypt permission on the key, and that the key policy grants the CloudWatch
+/// service principal the kms:DescribeKey, kms:GenerateDataKey, kms:Encrypt, kms:Decrypt, and
+/// kms:ReEncrypt* permissions described in AssociateDatasetKmsKey.
+@derive(std.Json, Default)
+pub struct KmsAccessDeniedException {
+    @std.Json(rename: "Message", omit_empty: true)
+    pub message: Option<str> = .None
+}
+
+/// The specified Amazon Web Services Key Management Service (Amazon Web Services KMS) key is
+/// disabled or pending deletion. Re-enable the key (or restore it, if it is pending deletion) and
+/// retry the operation.
+@derive(std.Json, Default)
+pub struct KmsKeyDisabledException {
+    @std.Json(rename: "Message", omit_empty: true)
+    pub message: Option<str> = .None
+}
+
+/// The specified Amazon Web Services Key Management Service (Amazon Web Services KMS) key could not
+/// be found. Verify that the key Amazon Resource Name (ARN) is correct, that the key exists, and
+/// that it is in the same Amazon Web Services Region as the resource.
+@derive(std.Json, Default)
+pub struct KmsKeyNotFoundException {
+    @std.Json(rename: "Message", omit_empty: true)
+    pub message: Option<str> = .None
 }
 
 /// This structure includes the Timezone parameter, which you can use to specify your time zone so
@@ -1352,6 +1705,20 @@ pub struct LabelOptions {
     /// that is 1 hour and 30 minutes ahead of UTC. The default is +0000.
     @std.Json(rename: "Timezone", omit_empty: true)
     pub timezone: Option<str> = .None
+}
+
+/// The operation exceeded one or more limits.
+@derive(std.Json, Default)
+pub struct LimitExceededException {
+    @std.Json(rename: "Message", omit_empty: true)
+    pub message: Option<str> = .None
+}
+
+/// The quota for alarms for this customer has already been reached.
+@derive(std.Json, Default)
+pub struct LimitExceededFault {
+    @std.Json(rename: "message", omit_empty: true)
+    pub message: Option<str> = .None
 }
 
 @derive(std.Json, Default)
@@ -1537,101 +1904,155 @@ pub struct ListTagsForResourceOutput {
 }
 
 /// The details about a log alarm.
-@derive(std.Json, Default)
+@derive(Default)
 pub struct LogAlarm {
     /// The name of the alarm.
-    @std.Json(rename: "AlarmName", omit_empty: true)
     pub alarm_name: Option<str> = .None
     /// The Amazon Resource Name (ARN) of the alarm.
-    @std.Json(rename: "AlarmArn", omit_empty: true)
     pub alarm_arn: Option<str> = .None
     /// The description of the alarm.
-    @std.Json(rename: "AlarmDescription", omit_empty: true)
     pub alarm_description: Option<str> = .None
     /// The time stamp of the last update to the alarm configuration.
-    @std.Json(rename: "AlarmConfigurationUpdatedTimestamp", omit_empty: true)
     pub alarm_configuration_updated_timestamp: Option<aws.Timestamp> = .None
     /// Indicates whether actions should be executed during any changes to the alarm state.
-    @std.Json(rename: "ActionsEnabled", omit_empty: true)
     pub actions_enabled: Option<bool> = .None
     /// The actions to execute when this alarm transitions to the OK state from any other state.
     /// Each action is specified as an Amazon Resource Name (ARN).
-    @std.Json(rename: "OKActions", omit_empty: true)
     pub ok_actions: Option<Vec<str>> = .None
     /// The actions to execute when this alarm transitions to the ALARM state from any other state.
     /// Each action is specified as an Amazon Resource Name (ARN).
-    @std.Json(rename: "AlarmActions", omit_empty: true)
     pub alarm_actions: Option<Vec<str>> = .None
     /// The actions to execute when this alarm transitions to the INSUFFICIENT_DATA state from any
     /// other state. Each action is specified as an Amazon Resource Name (ARN).
-    @std.Json(rename: "InsufficientDataActions", omit_empty: true)
     pub insufficient_data_actions: Option<Vec<str>> = .None
     /// The state value for the alarm.
-    @std.Json(rename: "StateValue", omit_empty: true)
     pub state_value: Option<StateValue> = .None
     /// An explanation for the alarm state, in text format.
-    @std.Json(rename: "StateReason", omit_empty: true)
     pub state_reason: Option<str> = .None
     /// An explanation for the alarm state, in JSON format.
-    @std.Json(rename: "StateReasonData", omit_empty: true)
     pub state_reason_data: Option<str> = .None
     /// The time stamp of the last update to the value of either the StateValue or EvaluationState
     /// parameters.
-    @std.Json(rename: "StateUpdatedTimestamp", omit_empty: true)
     pub state_updated_timestamp: Option<aws.Timestamp> = .None
     /// The configuration of the underlying CloudWatch Logs scheduled query, including the query
     /// string, log groups, schedule, aggregation expression, and the ARN of the managed scheduled
     /// query.
-    @std.Json(rename: "ScheduledQueryConfiguration", omit_empty: true)
     pub scheduled_query_configuration: Option<ScheduledQueryConfiguration> = .None
     /// The number of most recent scheduled query results that the alarm evaluates against the
     /// threshold (the N in M-of-N evaluation).
-    @std.Json(rename: "QueryResultsToEvaluate", omit_empty: true)
     pub query_results_to_evaluate: Option<i32> = .None
     /// The number of query results, out of the most recent QueryResultsToEvaluate results, that
     /// must breach the threshold to trigger the alarm to transition to ALARM (the M in M-of-N
     /// evaluation).
-    @std.Json(rename: "QueryResultsToAlarm", omit_empty: true)
     pub query_results_to_alarm: Option<i32> = .None
     /// The value to compare with the aggregated query result.
-    @std.Json(rename: "Threshold", omit_empty: true)
     pub threshold: Option<f64> = .None
     /// The arithmetic operation to use when comparing the aggregated query result and the
     /// threshold. The aggregated query result is used as the first operand.
-    @std.Json(rename: "ComparisonOperator", omit_empty: true)
     pub comparison_operator: Option<ComparisonOperator> = .None
     /// How this alarm handles missing data points. Valid values are breaching, notBreaching,
     /// ignore, and missing.
-    @std.Json(rename: "TreatMissingData", omit_empty: true)
     pub treat_missing_data: Option<str> = .None
     /// The date and time that the alarm's StateValue most recently changed.
-    @std.Json(rename: "StateTransitionedTimestamp", omit_empty: true)
     pub state_transitioned_timestamp: Option<aws.Timestamp> = .None
     /// If the value of this field is EVALUATION_ERROR, it indicates configuration errors in the
     /// alarm setup that require review and correction. Refer to the StateReason field of the alarm
     /// for more details.
-    @std.Json(rename: "EvaluationState", omit_empty: true)
     pub evaluation_state: Option<EvaluationState> = .None
     /// The number of log lines from the most recent scheduled query execution that are included in
     /// alarm action notifications. Valid range is 0 through 50. A value of 0 means no log lines are
     /// included.
-    @std.Json(rename: "ActionLogLineCount", omit_empty: true)
     pub action_log_line_count: Option<i32> = .None
     /// The Amazon Resource Name (ARN) of the IAM role that CloudWatch assumes to retrieve log
     /// events for inclusion in alarm action notifications. Set when ActionLogLineCount is greater
     /// than 0.
-    @std.Json(rename: "ActionLogLineRoleArn", omit_empty: true)
     pub action_log_line_role_arn: Option<str> = .None
     /// The warm-up configuration for the alarm. A warm-up period delays alarm evaluation after you
     /// create or update the alarm. During the warm-up period, the alarm stays in INSUFFICIENT_DATA
     /// and does not perform alarm actions.
-    @std.Json(rename: "WarmUpConfiguration", omit_empty: true)
     pub warm_up_configuration: Option<WarmUpConfiguration> = .None
     /// Settings that change the content of the notifications and events that the alarm sends when
     /// its state changes. These settings apply to the alarm's actions, whichever state triggers
     /// them.
-    @std.Json(rename: "ActionConfiguration", omit_empty: true)
     pub action_configuration: Option<ActionConfiguration> = .None
+}
+
+// Written out, not derived: `std.Json` cannot write a float that is no number.
+impl std.Json for LogAlarm {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        let more = false
+        std.json.put(mut out, mut at, "{")
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "AlarmName", x.alarm_name)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "AlarmArn", x.alarm_arn)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "AlarmDescription", x.alarm_description)
+        aws.internal.json_member_opt<aws.Timestamp>(mut out, mut at, mut more, "AlarmConfigurationUpdatedTimestamp", x.alarm_configuration_updated_timestamp)
+        aws.internal.json_member_opt<bool>(mut out, mut at, mut more, "ActionsEnabled", x.actions_enabled)
+        aws.internal.json_member_opt<Vec<str>>(mut out, mut at, mut more, "OKActions", x.ok_actions)
+        aws.internal.json_member_opt<Vec<str>>(mut out, mut at, mut more, "AlarmActions", x.alarm_actions)
+        aws.internal.json_member_opt<Vec<str>>(mut out, mut at, mut more, "InsufficientDataActions", x.insufficient_data_actions)
+        aws.internal.json_member_opt<StateValue>(mut out, mut at, mut more, "StateValue", x.state_value)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "StateReason", x.state_reason)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "StateReasonData", x.state_reason_data)
+        aws.internal.json_member_opt<aws.Timestamp>(mut out, mut at, mut more, "StateUpdatedTimestamp", x.state_updated_timestamp)
+        aws.internal.json_member_opt<ScheduledQueryConfiguration>(mut out, mut at, mut more, "ScheduledQueryConfiguration", x.scheduled_query_configuration)
+        aws.internal.json_member_opt<i32>(mut out, mut at, mut more, "QueryResultsToEvaluate", x.query_results_to_evaluate)
+        aws.internal.json_member_opt<i32>(mut out, mut at, mut more, "QueryResultsToAlarm", x.query_results_to_alarm)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "Threshold", x.threshold)
+        aws.internal.json_member_opt<ComparisonOperator>(mut out, mut at, mut more, "ComparisonOperator", x.comparison_operator)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "TreatMissingData", x.treat_missing_data)
+        aws.internal.json_member_opt<aws.Timestamp>(mut out, mut at, mut more, "StateTransitionedTimestamp", x.state_transitioned_timestamp)
+        aws.internal.json_member_opt<EvaluationState>(mut out, mut at, mut more, "EvaluationState", x.evaluation_state)
+        aws.internal.json_member_opt<i32>(mut out, mut at, mut more, "ActionLogLineCount", x.action_log_line_count)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "ActionLogLineRoleArn", x.action_log_line_role_arn)
+        aws.internal.json_member_opt<WarmUpConfiguration>(mut out, mut at, mut more, "WarmUpConfiguration", x.warm_up_configuration)
+        aws.internal.json_member_opt<ActionConfiguration>(mut out, mut at, mut more, "ActionConfiguration", x.action_configuration)
+        std.json.put(mut out, mut at, "}")
+    }
+
+    fn from_json(bytes: [u8], mut at: u64) -> LogAlarm fails { std.json.Bad } {
+        LogAlarm.from_json_at(bytes, mut at, 0)?
+    }
+
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> LogAlarm fails { std.json.Bad } {
+        let out: LogAlarm = std.Default.default()
+        aws.internal.json_open(bytes, mut at, depth)?
+        let first = true
+        loop {
+            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            match key {
+                "AlarmName" => out.alarm_name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "AlarmArn" => out.alarm_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "AlarmDescription" => out.alarm_description = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "AlarmConfigurationUpdatedTimestamp" => out.alarm_configuration_updated_timestamp = aws.internal.json_value<Option<aws.Timestamp>>(bytes, mut at, depth, key)?,
+                "ActionsEnabled" => out.actions_enabled = aws.internal.json_value<Option<bool>>(bytes, mut at, depth, key)?,
+                "OKActions" => out.ok_actions = aws.internal.json_value<Option<Vec<str>>>(bytes, mut at, depth, key)?,
+                "AlarmActions" => out.alarm_actions = aws.internal.json_value<Option<Vec<str>>>(bytes, mut at, depth, key)?,
+                "InsufficientDataActions" => out.insufficient_data_actions = aws.internal.json_value<Option<Vec<str>>>(bytes, mut at, depth, key)?,
+                "StateValue" => out.state_value = aws.internal.json_value<Option<StateValue>>(bytes, mut at, depth, key)?,
+                "StateReason" => out.state_reason = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "StateReasonData" => out.state_reason_data = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "StateUpdatedTimestamp" => out.state_updated_timestamp = aws.internal.json_value<Option<aws.Timestamp>>(bytes, mut at, depth, key)?,
+                "ScheduledQueryConfiguration" => out.scheduled_query_configuration = aws.internal.json_value<Option<ScheduledQueryConfiguration>>(bytes, mut at, depth, key)?,
+                "QueryResultsToEvaluate" => out.query_results_to_evaluate = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
+                "QueryResultsToAlarm" => out.query_results_to_alarm = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
+                "Threshold" => out.threshold = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "ComparisonOperator" => out.comparison_operator = aws.internal.json_value<Option<ComparisonOperator>>(bytes, mut at, depth, key)?,
+                "TreatMissingData" => out.treat_missing_data = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "StateTransitionedTimestamp" => out.state_transitioned_timestamp = aws.internal.json_value<Option<aws.Timestamp>>(bytes, mut at, depth, key)?,
+                "EvaluationState" => out.evaluation_state = aws.internal.json_value<Option<EvaluationState>>(bytes, mut at, depth, key)?,
+                "ActionLogLineCount" => out.action_log_line_count = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
+                "ActionLogLineRoleArn" => out.action_log_line_role_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "WarmUpConfiguration" => out.warm_up_configuration = aws.internal.json_value<Option<WarmUpConfiguration>>(bytes, mut at, depth, key)?,
+                "ActionConfiguration" => out.action_configuration = aws.internal.json_value<Option<ActionConfiguration>>(bytes, mut at, depth, key)?,
+                _ => aws.internal.json_skip(bytes, mut at, depth)?,
+            }
+        }
+        out
+    }
+
+    fn absent() -> LogAlarm fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, field: .None, expected: "LogAlarm", found: .Missing }
+    }
 }
 
 /// Contains the information that's required to enable a managed Contributor Insights rule for an
@@ -1713,135 +2134,199 @@ pub struct Metric {
 }
 
 /// The details about a metric alarm.
-@derive(std.Json, Default)
+@derive(Default)
 pub struct MetricAlarm {
     /// The name of the alarm.
-    @std.Json(rename: "AlarmName", omit_empty: true)
     pub alarm_name: Option<str> = .None
     /// The Amazon Resource Name (ARN) of the alarm.
-    @std.Json(rename: "AlarmArn", omit_empty: true)
     pub alarm_arn: Option<str> = .None
     /// The description of the alarm.
-    @std.Json(rename: "AlarmDescription", omit_empty: true)
     pub alarm_description: Option<str> = .None
     /// The time stamp of the last update to the alarm configuration.
-    @std.Json(rename: "AlarmConfigurationUpdatedTimestamp", omit_empty: true)
     pub alarm_configuration_updated_timestamp: Option<aws.Timestamp> = .None
     /// Indicates whether actions should be executed during any changes to the alarm state.
-    @std.Json(rename: "ActionsEnabled", omit_empty: true)
     pub actions_enabled: Option<bool> = .None
     /// The actions to execute when this alarm transitions to the OK state from any other state.
     /// Each action is specified as an Amazon Resource Name (ARN).
-    @std.Json(rename: "OKActions", omit_empty: true)
     pub ok_actions: Option<Vec<str>> = .None
     /// The actions to execute when this alarm transitions to the ALARM state from any other state.
     /// Each action is specified as an Amazon Resource Name (ARN).
-    @std.Json(rename: "AlarmActions", omit_empty: true)
     pub alarm_actions: Option<Vec<str>> = .None
     /// The actions to execute when this alarm transitions to the INSUFFICIENT_DATA state from any
     /// other state. Each action is specified as an Amazon Resource Name (ARN).
-    @std.Json(rename: "InsufficientDataActions", omit_empty: true)
     pub insufficient_data_actions: Option<Vec<str>> = .None
     /// The state value for the alarm.
-    @std.Json(rename: "StateValue", omit_empty: true)
     pub state_value: Option<StateValue> = .None
     /// An explanation for the alarm state, in text format.
-    @std.Json(rename: "StateReason", omit_empty: true)
     pub state_reason: Option<str> = .None
     /// An explanation for the alarm state, in JSON format.
-    @std.Json(rename: "StateReasonData", omit_empty: true)
     pub state_reason_data: Option<str> = .None
     /// The time stamp of the last update to the value of either the StateValue or EvaluationState
     /// parameters.
-    @std.Json(rename: "StateUpdatedTimestamp", omit_empty: true)
     pub state_updated_timestamp: Option<aws.Timestamp> = .None
     /// The name of the metric associated with the alarm, if this is an alarm based on a single
     /// metric.
-    @std.Json(rename: "MetricName", omit_empty: true)
     pub metric_name: Option<str> = .None
     /// The namespace of the metric associated with the alarm.
-    @std.Json(rename: "Namespace", omit_empty: true)
     pub r#namespace: Option<str> = .None
     /// The statistic for the metric associated with the alarm, other than percentile. For
     /// percentile statistics, use ExtendedStatistic.
-    @std.Json(rename: "Statistic", omit_empty: true)
     pub statistic: Option<Statistic> = .None
     /// The percentile statistic for the metric associated with the alarm. Specify a value between
     /// p0.0 and p100.
-    @std.Json(rename: "ExtendedStatistic", omit_empty: true)
     pub extended_statistic: Option<str> = .None
     /// The dimensions for the metric associated with the alarm.
-    @std.Json(rename: "Dimensions", omit_empty: true)
     pub dimensions: Option<Vec<Dimension>> = .None
     /// The period, in seconds, over which the statistic is applied.
-    @std.Json(rename: "Period", omit_empty: true)
     pub period: Option<i32> = .None
     /// The unit of the metric associated with the alarm.
-    @std.Json(rename: "Unit", omit_empty: true)
     pub unit: Option<StandardUnit> = .None
     /// The number of periods over which data is compared to the specified threshold.
-    @std.Json(rename: "EvaluationPeriods", omit_empty: true)
     pub evaluation_periods: Option<i32> = .None
     /// The number of data points that must be breaching to trigger the alarm.
-    @std.Json(rename: "DatapointsToAlarm", omit_empty: true)
     pub datapoints_to_alarm: Option<i32> = .None
     /// The value to compare with the specified statistic.
-    @std.Json(rename: "Threshold", omit_empty: true)
     pub threshold: Option<f64> = .None
     /// The arithmetic operation to use when comparing the specified statistic and threshold. The
     /// specified statistic value is used as the first operand.
-    @std.Json(rename: "ComparisonOperator", omit_empty: true)
     pub comparison_operator: Option<ComparisonOperator> = .None
     /// Sets how this alarm is to handle missing data points. The valid values are breaching,
     /// notBreaching, ignore, and missing. For more information, see Configuring how CloudWatch
     /// alarms treat missing data.
-    @std.Json(rename: "TreatMissingData", omit_empty: true)
     pub treat_missing_data: Option<str> = .None
     /// Used only for alarms based on percentiles. If ignore, the alarm state does not change during
     /// periods with too few data points to be statistically significant. If evaluate or this
     /// parameter is not used, the alarm is always evaluated and possibly changes state no matter
     /// how many data points are available.
-    @std.Json(rename: "EvaluateLowSampleCountPercentile", omit_empty: true)
     pub evaluate_low_sample_count_percentile: Option<str> = .None
     /// An array of MetricDataQuery structures, used in an alarm based on a metric math expression.
     /// Each structure either retrieves a metric or performs a math expression. One item in the
     /// Metrics array is the math expression that the alarm watches. This expression by designated
     /// by having ReturnData set to true.
-    @std.Json(rename: "Metrics", omit_empty: true)
     pub metrics: Option<Vec<MetricDataQuery>> = .None
     /// In an alarm based on an anomaly detection model, this is the ID of the
     /// ANOMALY_DETECTION_BAND function used as the threshold for the alarm.
-    @std.Json(rename: "ThresholdMetricId", omit_empty: true)
     pub threshold_metric_id: Option<str> = .None
     /// If the value of this field is PARTIAL_DATA, it indicates that not all the available data was
     /// able to be retrieved due to quota limitations. For more information, see Create alarms on
     /// Metrics Insights queries.
-    @std.Json(rename: "EvaluationState", omit_empty: true)
     pub evaluation_state: Option<EvaluationState> = .None
     /// The date and time that the alarm's StateValue most recently changed.
-    @std.Json(rename: "StateTransitionedTimestamp", omit_empty: true)
     pub state_transitioned_timestamp: Option<aws.Timestamp> = .None
     /// The evaluation window that the alarm uses to select the range of metric data that it
     /// evaluates. This is either a sliding window or a wall clock window. For more information, see
     /// Alarm evaluation windows in the CloudWatch User Guide.
-    @std.Json(rename: "EvaluationWindow", omit_empty: true)
     pub evaluation_window: Option<EvaluationWindow> = .None
     /// The warm-up configuration for the alarm. A warm-up period delays alarm evaluation after you
     /// create or update the alarm. During the warm-up period, the alarm stays in INSUFFICIENT_DATA
     /// and does not perform alarm actions.
-    @std.Json(rename: "WarmUpConfiguration", omit_empty: true)
     pub warm_up_configuration: Option<WarmUpConfiguration> = .None
     /// The evaluation criteria for the alarm.
-    @std.Json(rename: "EvaluationCriteria", omit_empty: true)
     pub evaluation_criteria: Option<EvaluationCriteria> = .None
     /// The frequency, in seconds, at which the alarm is evaluated.
-    @std.Json(rename: "EvaluationInterval", omit_empty: true)
     pub evaluation_interval: Option<i32> = .None
     /// Settings that change the content of the notifications and events that the alarm sends when
     /// its state changes. These settings apply to the alarm's actions, whichever state triggers
     /// them.
-    @std.Json(rename: "ActionConfiguration", omit_empty: true)
     pub action_configuration: Option<ActionConfiguration> = .None
+}
+
+// Written out, not derived: `std.Json` cannot write a float that is no number.
+impl std.Json for MetricAlarm {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        let more = false
+        std.json.put(mut out, mut at, "{")
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "AlarmName", x.alarm_name)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "AlarmArn", x.alarm_arn)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "AlarmDescription", x.alarm_description)
+        aws.internal.json_member_opt<aws.Timestamp>(mut out, mut at, mut more, "AlarmConfigurationUpdatedTimestamp", x.alarm_configuration_updated_timestamp)
+        aws.internal.json_member_opt<bool>(mut out, mut at, mut more, "ActionsEnabled", x.actions_enabled)
+        aws.internal.json_member_opt<Vec<str>>(mut out, mut at, mut more, "OKActions", x.ok_actions)
+        aws.internal.json_member_opt<Vec<str>>(mut out, mut at, mut more, "AlarmActions", x.alarm_actions)
+        aws.internal.json_member_opt<Vec<str>>(mut out, mut at, mut more, "InsufficientDataActions", x.insufficient_data_actions)
+        aws.internal.json_member_opt<StateValue>(mut out, mut at, mut more, "StateValue", x.state_value)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "StateReason", x.state_reason)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "StateReasonData", x.state_reason_data)
+        aws.internal.json_member_opt<aws.Timestamp>(mut out, mut at, mut more, "StateUpdatedTimestamp", x.state_updated_timestamp)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "MetricName", x.metric_name)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "Namespace", x.r#namespace)
+        aws.internal.json_member_opt<Statistic>(mut out, mut at, mut more, "Statistic", x.statistic)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "ExtendedStatistic", x.extended_statistic)
+        aws.internal.json_member_opt<Vec<Dimension>>(mut out, mut at, mut more, "Dimensions", x.dimensions)
+        aws.internal.json_member_opt<i32>(mut out, mut at, mut more, "Period", x.period)
+        aws.internal.json_member_opt<StandardUnit>(mut out, mut at, mut more, "Unit", x.unit)
+        aws.internal.json_member_opt<i32>(mut out, mut at, mut more, "EvaluationPeriods", x.evaluation_periods)
+        aws.internal.json_member_opt<i32>(mut out, mut at, mut more, "DatapointsToAlarm", x.datapoints_to_alarm)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "Threshold", x.threshold)
+        aws.internal.json_member_opt<ComparisonOperator>(mut out, mut at, mut more, "ComparisonOperator", x.comparison_operator)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "TreatMissingData", x.treat_missing_data)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "EvaluateLowSampleCountPercentile", x.evaluate_low_sample_count_percentile)
+        aws.internal.json_member_opt<Vec<MetricDataQuery>>(mut out, mut at, mut more, "Metrics", x.metrics)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "ThresholdMetricId", x.threshold_metric_id)
+        aws.internal.json_member_opt<EvaluationState>(mut out, mut at, mut more, "EvaluationState", x.evaluation_state)
+        aws.internal.json_member_opt<aws.Timestamp>(mut out, mut at, mut more, "StateTransitionedTimestamp", x.state_transitioned_timestamp)
+        aws.internal.json_member_opt<EvaluationWindow>(mut out, mut at, mut more, "EvaluationWindow", x.evaluation_window)
+        aws.internal.json_member_opt<WarmUpConfiguration>(mut out, mut at, mut more, "WarmUpConfiguration", x.warm_up_configuration)
+        aws.internal.json_member_opt<EvaluationCriteria>(mut out, mut at, mut more, "EvaluationCriteria", x.evaluation_criteria)
+        aws.internal.json_member_opt<i32>(mut out, mut at, mut more, "EvaluationInterval", x.evaluation_interval)
+        aws.internal.json_member_opt<ActionConfiguration>(mut out, mut at, mut more, "ActionConfiguration", x.action_configuration)
+        std.json.put(mut out, mut at, "}")
+    }
+
+    fn from_json(bytes: [u8], mut at: u64) -> MetricAlarm fails { std.json.Bad } {
+        MetricAlarm.from_json_at(bytes, mut at, 0)?
+    }
+
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> MetricAlarm fails { std.json.Bad } {
+        let out: MetricAlarm = std.Default.default()
+        aws.internal.json_open(bytes, mut at, depth)?
+        let first = true
+        loop {
+            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            match key {
+                "AlarmName" => out.alarm_name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "AlarmArn" => out.alarm_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "AlarmDescription" => out.alarm_description = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "AlarmConfigurationUpdatedTimestamp" => out.alarm_configuration_updated_timestamp = aws.internal.json_value<Option<aws.Timestamp>>(bytes, mut at, depth, key)?,
+                "ActionsEnabled" => out.actions_enabled = aws.internal.json_value<Option<bool>>(bytes, mut at, depth, key)?,
+                "OKActions" => out.ok_actions = aws.internal.json_value<Option<Vec<str>>>(bytes, mut at, depth, key)?,
+                "AlarmActions" => out.alarm_actions = aws.internal.json_value<Option<Vec<str>>>(bytes, mut at, depth, key)?,
+                "InsufficientDataActions" => out.insufficient_data_actions = aws.internal.json_value<Option<Vec<str>>>(bytes, mut at, depth, key)?,
+                "StateValue" => out.state_value = aws.internal.json_value<Option<StateValue>>(bytes, mut at, depth, key)?,
+                "StateReason" => out.state_reason = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "StateReasonData" => out.state_reason_data = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "StateUpdatedTimestamp" => out.state_updated_timestamp = aws.internal.json_value<Option<aws.Timestamp>>(bytes, mut at, depth, key)?,
+                "MetricName" => out.metric_name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "Namespace" => out.r#namespace = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "Statistic" => out.statistic = aws.internal.json_value<Option<Statistic>>(bytes, mut at, depth, key)?,
+                "ExtendedStatistic" => out.extended_statistic = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "Dimensions" => out.dimensions = aws.internal.json_value<Option<Vec<Dimension>>>(bytes, mut at, depth, key)?,
+                "Period" => out.period = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
+                "Unit" => out.unit = aws.internal.json_value<Option<StandardUnit>>(bytes, mut at, depth, key)?,
+                "EvaluationPeriods" => out.evaluation_periods = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
+                "DatapointsToAlarm" => out.datapoints_to_alarm = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
+                "Threshold" => out.threshold = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "ComparisonOperator" => out.comparison_operator = aws.internal.json_value<Option<ComparisonOperator>>(bytes, mut at, depth, key)?,
+                "TreatMissingData" => out.treat_missing_data = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "EvaluateLowSampleCountPercentile" => out.evaluate_low_sample_count_percentile = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "Metrics" => out.metrics = aws.internal.json_value<Option<Vec<MetricDataQuery>>>(bytes, mut at, depth, key)?,
+                "ThresholdMetricId" => out.threshold_metric_id = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "EvaluationState" => out.evaluation_state = aws.internal.json_value<Option<EvaluationState>>(bytes, mut at, depth, key)?,
+                "StateTransitionedTimestamp" => out.state_transitioned_timestamp = aws.internal.json_value<Option<aws.Timestamp>>(bytes, mut at, depth, key)?,
+                "EvaluationWindow" => out.evaluation_window = aws.internal.json_value<Option<EvaluationWindow>>(bytes, mut at, depth, key)?,
+                "WarmUpConfiguration" => out.warm_up_configuration = aws.internal.json_value<Option<WarmUpConfiguration>>(bytes, mut at, depth, key)?,
+                "EvaluationCriteria" => out.evaluation_criteria = aws.internal.json_value<Option<EvaluationCriteria>>(bytes, mut at, depth, key)?,
+                "EvaluationInterval" => out.evaluation_interval = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
+                "ActionConfiguration" => out.action_configuration = aws.internal.json_value<Option<ActionConfiguration>>(bytes, mut at, depth, key)?,
+                _ => aws.internal.json_skip(bytes, mut at, depth)?,
+            }
+        }
+        out
+    }
+
+    fn absent() -> MetricAlarm fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, field: .None, expected: "MetricAlarm", found: .Missing }
+    }
 }
 
 /// This object includes parameters that you can use to provide information to CloudWatch to help it
@@ -1921,21 +2406,17 @@ pub struct MetricDataQueryDefinitionSummary {
 /// A GetMetricData call returns an array of MetricDataResult structures. Each of these structures
 /// includes the data points for that metric, along with the timestamps of those data points and
 /// other identifying information.
-@derive(std.Json, Default)
+@derive(Default)
 pub struct MetricDataResult {
     /// The short name you specified to represent this metric.
-    @std.Json(rename: "Id", omit_empty: true)
     pub id: Option<str> = .None
     /// The human-readable label associated with the data.
-    @std.Json(rename: "Label", omit_empty: true)
     pub label: Option<str> = .None
     /// The timestamps for the data points, formatted in Unix timestamp format. The number of
     /// timestamps always matches the number of values and the value for Timestamps[x] is Values[x].
-    @std.Json(rename: "Timestamps", omit_empty: true)
     pub timestamps: Option<Vec<aws.Timestamp>> = .None
     /// The data points for the metric corresponding to Timestamps. The number of values always
     /// matches the number of timestamps and the timestamp for Values[x] is Timestamps[x].
-    @std.Json(rename: "Values", omit_empty: true)
     pub values: Option<Vec<f64>> = .None
     /// The status of the returned data. Complete indicates that all data points in the requested
     /// time range were returned. PartialData means that an incomplete set of data points were
@@ -1943,46 +2424,78 @@ pub struct MetricDataResult {
     /// more data points. NextToken is not returned if you are performing a math expression.
     /// InternalError indicates that an error occurred. Retry your request using NextToken, if
     /// present.
-    @std.Json(rename: "StatusCode", omit_empty: true)
     pub status_code: Option<StatusCode> = .None
     /// A list of messages with additional information about the data returned.
-    @std.Json(rename: "Messages", omit_empty: true)
     pub messages: Option<Vec<MessageData>> = .None
+}
+
+// Written out, not derived: `std.Json` cannot write a float that is no number.
+impl std.Json for MetricDataResult {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        let more = false
+        std.json.put(mut out, mut at, "{")
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "Id", x.id)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "Label", x.label)
+        aws.internal.json_member_opt<Vec<aws.Timestamp>>(mut out, mut at, mut more, "Timestamps", x.timestamps)
+        aws.internal.json_float_member_opt<Vec<f64>>(mut out, mut at, mut more, "Values", x.values)
+        aws.internal.json_member_opt<StatusCode>(mut out, mut at, mut more, "StatusCode", x.status_code)
+        aws.internal.json_member_opt<Vec<MessageData>>(mut out, mut at, mut more, "Messages", x.messages)
+        std.json.put(mut out, mut at, "}")
+    }
+
+    fn from_json(bytes: [u8], mut at: u64) -> MetricDataResult fails { std.json.Bad } {
+        MetricDataResult.from_json_at(bytes, mut at, 0)?
+    }
+
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> MetricDataResult fails { std.json.Bad } {
+        let out: MetricDataResult = std.Default.default()
+        aws.internal.json_open(bytes, mut at, depth)?
+        let first = true
+        loop {
+            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            match key {
+                "Id" => out.id = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "Label" => out.label = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "Timestamps" => out.timestamps = aws.internal.json_value<Option<Vec<aws.Timestamp>>>(bytes, mut at, depth, key)?,
+                "Values" => out.values = aws.internal.json_float_value<Option<Vec<f64>>>(bytes, mut at, depth, key)?,
+                "StatusCode" => out.status_code = aws.internal.json_value<Option<StatusCode>>(bytes, mut at, depth, key)?,
+                "Messages" => out.messages = aws.internal.json_value<Option<Vec<MessageData>>>(bytes, mut at, depth, key)?,
+                _ => aws.internal.json_skip(bytes, mut at, depth)?,
+            }
+        }
+        out
+    }
+
+    fn absent() -> MetricDataResult fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, field: .None, expected: "MetricDataResult", found: .Missing }
+    }
 }
 
 /// Encapsulates the information sent to either create a metric or add new values to be aggregated
 /// into an existing metric.
-@derive(std.Json, Default)
+@derive(Default)
 pub struct MetricDatum {
     /// The name of the metric.
-    @std.Json(rename: "MetricName", omit_empty: true)
     pub metric_name: Option<str> = .None
     /// The dimensions associated with the metric.
-    @std.Json(rename: "Dimensions", omit_empty: true)
     pub dimensions: Option<Vec<Dimension>> = .None
     /// The time the metric data was received, expressed as the number of milliseconds since Jan 1,
     /// 1970 00:00:00 UTC.
-    @std.Json(rename: "Timestamp", omit_empty: true)
     pub timestamp: Option<aws.Timestamp> = .None
     /// The value for the metric.
-    @std.Json(rename: "Value", omit_empty: true)
     pub value: Option<f64> = .None
     /// The statistical values for the metric.
-    @std.Json(rename: "StatisticValues", omit_empty: true)
     pub statistic_values: Option<StatisticSet> = .None
     /// Array of numbers representing the values for the metric during the period. Each unique value
     /// is listed just once in this array, and the corresponding number in the Counts array
     /// specifies the number of times that value occurred during the period. You can include up to
     /// 150 unique values in each PutMetricData action that specifies a Values array.
-    @std.Json(rename: "Values", omit_empty: true)
     pub values: Option<Vec<f64>> = .None
     /// Array of numbers that is used along with the Values array. Each number in the Count array is
     /// the number of times the corresponding value in the Values array occurred during the period.
-    @std.Json(rename: "Counts", omit_empty: true)
     pub counts: Option<Vec<f64>> = .None
     /// When you are using a Put operation, this defines what unit you want to use when storing the
     /// metric.
-    @std.Json(rename: "Unit", omit_empty: true)
     pub unit: Option<StandardUnit> = .None
     /// Valid values are 1 and 60. Setting this to 1 specifies this metric as a high-resolution
     /// metric, so that CloudWatch stores the metric with sub-minute resolution down to one second.
@@ -1990,8 +2503,55 @@ pub struct MetricDatum {
     /// stores at 1-minute resolution. Currently, high resolution is available only for custom
     /// metrics. For more information about high-resolution metrics, see High-Resolution Metrics in
     /// the Amazon CloudWatch User Guide.
-    @std.Json(rename: "StorageResolution", omit_empty: true)
     pub storage_resolution: Option<i32> = .None
+}
+
+// Written out, not derived: `std.Json` cannot write a float that is no number.
+impl std.Json for MetricDatum {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        let more = false
+        std.json.put(mut out, mut at, "{")
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "MetricName", x.metric_name)
+        aws.internal.json_member_opt<Vec<Dimension>>(mut out, mut at, mut more, "Dimensions", x.dimensions)
+        aws.internal.json_member_opt<aws.Timestamp>(mut out, mut at, mut more, "Timestamp", x.timestamp)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "Value", x.value)
+        aws.internal.json_member_opt<StatisticSet>(mut out, mut at, mut more, "StatisticValues", x.statistic_values)
+        aws.internal.json_float_member_opt<Vec<f64>>(mut out, mut at, mut more, "Values", x.values)
+        aws.internal.json_float_member_opt<Vec<f64>>(mut out, mut at, mut more, "Counts", x.counts)
+        aws.internal.json_member_opt<StandardUnit>(mut out, mut at, mut more, "Unit", x.unit)
+        aws.internal.json_member_opt<i32>(mut out, mut at, mut more, "StorageResolution", x.storage_resolution)
+        std.json.put(mut out, mut at, "}")
+    }
+
+    fn from_json(bytes: [u8], mut at: u64) -> MetricDatum fails { std.json.Bad } {
+        MetricDatum.from_json_at(bytes, mut at, 0)?
+    }
+
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> MetricDatum fails { std.json.Bad } {
+        let out: MetricDatum = std.Default.default()
+        aws.internal.json_open(bytes, mut at, depth)?
+        let first = true
+        loop {
+            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            match key {
+                "MetricName" => out.metric_name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "Dimensions" => out.dimensions = aws.internal.json_value<Option<Vec<Dimension>>>(bytes, mut at, depth, key)?,
+                "Timestamp" => out.timestamp = aws.internal.json_value<Option<aws.Timestamp>>(bytes, mut at, depth, key)?,
+                "Value" => out.value = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "StatisticValues" => out.statistic_values = aws.internal.json_value<Option<StatisticSet>>(bytes, mut at, depth, key)?,
+                "Values" => out.values = aws.internal.json_float_value<Option<Vec<f64>>>(bytes, mut at, depth, key)?,
+                "Counts" => out.counts = aws.internal.json_float_value<Option<Vec<f64>>>(bytes, mut at, depth, key)?,
+                "Unit" => out.unit = aws.internal.json_value<Option<StandardUnit>>(bytes, mut at, depth, key)?,
+                "StorageResolution" => out.storage_resolution = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
+                _ => aws.internal.json_skip(bytes, mut at, depth)?,
+            }
+        }
+        out
+    }
+
+    fn absent() -> MetricDatum fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, field: .None, expected: "MetricDatum", found: .Missing }
+    }
 }
 
 /// Indicates the CloudWatch math expression that provides the time series the anomaly detector uses
@@ -2097,6 +2657,13 @@ pub struct MetricStreamStatisticsMetric {
     /// The name of the metric.
     @std.Json(rename: "MetricName", omit_empty: true)
     pub metric_name: Option<str> = .None
+}
+
+/// An input parameter that is required is missing.
+@derive(std.Json, Default)
+pub struct MissingRequiredParameterException {
+    @std.Json(rename: "message", omit_empty: true)
+    pub message: Option<str> = .None
 }
 
 /// Specifies which alarms an alarm mute rule applies to.
@@ -2320,82 +2887,129 @@ pub struct PutInsightRuleInput {
 @derive(std.Json, Default)
 pub struct PutInsightRuleOutput {}
 
-@derive(std.Json, Default)
+@derive(Default)
 pub struct PutLogAlarmInput {
     /// The name for the alarm. This name must be unique within the Amazon Web Services account and
     /// Region.
-    @std.Json(rename: "AlarmName", omit_empty: true)
     pub alarm_name: Option<str> = .None
     /// The description for the alarm.
-    @std.Json(rename: "AlarmDescription", omit_empty: true)
     pub alarm_description: Option<str> = .None
     /// The configuration of the underlying CloudWatch Logs scheduled query that this alarm
     /// evaluates, including the query string, log groups, schedule, and aggregation expression.
-    @std.Json(rename: "ScheduledQueryConfiguration", omit_empty: true)
     pub scheduled_query_configuration: Option<ScheduledQueryConfiguration> = .None
     /// The number of log lines from the most recent scheduled query execution to include in alarm
     /// action notifications. Valid range is 0 through 50. The default is 0, which means no log
     /// lines are included.
-    @std.Json(rename: "ActionLogLineCount", omit_empty: true)
     pub action_log_line_count: Option<i32> = .None
     /// The Amazon Resource Name (ARN) of an IAM role that CloudWatch assumes to retrieve log events
     /// for inclusion in alarm action notifications. Required when ActionLogLineCount is greater
     /// than 0.
-    @std.Json(rename: "ActionLogLineRoleArn", omit_empty: true)
     pub action_log_line_role_arn: Option<str> = .None
     /// Indicates whether actions should be executed during any changes to the alarm state. The
     /// default is true.
-    @std.Json(rename: "ActionsEnabled", omit_empty: true)
     pub actions_enabled: Option<bool> = .None
     /// The actions to execute when this alarm transitions to the OK state from any other state.
     /// Each action is specified as an Amazon Resource Name (ARN).
-    @std.Json(rename: "OKActions", omit_empty: true)
     pub ok_actions: Option<Vec<str>> = .None
     /// The actions to execute when this alarm transitions to the ALARM state from any other state.
     /// Each action is specified as an Amazon Resource Name (ARN).
-    @std.Json(rename: "AlarmActions", omit_empty: true)
     pub alarm_actions: Option<Vec<str>> = .None
     /// The actions to execute when this alarm transitions to the INSUFFICIENT_DATA state from any
     /// other state. Each action is specified as an Amazon Resource Name (ARN).
-    @std.Json(rename: "InsufficientDataActions", omit_empty: true)
     pub insufficient_data_actions: Option<Vec<str>> = .None
     /// The number of most recent scheduled query results to evaluate against the threshold (the N
     /// in M-of-N evaluation). Valid range is 1 through 100.
-    @std.Json(rename: "QueryResultsToEvaluate", omit_empty: true)
     pub query_results_to_evaluate: Option<i32> = .None
     /// The number of query results, out of the most recent QueryResultsToEvaluate results, that
     /// must breach the threshold to trigger the alarm to transition to ALARM (the M in M-of-N
     /// evaluation). Must be less than or equal to QueryResultsToEvaluate.
-    @std.Json(rename: "QueryResultsToAlarm", omit_empty: true)
     pub query_results_to_alarm: Option<i32> = .None
     /// The value to compare with the aggregated query result.
-    @std.Json(rename: "Threshold", omit_empty: true)
     pub threshold: Option<f64> = .None
     /// The arithmetic operation to use when comparing the aggregated query result and the
     /// threshold. The aggregated query result is used as the first operand. Valid values are
     /// GreaterThanThreshold, GreaterThanOrEqualToThreshold, LessThanThreshold, and
     /// LessThanOrEqualToThreshold.
-    @std.Json(rename: "ComparisonOperator", omit_empty: true)
     pub comparison_operator: Option<ComparisonOperator> = .None
     /// Sets how this alarm is to handle missing data points. Valid values are breaching,
     /// notBreaching, ignore, and missing. If this parameter is omitted, the default behavior of
     /// missing is used.
-    @std.Json(rename: "TreatMissingData", omit_empty: true)
     pub treat_missing_data: Option<str> = .None
     /// A list of key-value pairs to associate with the alarm. You can use tags to categorize and
     /// manage your alarms.
-    @std.Json(rename: "Tags", omit_empty: true)
     pub tags: Option<Vec<Tag>> = .None
     /// The warm-up configuration for the alarm. A warm-up period delays alarm evaluation after you
     /// create or update the alarm. The warm-up period reduces alarm noise from missing data while a
     /// new resource or service starts publishing data.
-    @std.Json(rename: "WarmUpConfiguration", omit_empty: true)
     pub warm_up_configuration: Option<WarmUpConfiguration> = .None
     /// Settings that change the content of the notifications and events that the alarm sends when
     /// its state changes. These settings apply to the alarm's actions, whichever state triggers
     /// them.
-    @std.Json(rename: "ActionConfiguration", omit_empty: true)
     pub action_configuration: Option<ActionConfiguration> = .None
+}
+
+// Written out, not derived: `std.Json` cannot write a float that is no number.
+impl std.Json for PutLogAlarmInput {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        let more = false
+        std.json.put(mut out, mut at, "{")
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "AlarmName", x.alarm_name)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "AlarmDescription", x.alarm_description)
+        aws.internal.json_member_opt<ScheduledQueryConfiguration>(mut out, mut at, mut more, "ScheduledQueryConfiguration", x.scheduled_query_configuration)
+        aws.internal.json_member_opt<i32>(mut out, mut at, mut more, "ActionLogLineCount", x.action_log_line_count)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "ActionLogLineRoleArn", x.action_log_line_role_arn)
+        aws.internal.json_member_opt<bool>(mut out, mut at, mut more, "ActionsEnabled", x.actions_enabled)
+        aws.internal.json_member_opt<Vec<str>>(mut out, mut at, mut more, "OKActions", x.ok_actions)
+        aws.internal.json_member_opt<Vec<str>>(mut out, mut at, mut more, "AlarmActions", x.alarm_actions)
+        aws.internal.json_member_opt<Vec<str>>(mut out, mut at, mut more, "InsufficientDataActions", x.insufficient_data_actions)
+        aws.internal.json_member_opt<i32>(mut out, mut at, mut more, "QueryResultsToEvaluate", x.query_results_to_evaluate)
+        aws.internal.json_member_opt<i32>(mut out, mut at, mut more, "QueryResultsToAlarm", x.query_results_to_alarm)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "Threshold", x.threshold)
+        aws.internal.json_member_opt<ComparisonOperator>(mut out, mut at, mut more, "ComparisonOperator", x.comparison_operator)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "TreatMissingData", x.treat_missing_data)
+        aws.internal.json_member_opt<Vec<Tag>>(mut out, mut at, mut more, "Tags", x.tags)
+        aws.internal.json_member_opt<WarmUpConfiguration>(mut out, mut at, mut more, "WarmUpConfiguration", x.warm_up_configuration)
+        aws.internal.json_member_opt<ActionConfiguration>(mut out, mut at, mut more, "ActionConfiguration", x.action_configuration)
+        std.json.put(mut out, mut at, "}")
+    }
+
+    fn from_json(bytes: [u8], mut at: u64) -> PutLogAlarmInput fails { std.json.Bad } {
+        PutLogAlarmInput.from_json_at(bytes, mut at, 0)?
+    }
+
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> PutLogAlarmInput fails { std.json.Bad } {
+        let out: PutLogAlarmInput = std.Default.default()
+        aws.internal.json_open(bytes, mut at, depth)?
+        let first = true
+        loop {
+            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            match key {
+                "AlarmName" => out.alarm_name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "AlarmDescription" => out.alarm_description = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "ScheduledQueryConfiguration" => out.scheduled_query_configuration = aws.internal.json_value<Option<ScheduledQueryConfiguration>>(bytes, mut at, depth, key)?,
+                "ActionLogLineCount" => out.action_log_line_count = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
+                "ActionLogLineRoleArn" => out.action_log_line_role_arn = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "ActionsEnabled" => out.actions_enabled = aws.internal.json_value<Option<bool>>(bytes, mut at, depth, key)?,
+                "OKActions" => out.ok_actions = aws.internal.json_value<Option<Vec<str>>>(bytes, mut at, depth, key)?,
+                "AlarmActions" => out.alarm_actions = aws.internal.json_value<Option<Vec<str>>>(bytes, mut at, depth, key)?,
+                "InsufficientDataActions" => out.insufficient_data_actions = aws.internal.json_value<Option<Vec<str>>>(bytes, mut at, depth, key)?,
+                "QueryResultsToEvaluate" => out.query_results_to_evaluate = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
+                "QueryResultsToAlarm" => out.query_results_to_alarm = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
+                "Threshold" => out.threshold = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "ComparisonOperator" => out.comparison_operator = aws.internal.json_value<Option<ComparisonOperator>>(bytes, mut at, depth, key)?,
+                "TreatMissingData" => out.treat_missing_data = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "Tags" => out.tags = aws.internal.json_value<Option<Vec<Tag>>>(bytes, mut at, depth, key)?,
+                "WarmUpConfiguration" => out.warm_up_configuration = aws.internal.json_value<Option<WarmUpConfiguration>>(bytes, mut at, depth, key)?,
+                "ActionConfiguration" => out.action_configuration = aws.internal.json_value<Option<ActionConfiguration>>(bytes, mut at, depth, key)?,
+                _ => aws.internal.json_skip(bytes, mut at, depth)?,
+            }
+        }
+        out
+    }
+
+    fn absent() -> PutLogAlarmInput fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, field: .None, expected: "PutLogAlarmInput", found: .Missing }
+    }
 }
 
 @derive(std.Json, Default)
@@ -2412,53 +3026,41 @@ pub struct PutManagedInsightRulesOutput {
     pub failures: Option<Vec<PartialFailure>> = .None
 }
 
-@derive(std.Json, Default)
+@derive(Default)
 pub struct PutMetricAlarmInput {
     /// The name for the alarm. This name must be unique within the Region.
-    @std.Json(rename: "AlarmName", omit_empty: true)
     pub alarm_name: Option<str> = .None
     /// The description for the alarm.
-    @std.Json(rename: "AlarmDescription", omit_empty: true)
     pub alarm_description: Option<str> = .None
     /// Indicates whether actions should be executed during any changes to the alarm state. The
     /// default is TRUE.
-    @std.Json(rename: "ActionsEnabled", omit_empty: true)
     pub actions_enabled: Option<bool> = .None
     /// The actions to execute when this alarm transitions to an OK state from any other state. Each
     /// action is specified as an Amazon Resource Name (ARN).
-    @std.Json(rename: "OKActions", omit_empty: true)
     pub ok_actions: Option<Vec<str>> = .None
     /// The actions to execute when this alarm transitions to the ALARM state from any other state.
     /// Each action is specified as an Amazon Resource Name (ARN).
-    @std.Json(rename: "AlarmActions", omit_empty: true)
     pub alarm_actions: Option<Vec<str>> = .None
     /// The actions to execute when this alarm transitions to the INSUFFICIENT_DATA state from any
     /// other state. Each action is specified as an Amazon Resource Name (ARN).
-    @std.Json(rename: "InsufficientDataActions", omit_empty: true)
     pub insufficient_data_actions: Option<Vec<str>> = .None
     /// The name for the metric associated with the alarm. For each PutMetricAlarm operation, you
     /// must specify either MetricName, a Metrics array, or an EvaluationCriteria.
-    @std.Json(rename: "MetricName", omit_empty: true)
     pub metric_name: Option<str> = .None
     /// The namespace for the metric associated specified in MetricName.
-    @std.Json(rename: "Namespace", omit_empty: true)
     pub r#namespace: Option<str> = .None
     /// The statistic for the metric specified in MetricName, other than percentile. For percentile
     /// statistics, use ExtendedStatistic. When you call PutMetricAlarm and specify a MetricName,
     /// you must specify either Statistic or ExtendedStatistic, but not both.
-    @std.Json(rename: "Statistic", omit_empty: true)
     pub statistic: Option<Statistic> = .None
     /// The extended statistic for the metric specified in MetricName. When you call PutMetricAlarm
     /// and specify a MetricName, you must specify either Statistic or ExtendedStatistic but not
     /// both.
-    @std.Json(rename: "ExtendedStatistic", omit_empty: true)
     pub extended_statistic: Option<str> = .None
     /// The dimensions for the metric specified in MetricName.
-    @std.Json(rename: "Dimensions", omit_empty: true)
     pub dimensions: Option<Vec<Dimension>> = .None
     /// The length, in seconds, used each time the metric specified in MetricName is evaluated.
     /// Valid values are 10, 20, 30, and any multiple of 60.
-    @std.Json(rename: "Period", omit_empty: true)
     pub period: Option<i32> = .None
     /// The unit of measure for the statistic. For example, the units for the Amazon EC2 NetworkIn
     /// metric are Bytes because NetworkIn tracks the number of bytes that an instance receives on
@@ -2467,75 +3069,144 @@ pub struct PutMetricAlarmInput {
     /// measure, such as Percent, are aggregated separately. If you are creating an alarm based on a
     /// metric math expression, you can specify the unit for each metric (if needed) within the
     /// objects in the Metrics array.
-    @std.Json(rename: "Unit", omit_empty: true)
     pub unit: Option<StandardUnit> = .None
     /// The number of periods over which data is compared to the specified threshold. If you are
     /// setting an alarm that requires that a number of consecutive data points be breaching to
     /// trigger the alarm, this value specifies that number. If you are setting an "M out of N"
     /// alarm, this value is the N.
-    @std.Json(rename: "EvaluationPeriods", omit_empty: true)
     pub evaluation_periods: Option<i32> = .None
     /// The number of data points that must be breaching to trigger the alarm. This is used only if
     /// you are setting an "M out of N" alarm. In that case, this value is the M. For more
     /// information, see Evaluating an Alarm in the Amazon CloudWatch User Guide.
-    @std.Json(rename: "DatapointsToAlarm", omit_empty: true)
     pub datapoints_to_alarm: Option<i32> = .None
     /// The value against which the specified statistic is compared.
-    @std.Json(rename: "Threshold", omit_empty: true)
     pub threshold: Option<f64> = .None
     /// The arithmetic operation to use when comparing the specified statistic and threshold. The
     /// specified statistic value is used as the first operand.
-    @std.Json(rename: "ComparisonOperator", omit_empty: true)
     pub comparison_operator: Option<ComparisonOperator> = .None
     /// Sets how this alarm is to handle missing data points. If TreatMissingData is omitted, the
     /// default behavior of missing is used. For more information, see Configuring How CloudWatch
     /// Alarms Treats Missing Data.
-    @std.Json(rename: "TreatMissingData", omit_empty: true)
     pub treat_missing_data: Option<str> = .None
     /// Used only for alarms based on percentiles. If you specify ignore, the alarm state does not
     /// change during periods with too few data points to be statistically significant. If you
     /// specify evaluate or omit this parameter, the alarm is always evaluated and possibly changes
     /// state no matter how many data points are available. For more information, see
     /// Percentile-Based CloudWatch Alarms and Low Data Samples.
-    @std.Json(rename: "EvaluateLowSampleCountPercentile", omit_empty: true)
     pub evaluate_low_sample_count_percentile: Option<str> = .None
     /// An array of MetricDataQuery structures that enable you to create an alarm based on the
     /// result of a metric math expression. For each PutMetricAlarm operation, you must specify
     /// either MetricName, a Metrics array, or an EvaluationCriteria.
-    @std.Json(rename: "Metrics", omit_empty: true)
     pub metrics: Option<Vec<MetricDataQuery>> = .None
     /// A list of key-value pairs to associate with the alarm. You can associate as many as 50 tags
     /// with an alarm. To be able to associate tags with the alarm when you create the alarm, you
     /// must have the cloudwatch:TagResource permission.
-    @std.Json(rename: "Tags", omit_empty: true)
     pub tags: Option<Vec<Tag>> = .None
     /// If this is an alarm based on an anomaly detection model, make this value match the ID of the
     /// ANOMALY_DETECTION_BAND function.
-    @std.Json(rename: "ThresholdMetricId", omit_empty: true)
     pub threshold_metric_id: Option<str> = .None
     /// The evaluation window that the alarm uses to select the range of metric data that it
     /// evaluates. Specify either a sliding window or a wall clock window. If you omit this
     /// parameter, the alarm uses a sliding window.
-    @std.Json(rename: "EvaluationWindow", omit_empty: true)
     pub evaluation_window: Option<EvaluationWindow> = .None
     /// The warm-up configuration for the alarm. A warm-up period delays alarm evaluation after you
     /// create or update the alarm. The warm-up period reduces alarm noise from missing data while a
     /// new resource or service starts publishing metrics.
-    @std.Json(rename: "WarmUpConfiguration", omit_empty: true)
     pub warm_up_configuration: Option<WarmUpConfiguration> = .None
     /// The evaluation criteria for the alarm. For each PutMetricAlarm operation, you must specify
     /// either MetricName, a Metrics array, or an EvaluationCriteria.
-    @std.Json(rename: "EvaluationCriteria", omit_empty: true)
     pub evaluation_criteria: Option<EvaluationCriteria> = .None
     /// The frequency, in seconds, at which the alarm is evaluated. Valid values are 10, 20, 30, and
     /// any multiple of 60.
-    @std.Json(rename: "EvaluationInterval", omit_empty: true)
     pub evaluation_interval: Option<i32> = .None
     /// Settings that change the content of the notifications and events that the alarm sends when
     /// its state changes. These settings apply to the alarm's actions, whichever state triggers
     /// them.
-    @std.Json(rename: "ActionConfiguration", omit_empty: true)
     pub action_configuration: Option<ActionConfiguration> = .None
+}
+
+// Written out, not derived: `std.Json` cannot write a float that is no number.
+impl std.Json for PutMetricAlarmInput {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        let more = false
+        std.json.put(mut out, mut at, "{")
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "AlarmName", x.alarm_name)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "AlarmDescription", x.alarm_description)
+        aws.internal.json_member_opt<bool>(mut out, mut at, mut more, "ActionsEnabled", x.actions_enabled)
+        aws.internal.json_member_opt<Vec<str>>(mut out, mut at, mut more, "OKActions", x.ok_actions)
+        aws.internal.json_member_opt<Vec<str>>(mut out, mut at, mut more, "AlarmActions", x.alarm_actions)
+        aws.internal.json_member_opt<Vec<str>>(mut out, mut at, mut more, "InsufficientDataActions", x.insufficient_data_actions)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "MetricName", x.metric_name)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "Namespace", x.r#namespace)
+        aws.internal.json_member_opt<Statistic>(mut out, mut at, mut more, "Statistic", x.statistic)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "ExtendedStatistic", x.extended_statistic)
+        aws.internal.json_member_opt<Vec<Dimension>>(mut out, mut at, mut more, "Dimensions", x.dimensions)
+        aws.internal.json_member_opt<i32>(mut out, mut at, mut more, "Period", x.period)
+        aws.internal.json_member_opt<StandardUnit>(mut out, mut at, mut more, "Unit", x.unit)
+        aws.internal.json_member_opt<i32>(mut out, mut at, mut more, "EvaluationPeriods", x.evaluation_periods)
+        aws.internal.json_member_opt<i32>(mut out, mut at, mut more, "DatapointsToAlarm", x.datapoints_to_alarm)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "Threshold", x.threshold)
+        aws.internal.json_member_opt<ComparisonOperator>(mut out, mut at, mut more, "ComparisonOperator", x.comparison_operator)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "TreatMissingData", x.treat_missing_data)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "EvaluateLowSampleCountPercentile", x.evaluate_low_sample_count_percentile)
+        aws.internal.json_member_opt<Vec<MetricDataQuery>>(mut out, mut at, mut more, "Metrics", x.metrics)
+        aws.internal.json_member_opt<Vec<Tag>>(mut out, mut at, mut more, "Tags", x.tags)
+        aws.internal.json_member_opt<str>(mut out, mut at, mut more, "ThresholdMetricId", x.threshold_metric_id)
+        aws.internal.json_member_opt<EvaluationWindow>(mut out, mut at, mut more, "EvaluationWindow", x.evaluation_window)
+        aws.internal.json_member_opt<WarmUpConfiguration>(mut out, mut at, mut more, "WarmUpConfiguration", x.warm_up_configuration)
+        aws.internal.json_member_opt<EvaluationCriteria>(mut out, mut at, mut more, "EvaluationCriteria", x.evaluation_criteria)
+        aws.internal.json_member_opt<i32>(mut out, mut at, mut more, "EvaluationInterval", x.evaluation_interval)
+        aws.internal.json_member_opt<ActionConfiguration>(mut out, mut at, mut more, "ActionConfiguration", x.action_configuration)
+        std.json.put(mut out, mut at, "}")
+    }
+
+    fn from_json(bytes: [u8], mut at: u64) -> PutMetricAlarmInput fails { std.json.Bad } {
+        PutMetricAlarmInput.from_json_at(bytes, mut at, 0)?
+    }
+
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> PutMetricAlarmInput fails { std.json.Bad } {
+        let out: PutMetricAlarmInput = std.Default.default()
+        aws.internal.json_open(bytes, mut at, depth)?
+        let first = true
+        loop {
+            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            match key {
+                "AlarmName" => out.alarm_name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "AlarmDescription" => out.alarm_description = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "ActionsEnabled" => out.actions_enabled = aws.internal.json_value<Option<bool>>(bytes, mut at, depth, key)?,
+                "OKActions" => out.ok_actions = aws.internal.json_value<Option<Vec<str>>>(bytes, mut at, depth, key)?,
+                "AlarmActions" => out.alarm_actions = aws.internal.json_value<Option<Vec<str>>>(bytes, mut at, depth, key)?,
+                "InsufficientDataActions" => out.insufficient_data_actions = aws.internal.json_value<Option<Vec<str>>>(bytes, mut at, depth, key)?,
+                "MetricName" => out.metric_name = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "Namespace" => out.r#namespace = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "Statistic" => out.statistic = aws.internal.json_value<Option<Statistic>>(bytes, mut at, depth, key)?,
+                "ExtendedStatistic" => out.extended_statistic = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "Dimensions" => out.dimensions = aws.internal.json_value<Option<Vec<Dimension>>>(bytes, mut at, depth, key)?,
+                "Period" => out.period = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
+                "Unit" => out.unit = aws.internal.json_value<Option<StandardUnit>>(bytes, mut at, depth, key)?,
+                "EvaluationPeriods" => out.evaluation_periods = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
+                "DatapointsToAlarm" => out.datapoints_to_alarm = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
+                "Threshold" => out.threshold = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "ComparisonOperator" => out.comparison_operator = aws.internal.json_value<Option<ComparisonOperator>>(bytes, mut at, depth, key)?,
+                "TreatMissingData" => out.treat_missing_data = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "EvaluateLowSampleCountPercentile" => out.evaluate_low_sample_count_percentile = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "Metrics" => out.metrics = aws.internal.json_value<Option<Vec<MetricDataQuery>>>(bytes, mut at, depth, key)?,
+                "Tags" => out.tags = aws.internal.json_value<Option<Vec<Tag>>>(bytes, mut at, depth, key)?,
+                "ThresholdMetricId" => out.threshold_metric_id = aws.internal.json_value<Option<str>>(bytes, mut at, depth, key)?,
+                "EvaluationWindow" => out.evaluation_window = aws.internal.json_value<Option<EvaluationWindow>>(bytes, mut at, depth, key)?,
+                "WarmUpConfiguration" => out.warm_up_configuration = aws.internal.json_value<Option<WarmUpConfiguration>>(bytes, mut at, depth, key)?,
+                "EvaluationCriteria" => out.evaluation_criteria = aws.internal.json_value<Option<EvaluationCriteria>>(bytes, mut at, depth, key)?,
+                "EvaluationInterval" => out.evaluation_interval = aws.internal.json_value<Option<i32>>(bytes, mut at, depth, key)?,
+                "ActionConfiguration" => out.action_configuration = aws.internal.json_value<Option<ActionConfiguration>>(bytes, mut at, depth, key)?,
+                _ => aws.internal.json_skip(bytes, mut at, depth)?,
+            }
+        }
+        out
+    }
+
+    fn absent() -> PutMetricAlarmInput fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, field: .None, expected: "PutMetricAlarmInput", found: .Missing }
+    }
 }
 
 @derive(std.Json, Default)
@@ -2672,6 +3343,14 @@ pub struct Range {
     pub end_time: Option<aws.Timestamp> = .None
 }
 
+/// The operation could not be completed because the request conflicts with the current state of the
+/// alarm or its underlying scheduled query resource.
+@derive(std.Json, Default)
+pub struct ResourceConflict {
+    @std.Json(rename: "message", omit_empty: true)
+    pub message: Option<str> = .None
+}
+
 /// Specifies which metrics Amazon CloudWatch collects for a resource metrics configuration. Include
 /// this in a CreateResourceMetricsConfiguration or UpdateResourceMetricsConfiguration request to
 /// limit collection to a specific set of metrics. If you omit metric selections, Amazon CloudWatch
@@ -2705,6 +3384,24 @@ pub struct ResourceMetricsConfiguration {
     /// Amazon CloudWatch collects all available detailed metrics for the resource.
     @std.Json(rename: "MetricSelections", omit_empty: true)
     pub metric_selections: Option<Vec<ResourceMetricSelection>> = .None
+}
+
+/// The named resource does not exist.
+@derive(std.Json, Default)
+pub struct ResourceNotFound {
+    @std.Json(rename: "message", omit_empty: true)
+    pub message: Option<str> = .None
+}
+
+/// The named resource does not exist.
+@derive(std.Json, Default)
+pub struct ResourceNotFoundException {
+    @std.Json(rename: "ResourceType", omit_empty: true)
+    pub resource_type: Option<str> = .None
+    @std.Json(rename: "ResourceId", omit_empty: true)
+    pub resource_id: Option<str> = .None
+    @std.Json(rename: "Message", omit_empty: true)
+    pub message: Option<str> = .None
 }
 
 /// Defines the schedule configuration for an alarm mute rule.
@@ -2878,20 +3575,54 @@ pub struct StartOTelEnrichmentOutput {
 }
 
 /// Represents a set of statistics that describes a specific metric.
-@derive(std.Json, Default)
+@derive(Default)
 pub struct StatisticSet {
     /// The number of samples used for the statistic set.
-    @std.Json(rename: "SampleCount", omit_empty: true)
     pub sample_count: Option<f64> = .None
     /// The sum of values for the sample set.
-    @std.Json(rename: "Sum", omit_empty: true)
     pub sum: Option<f64> = .None
     /// The minimum value of the sample set.
-    @std.Json(rename: "Minimum", omit_empty: true)
     pub minimum: Option<f64> = .None
     /// The maximum value of the sample set.
-    @std.Json(rename: "Maximum", omit_empty: true)
     pub maximum: Option<f64> = .None
+}
+
+// Written out, not derived: `std.Json` cannot write a float that is no number.
+impl std.Json for StatisticSet {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        let more = false
+        std.json.put(mut out, mut at, "{")
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "SampleCount", x.sample_count)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "Sum", x.sum)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "Minimum", x.minimum)
+        aws.internal.json_float_member_opt<f64>(mut out, mut at, mut more, "Maximum", x.maximum)
+        std.json.put(mut out, mut at, "}")
+    }
+
+    fn from_json(bytes: [u8], mut at: u64) -> StatisticSet fails { std.json.Bad } {
+        StatisticSet.from_json_at(bytes, mut at, 0)?
+    }
+
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> StatisticSet fails { std.json.Bad } {
+        let out: StatisticSet = std.Default.default()
+        aws.internal.json_open(bytes, mut at, depth)?
+        let first = true
+        loop {
+            let .Some(key) = aws.internal.json_key(bytes, mut at, mut first)? else { break }
+            match key {
+                "SampleCount" => out.sample_count = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "Sum" => out.sum = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "Minimum" => out.minimum = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                "Maximum" => out.maximum = aws.internal.json_float_value<Option<f64>>(bytes, mut at, depth, key)?,
+                _ => aws.internal.json_skip(bytes, mut at, depth)?,
+            }
+        }
+        out
+    }
+
+    fn absent() -> StatisticSet fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, field: .None, expected: "StatisticSet", found: .Missing }
+    }
 }
 
 @derive(std.Json, Default)
@@ -3010,6 +3741,14 @@ pub struct UpdateResourceMetricsConfigurationOutput {
     /// The resource metrics configuration after the update was applied.
     @std.Json(rename: "ResourceMetricsConfiguration", omit_empty: true)
     pub resource_metrics_configuration: Option<ResourceMetricsConfiguration> = .None
+}
+
+/// The request failed validation. One or more input parameters do not satisfy the constraints that
+/// the operation requires.
+@derive(std.Json, Default)
+pub struct ValidationException {
+    @std.Json(rename: "message", omit_empty: true)
+    pub message: Option<str> = .None
 }
 
 /// An evaluation window that aligns the evaluated range to fixed clock boundaries that match the

@@ -1,6 +1,7 @@
 /// The operations that answer with events (`application/vnd.amazon.eventstream`). Generated
 /// code calls the `call_*_events` functions, and the `impl aws.EventUnion` the generator writes
-/// for a stream calls the `event_*` ones; nothing here is meant to be called by hand.
+/// for a stream calls the `event_*` ones, as the `impl aws.EventInput` it writes for a stream
+/// that is sent calls the `sent_*` ones; nothing here is meant to be called by hand.
 namespace aws.internal
 
 priv const EVENT_STREAM: str = "application/vnd.amazon.eventstream"
@@ -44,11 +45,46 @@ pub fn event_xml<T: aws.Xml + std.Default>(payload: [u8]) -> T fails { aws.Error
     }
 }
 
+/// The payload of an event a program sends that is a structure, in JSON.
+pub fn sent_json<T: std.Json>(value: T) -> Vec<u8> fails { aws.Error } {
+    std.bytes.of_str(json_text<T>(value)?)
+}
+
+/// The same for a member that may be unset: a structure with no member set, as `event_json`
+/// reads it back.
+pub fn sent_json_opt<T: std.Json>(value: Option<T>) -> Vec<u8> fails { aws.Error } {
+    if value is .Some(set) { return sent_json<T>(set)? }
+    std.bytes.of_str("{}")
+}
+
+/// The payload of an event a program sends that is bytes: the bytes.
+pub fn sent_blob(value: aws.Blob) -> Vec<u8> {
+    value.bytes.clone()
+}
+
+/// The same for a member that may be unset, which sends nothing.
+pub fn sent_blob_opt(value: Option<aws.Blob>) -> Vec<u8> {
+    if value is .Some(set) { return set.bytes.clone() }
+    []
+}
+
+/// The payload of an event a program sends that is a text: its UTF-8.
+pub fn sent_text(value: str) -> Vec<u8> {
+    std.bytes.of_str(value)
+}
+
+/// The same for a member that may be unset, which sends nothing.
+pub fn sent_text_opt(value: Option<str>) -> Vec<u8> {
+    if value is .Some(set) { return std.bytes.of_str(set) }
+    []
+}
+
 /// `e`, the failure of a read, as the failure of a read of the response whose request was
 /// `request_id`: a failure that names a request already keeps the one it names.
 pub fn in_request(e: aws.Error, request_id: str) -> aws.Error {
-    let named = if e.request_id.is_empty() { request_id.clone() } else { e.request_id.clone() }
-    aws.Error { kind: e.kind, code: e.code.clone(), message: e.message.clone(), status: e.status, request_id: named, retryable: e.retryable }
+    let out = e.clone()
+    if out.request_id.is_empty() { out.request_id = request_id.clone() }
+    out
 }
 
 /// The failure to read the event called `name`, said with that name.
@@ -98,6 +134,8 @@ pub fn event_exception(protocol: str, code: str, modeled: u16, payload: [u8], re
         message: exception_message(protocol, payload),
         request_id: request_id.clone(),
         retryable: throttled(modeled, name) || transient(modeled, name),
+        // The payload is the structure of the error: `error.of` reads its members from it.
+        body: error_body_of(payload),
     }
 }
 
@@ -135,15 +173,28 @@ priv fn opening(mut messages: aws.eventstream.Reader) -> Opening needs { aws.Cal
 /// response that cannot be read has the status it came with. A connection that broke or went
 /// quiet under it is no answer of the service: it keeps the status it has, which is none.
 priv fn in_response(e: aws.Error, status: u16, request_id: str) -> aws.Error {
-    let said = if e.kind == .Transport { e.status } else { status }
-    aws.Error { kind: e.kind, code: e.code.clone(), message: e.message.clone(), status: said, request_id: request_id.clone(), retryable: e.retryable }
+    let out = e.clone()
+    if e.kind != .Transport { out.status = status }
+    out.request_id = request_id.clone()
+    out
 }
 
 /// An awsJson operation that answers with events. The output is what the first message says of
 /// it, so the call returns once that message is there.
 pub fn call_json_events<I: std.Json, O: std.Json, E: aws.EventUnion>(api: aws.Api, operation: str, host_prefix: str, token: str, input: I) -> aws.Events<O, E> needs { aws.Call } fails { aws.Error } {
+    json_events<I, O, E>(api, operation, host_prefix, token, input, false)?
+}
+
+/// The same over HTTP/2, for a service that sends its event streams over nothing else, as
+/// Amazon Kinesis does for `SubscribeToShard` (`eventStreamHttp: ["h2"]`).
+pub fn call_json_events_h2<I: std.Json, O: std.Json, E: aws.EventUnion>(api: aws.Api, operation: str, host_prefix: str, token: str, input: I) -> aws.Events<O, E> needs { aws.Call } fails { aws.Error } {
+    json_events<I, O, E>(api, operation, host_prefix, token, input, true)?
+}
+
+priv fn json_events<I: std.Json, O: std.Json, E: aws.EventUnion>(api: aws.Api, operation: str, host_prefix: str, token: str, input: I, http2: bool) -> aws.Events<O, E> needs { aws.Call } fails { aws.Error } {
     let body = json_body<I>(input, token)?
     let req = json_request(api, operation, host_prefix, move body)
+    req.http2 = http2
     req.streamed = aws.Call.streams()
     let resp = aws.Call.send(req)?
     let status = resp.status
@@ -212,6 +263,13 @@ pub fn call_rest_events<I: aws.RestInput, O: aws.RestOutput, E: aws.EventUnion>(
     let req = rest_request(api, op, bound<I>(api, input)?)?
     req.streamed = aws.Call.streams()
     let resp = aws.Call.send(req)?
+    events_of_response<O, E>(move resp, api.protocol)?
+}
+
+/// The answer a REST operation gives in events, from its response: the output the status and
+/// the headers say, and the events of the body. A response whose head cannot be read is
+/// closed before this fails.
+pub fn events_of_response<O: aws.RestOutput, E>(move resp: aws.HttpResponse, protocol: str) -> aws.Events<O, E> needs { aws.Call } fails { aws.Error } {
     let head = aws.HttpResponse { status: resp.status, headers: resp.headers.clone(), stream: HEAD_ONLY }
     let id = request_id(resp)
     let messages = aws.eventstream.Reader.of(aws.Body.of(move resp))
@@ -220,6 +278,20 @@ pub fn call_rest_events<I: aws.RestInput, O: aws.RestOutput, E: aws.EventUnion>(
             messages.close()
             fail e
         },
-        .Ok(output) => aws.Events.of_messages<O, E>(move output, move messages, .None, api.protocol, id),
+        .Ok(output) => aws.Events.of_messages<O, E>(move output, move messages, .None, protocol, id),
     }
+}
+
+/// A REST operation that sends events and is answered with events. The rest of its input is
+/// in the path and the headers of the request, which goes out at once; the events follow.
+pub fn call_rest_duplex<I: aws.RestInput, V, O, E>(api: aws.Api, op: aws.RestOp, input: I) -> aws.Duplex<V, O, E> needs { aws.Call } fails { aws.Error } {
+    let unhashed = aws.RestOp { name: op.name.clone(), method: op.method.clone(), uri: op.uri.clone(), host_prefix: op.host_prefix.clone(), bucket: op.bucket.clone(), checksum: false, unsigned_payload: op.unsigned_payload }
+    let req = rest_request(api, unhashed, bound<I>(api, input)?)?
+    let headers: Vec<aws.Header> = []
+    for h in req.headers {
+        if !std.text.eq_ignore_ascii_case(h.name, "content-type") { headers.push(h.clone()) }
+    }
+    headers.push(aws.Header { name: "content-type", value: EVENT_STREAM })
+    req.headers = headers
+    aws.Duplex.begin<V, O, E>(req)?
 }
