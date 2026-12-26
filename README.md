@@ -54,6 +54,9 @@ scripts/        install, Linux gate, macOS build, CI app fetch
 - **Range:** 1h, 3h, 6h, 12h, 1d, 3d, 1w, 4w, 3mo, and 6mo. `3mo` and `6mo` are
   90 and 180 days. Periods rise when CloudWatch no longer keeps the finer points:
   5 minutes after 15 days, 1 hour after 63 days.
+  Drag horizontally across a chart to zoom into that time span. The range becomes
+  Custom, and a range chip returns to a preset window. A drag shorter than one
+  minute is ignored.
 - **Cost:** the query bar shows a GetMetricData list-price estimate
   ($0.01 per 1,000 metrics requested) for the last refresh and for the session.
   GetMetricData is always billed. Auto-refresh sits under the cost display

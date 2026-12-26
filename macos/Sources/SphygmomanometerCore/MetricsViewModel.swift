@@ -334,6 +334,18 @@ public final class MetricsViewModel {
         timeRange = .custom(start: customStart, end: customEnd)
     }
 
+    /// Sets an absolute window from a chart drag. Spans shorter than one minute are ignored.
+    @discardableResult
+    public func zoom(from start: Date, to end: Date) -> Bool {
+        let lo = min(start, end)
+        let hi = max(start, end)
+        guard hi.timeIntervalSince(lo) >= 60 else { return false }
+        customStart = lo
+        customEnd = hi
+        timeRange = .custom(start: lo, end: hi)
+        return true
+    }
+
     public func makeQuery() -> MetricDataQueryRequest {
         QueryBuilder.makeRequest(
             metrics: selectedMetrics,

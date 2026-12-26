@@ -14,6 +14,17 @@ struct TimeRangePicker: View {
             ForEach(TimeRange.presets, id: \.self) { range in
                 rangeButton(range)
             }
+            if case .custom = model.timeRange {
+                Text("Custom")
+                    .font(InstrumentTheme.caption)
+                    .foregroundStyle(InstrumentTheme.slate)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(InstrumentTheme.accent)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                    .accessibilityAddTraits(.isSelected)
+                    .accessibilityLabel("Range Custom")
+            }
         }
     }
 

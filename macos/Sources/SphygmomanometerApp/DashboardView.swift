@@ -156,7 +156,10 @@ struct DashboardView: View {
                     .foregroundStyle(InstrumentTheme.inkMuted)
                     .frame(maxWidth: .infinity, minHeight: chartHeight)
             } else {
-                SeriesChartView(series: panel.series, period: model.chartPeriodSeconds, plotHeight: chartHeight)
+                SeriesChartView(series: panel.series, period: model.chartPeriodSeconds, plotHeight: chartHeight) { start, end in
+                    guard model.zoom(from: start, to: end) else { return }
+                    Task { await model.refreshDashboard() }
+                }
                 if let note = panel.note {
                     Text(note)
                         .font(InstrumentTheme.caption)

@@ -7,13 +7,14 @@ struct SeriesChartView: View {
     var period: Int
     var plotHeight: CGFloat? = nil
     var showsLegend: Bool = true
+    var onZoom: ((Date, Date) -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ChartLines(series: series, period: period)
                 .equatable()
                 .chartOverlay { proxy in
-                    ChartHoverLayer(series: series, proxy: proxy)
+                    ChartHoverLayer(series: series, proxy: proxy, onZoom: onZoom)
                 }
                 .frame(height: plotHeight)
             if showsLegend, !series.isEmpty {
@@ -143,7 +144,10 @@ private struct ChartLines: View, Equatable {
 private struct ChartHoverLayer: View {
     let series: [MetricSeries]
     let proxy: ChartProxy
+    var onZoom: ((Date, Date) -> Void)?
     @State private var hoverLocation: CGPoint?
+    @State private var dragStart: CGPoint?
+    @State private var dragCurrent: CGPoint?
 
     var body: some View {
         GeometryReader { geometry in
@@ -163,7 +167,12 @@ private struct ChartHoverLayer: View {
                             }
                         }
                     }
-                if let hoverLocation,
+                    .modifier(ChartZoomDrag(enabled: onZoom != nil, start: $dragStart, current: $dragCurrent) {
+                        finishZoom(geometry: geometry)
+                    })
+                if let dragStart, let dragCurrent, let plotFrame = proxy.plotFrame {
+                    zoomBand(from: dragStart, to: dragCurrent, plot: geometry[plotFrame])
+                } else if let hoverLocation,
                    let hoverDate = dateAtHover(hoverLocation, geometry: geometry),
                    let pointDate = SeriesChartView.highlightedTimestamp(in: series, near: hoverDate) {
                     hoverMarks(at: pointDate, geometry: geometry)
@@ -173,6 +182,29 @@ private struct ChartHoverLayer: View {
                 }
             }
         }
+    }
+
+    private func zoomBand(from start: CGPoint, to current: CGPoint, plot: CGRect) -> some View {
+        let left = min(max(min(start.x, current.x), plot.minX), plot.maxX)
+        let right = min(max(max(start.x, current.x), plot.minX), plot.maxX)
+        return Rectangle()
+            .fill(InstrumentTheme.accent.opacity(0.16))
+            .overlay(Rectangle().stroke(InstrumentTheme.accent.opacity(0.7), lineWidth: 1))
+            .frame(width: max(right - left, 1), height: plot.height)
+            .position(x: (left + right) / 2, y: plot.midY)
+            .allowsHitTesting(false)
+    }
+
+    private func finishZoom(geometry: GeometryProxy) {
+        defer {
+            dragStart = nil
+            dragCurrent = nil
+        }
+        guard let onZoom, let start = dragStart, let current = dragCurrent else { return }
+        guard abs(current.x - start.x) >= 8 else { return }
+        guard let startDate = dateAtHover(start, geometry: geometry),
+              let endDate = dateAtHover(current, geometry: geometry) else { return }
+        onZoom(startDate, endDate)
     }
 
     @ViewBuilder
@@ -250,12 +282,38 @@ private struct ChartHoverLayer: View {
 
     private func dateAtHover(_ location: CGPoint, geometry: GeometryProxy) -> Date? {
         guard let plotFrame = proxy.plotFrame else { return nil }
-        let origin = geometry[plotFrame].origin
-        return proxy.value(atX: location.x - origin.x)
+        let plot = geometry[plotFrame]
+        let x = min(max(location.x, plot.minX), plot.maxX)
+        return proxy.value(atX: x - plot.minX)
     }
 
     private func hoverRows(at date: Date) -> [HoverRow] {
         SeriesChartView.hoverRows(in: series, at: date)
+    }
+}
+
+/// Horizontal drag selects a time span. A short click stays a click.
+private struct ChartZoomDrag: ViewModifier {
+    var enabled: Bool
+    @Binding var start: CGPoint?
+    @Binding var current: CGPoint?
+    var onEnded: () -> Void
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.highPriorityGesture(
+                DragGesture(minimumDistance: 8)
+                    .onChanged { value in
+                        if start == nil { start = value.startLocation }
+                        current = value.location
+                    }
+                    .onEnded { _ in
+                        onEnded()
+                    }
+            )
+        } else {
+            content
+        }
     }
 }
 

@@ -127,8 +127,11 @@ struct ChartPaneView: View {
     }
 
     private var chartSurface: some View {
-        SeriesChartView(series: model.series, period: model.chartPeriodSeconds)
-            .padding(12)
+        SeriesChartView(series: model.series, period: model.chartPeriodSeconds) { start, end in
+            guard model.zoom(from: start, to: end) else { return }
+            Task { await model.refreshChart() }
+        }
+        .padding(12)
             .background(InstrumentTheme.slateRaised.opacity(0.65))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(InstrumentTheme.hairline, lineWidth: 1))
             .clipShape(RoundedRectangle(cornerRadius: 8))

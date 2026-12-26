@@ -139,6 +139,19 @@ final class ViewModelTests: XCTestCase {
         XCTAssertEqual(model.catalogState, .loaded)
     }
 
+    func testZoomSetsACustomWindowAndIgnoresAShortDrag() {
+        let (model, _, _) = makeModel()
+        let start = FixtureAnchor.date.addingTimeInterval(-600)
+        let end = FixtureAnchor.date.addingTimeInterval(-120)
+        XCTAssertTrue(model.zoom(from: end, to: start))
+        XCTAssertEqual(model.timeRange, .custom(start: start, end: end))
+        XCTAssertEqual(model.makeQuery().startTime, start)
+        XCTAssertEqual(model.makeQuery().endTime, end)
+
+        XCTAssertFalse(model.zoom(from: start, to: start.addingTimeInterval(30)))
+        XCTAssertEqual(model.timeRange, .custom(start: start, end: end))
+    }
+
     func testMockReturnsMultiSeriesForChart() async throws {
         let session = ClientSession()
         let client = MockCloudWatchClient(session: session, expireSSO: false)
