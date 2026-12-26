@@ -195,7 +195,7 @@ struct MetricPickerView: View {
 
     @ViewBuilder
     private func statisticControl(_ metric: MetricDescriptor, selection: MetricSelection?) -> some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 1) {
             if let selection {
                 ForEach(Statistic.allCases, id: \.self) { statistic in
                     Button {
@@ -250,11 +250,11 @@ struct MetricPickerView: View {
                     .font(.system(size: 10, weight: .semibold))
             } else {
                 Text(statistic.mark)
-                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 8, weight: .semibold, design: .monospaced))
             }
         }
         .foregroundStyle(selected ? InstrumentTheme.slate : InstrumentTheme.inkMuted)
-        .frame(width: 22, height: 18)
+        .frame(width: 17, height: 16)
         .background(selected ? InstrumentTheme.accent : Color.clear)
         .clipShape(RoundedRectangle(cornerRadius: 3))
     }
@@ -272,6 +272,6 @@ struct MetricPickerView: View {
 
 private enum MetricColumns {
     static let check: CGFloat = 28
-    static let statistic: CGFloat = 124
+    static let statistic: CGFloat = 90
     static let axis: CGFloat = 52
 }
