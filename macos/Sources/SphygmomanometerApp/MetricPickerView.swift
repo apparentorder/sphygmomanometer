@@ -220,7 +220,7 @@ struct MetricPickerView: View {
     }
 
     private func axisControl(_ metric: MetricDescriptor, selection: MetricSelection?) -> some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 1) {
             if let selection {
                 ForEach(YAxisSide.allCases, id: \.self) { axis in
                     Button {
@@ -228,9 +228,9 @@ struct MetricPickerView: View {
                         model.setAxis(axis, for: metric.id)
                     } label: {
                         Image(systemName: axis.symbolName)
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(selection.axis == axis ? InstrumentTheme.slate : InstrumentTheme.inkMuted)
-                            .frame(width: 22, height: 18)
+                            .frame(width: 17, height: 16)
                             .background(selection.axis == axis ? InstrumentTheme.accent : Color.clear)
                             .clipShape(RoundedRectangle(cornerRadius: 3))
                     }
@@ -285,5 +285,5 @@ private enum MetricColumns {
     static let check: CGFloat = 28
     static let statistic: CGFloat = 98
     static let axisInset: CGFloat = 8
-    static let axis: CGFloat = 60
+    static let axis: CGFloat = 48
 }
