@@ -14,6 +14,7 @@ struct MetricBrowserView: View {
                 .padding(.top, 12)
 
             profilePickers
+            metricsButton
             dashboardList
             buildStamp
         }
@@ -75,14 +76,36 @@ struct MetricBrowserView: View {
         profile.isSSO ? "\(profile.name) · SSO" : profile.name
     }
 
+    private var metricsButton: some View {
+        let selected = model.selectedDashboardID == nil
+        return Button {
+            model.showMetrics()
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "chart.xyaxis.line")
+                    .font(.system(size: 12, weight: .semibold))
+                Text("Metrics")
+                    .font(InstrumentTheme.body)
+            }
+            .foregroundStyle(selected ? InstrumentTheme.accent : InstrumentTheme.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(selected ? InstrumentTheme.accent.opacity(0.18) : Color.clear)
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 14)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .help("Custom metrics")
+    }
+
     private var dashboardList: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Dashboards")
                 .font(InstrumentTheme.caption)
                 .foregroundStyle(InstrumentTheme.inkMuted)
-            dashboardButton(title: "Metrics", selected: model.selectedDashboardID == nil) {
-                model.showMetrics()
-            }
             dashboardTabs
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {

@@ -7,6 +7,7 @@ public struct MetricsRootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("sphygmo.metricTableHeight") private var metricTableHeight = 240.0
     @State private var tableDragStart: Double?
+    @FocusState private var searchFocused: Bool
     private let snapshotLayout: Bool
     private let animateChart: Bool
 
@@ -37,6 +38,15 @@ public struct MetricsRootView: View {
             }
         }
         .background { InstrumentBackground() }
+        .background {
+            if !snapshotLayout {
+                Button("Search metrics") { focusMetricSearch() }
+                    .keyboardShortcut("/", modifiers: [])
+                    .disabled(searchFocused)
+                    .opacity(0)
+                    .accessibilityHidden(true)
+            }
+        }
         .preferredColorScheme(.dark)
         .task {
             if model.catalogState == .idle {
@@ -73,12 +83,21 @@ public struct MetricsRootView: View {
                 } else {
                     ChartPaneView(model: model, animateChart: animateChart)
                     tableResizeHandle
-                    MetricPickerView(model: model)
+                    MetricPickerView(model: model, searchFocused: $searchFocused)
                         .frame(height: Self.clampedTableHeight(metricTableHeight))
                 }
             }
         }
         .navigationTitle("Sphygmomanometer")
+    }
+
+    private func focusMetricSearch() {
+        if model.selectedDashboardID != nil {
+            model.showMetrics()
+        }
+        Task { @MainActor in
+            searchFocused = true
+        }
     }
 
     private var tableResizeHandle: some View {

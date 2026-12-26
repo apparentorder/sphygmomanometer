@@ -4,6 +4,7 @@ import SphygmomanometerCore
 struct MetricPickerView: View {
     @Bindable var model: MetricsViewModel
     var snapshotLayout: Bool = false
+    var searchFocused: FocusState<Bool>.Binding? = nil
 
     @State private var sort = MetricTableSort.namespace
     @State private var ascending = true
@@ -34,9 +35,11 @@ struct MetricPickerView: View {
                         .textFieldStyle(.plain)
                         .font(InstrumentTheme.body)
                         .foregroundStyle(InstrumentTheme.ink)
+                        .modifier(SearchFocus(binding: searchFocused))
                         .onExitCommand {
                             model.searchText = ""
                         }
+                        .help("Search metrics (/)")
                 }
             }
             .padding(8)
@@ -243,6 +246,18 @@ struct MetricPickerView: View {
             .truncationMode(.middle)
             .padding(.trailing, 8)
             .frame(minWidth: 80, maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct SearchFocus: ViewModifier {
+    var binding: FocusState<Bool>.Binding?
+
+    func body(content: Content) -> some View {
+        if let binding {
+            content.focused(binding)
+        } else {
+            content
+        }
     }
 }
 

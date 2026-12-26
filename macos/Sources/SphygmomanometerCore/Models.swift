@@ -342,6 +342,18 @@ public enum TimeRange: Hashable, Sendable {
         }
     }
 
+    /// Chip text. A custom window includes its ISO 8601 bounds so the selected range stays visible.
+    public var chipTitle: String {
+        switch self {
+        case .custom(let start, let end):
+            let lo = min(start, end)
+            let hi = max(start, end)
+            return "Custom \(lo.formatted(.iso8601)) – \(hi.formatted(.iso8601))"
+        default:
+            return presetTitle
+        }
+    }
+
     /// Relative window length. Months use 30-day units so the bounds stay stable in tests.
     public var duration: TimeInterval? {
         switch self {

@@ -89,4 +89,12 @@ final class QueryBuildingTests: XCTestCase {
         XCTAssertEqual(bounds.start, earlier)
         XCTAssertEqual(bounds.end, later)
     }
+
+    func testCustomChipTitleIncludesISO8601Bounds() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let end = start.addingTimeInterval(3600)
+        let title = TimeRange.custom(start: end, end: start).chipTitle
+        XCTAssertEqual(title, "Custom \(start.formatted(.iso8601)) – \(end.formatted(.iso8601))")
+        XCTAssertEqual(TimeRange.last1h.chipTitle, "1h")
+    }
 }

@@ -15,7 +15,7 @@ struct TimeRangePicker: View {
                 rangeButton(range)
             }
             if case .custom = model.timeRange {
-                Text("Custom")
+                Text(model.timeRange.chipTitle)
                     .font(InstrumentTheme.caption)
                     .foregroundStyle(InstrumentTheme.slate)
                     .padding(.horizontal, 7)
@@ -23,7 +23,7 @@ struct TimeRangePicker: View {
                     .background(InstrumentTheme.accent)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
                     .accessibilityAddTraits(.isSelected)
-                    .accessibilityLabel("Range Custom")
+                    .accessibilityLabel("Range \(model.timeRange.chipTitle)")
             }
         }
     }
