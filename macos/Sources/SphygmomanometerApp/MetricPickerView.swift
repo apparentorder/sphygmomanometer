@@ -90,19 +90,25 @@ struct MetricPickerView: View {
         let split = MetricTableRows.pinned(selected: model.selectedMetrics, matches: model.filteredMetrics)
         let rows = split.pinned + MetricTableColumns.sorted(split.rest, by: sort, ascending: ascending)
         return VStack(spacing: 0) {
-            header
-                .fixedSize(horizontal: false, vertical: true)
             if rows.isEmpty {
+                header
+                    .fixedSize(horizontal: false, vertical: true)
                 Text("No metrics match.")
                     .font(InstrumentTheme.caption)
                     .foregroundStyle(InstrumentTheme.inkMuted)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .padding(.top, 8)
             } else {
+                // Header and rows share the scroll view, so a scrollbar narrows both.
                 ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(rows) { metric in
-                            metricRow(metric)
+                    LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
+                        Section {
+                            ForEach(rows) { metric in
+                                metricRow(metric)
+                            }
+                        } header: {
+                            header
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
