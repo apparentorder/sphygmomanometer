@@ -137,44 +137,7 @@ private struct ChartLines: View, Equatable {
         let rightBytes = SeriesChartView.byteScale(in: rightSeries, unit: rightUnit)
         Chart {
             ForEach(orderedSeries, id: \.element.id) { index, item in
-                let segments = ChartGaps.segments(item.datapoints, period: period)
-                let color = InstrumentTheme.seriesColor(index)
-                    .opacity(SeriesChartView.lineOpacity(seriesID: item.id, highlightedID: highlightedID))
-                let width = SeriesChartView.lineWidth(seriesID: item.id, highlightedID: highlightedID)
-                if item.bandMinimum != nil, item.bandMaximum != nil {
-                    ForEach(Array(segments.enumerated()), id: \.offset) { segmentIndex, points in
-                        ForEach(envelopeBands(item, in: points)) { point in
-                            AreaMark(
-                                x: .value("Time", point.timestamp),
-                                yStart: .value("Minimum", scale.plot(point.minimum, axis: item.axis)),
-                                yEnd: .value("Maximum", scale.plot(point.maximum, axis: item.axis)),
-                                series: .value("Series", "\(item.id)#band#\(segmentIndex)")
-                            )
-                            .foregroundStyle(color.opacity(0.18))
-                        }
-                    }
-                }
-                ForEach(Array(segments.enumerated()), id: \.offset) { segmentIndex, points in
-                    if points.count == 1, let point = points.first {
-                        PointMark(
-                            x: .value("Time", point.timestamp),
-                            y: .value("Value", scale.plot(point.value, axis: item.axis))
-                        )
-                        .foregroundStyle(color)
-                        .symbolSize(highlightedID == item.id ? 42 : 28)
-                    } else {
-                        ForEach(points) { point in
-                            LineMark(
-                                x: .value("Time", point.timestamp),
-                                y: .value("Value", scale.plot(point.value, axis: item.axis)),
-                                series: .value("Series", "\(item.id)#\(segmentIndex)")
-                            )
-                            .foregroundStyle(color)
-                            .interpolationMethod(.monotone)
-                            .lineStyle(StrokeStyle(lineWidth: width))
-                        }
-                    }
-                }
+                seriesMarks(item, index: index, scale: scale)
             }
         }
         .chartLegend(.hidden)
@@ -222,6 +185,69 @@ private struct ChartLines: View, Equatable {
                                 .foregroundStyle(InstrumentTheme.inkMuted)
                         }
                     }
+                }
+            }
+        }
+    }
+
+    @ChartContentBuilder
+    private func seriesMarks(_ item: MetricSeries, index: Int, scale: ChartAxisScale) -> some ChartContent {
+        let segments = ChartGaps.segments(item.datapoints, period: period)
+        let color = InstrumentTheme.seriesColor(index)
+            .opacity(SeriesChartView.lineOpacity(seriesID: item.id, highlightedID: highlightedID))
+        let width = SeriesChartView.lineWidth(seriesID: item.id, highlightedID: highlightedID)
+        envelopeMarks(item, segments: segments, scale: scale, color: color)
+        lineMarks(item, segments: segments, scale: scale, color: color, width: width)
+    }
+
+    @ChartContentBuilder
+    private func envelopeMarks(
+        _ item: MetricSeries,
+        segments: [[Datapoint]],
+        scale: ChartAxisScale,
+        color: Color
+    ) -> some ChartContent {
+        if item.bandMinimum != nil, item.bandMaximum != nil {
+            ForEach(Array(segments.enumerated()), id: \.offset) { segmentIndex, points in
+                ForEach(envelopeBands(item, in: points)) { point in
+                    AreaMark(
+                        x: .value("Time", point.timestamp),
+                        yStart: .value("Minimum", scale.plot(point.minimum, axis: item.axis)),
+                        yEnd: .value("Maximum", scale.plot(point.maximum, axis: item.axis)),
+                        series: .value("Series", "\(item.id)#band#\(segmentIndex)")
+                    )
+                    .foregroundStyle(color.opacity(0.18))
+                }
+            }
+        }
+    }
+
+    @ChartContentBuilder
+    private func lineMarks(
+        _ item: MetricSeries,
+        segments: [[Datapoint]],
+        scale: ChartAxisScale,
+        color: Color,
+        width: CGFloat
+    ) -> some ChartContent {
+        ForEach(Array(segments.enumerated()), id: \.offset) { segmentIndex, points in
+            if points.count == 1, let point = points.first {
+                PointMark(
+                    x: .value("Time", point.timestamp),
+                    y: .value("Value", scale.plot(point.value, axis: item.axis))
+                )
+                .foregroundStyle(color)
+                .symbolSize(highlightedID == item.id ? 42 : 28)
+            } else {
+                ForEach(points) { point in
+                    LineMark(
+                        x: .value("Time", point.timestamp),
+                        y: .value("Value", scale.plot(point.value, axis: item.axis)),
+                        series: .value("Series", "\(item.id)#\(segmentIndex)")
+                    )
+                    .foregroundStyle(color)
+                    .interpolationMethod(.monotone)
+                    .lineStyle(StrokeStyle(lineWidth: width))
                 }
             }
         }
