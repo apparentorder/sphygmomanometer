@@ -84,7 +84,7 @@ test "get_metric_data_json builds request from preset and returns series JSON sh
         Scripted([ok(GMD_JSON)]),
         aws.cloudwatch.CloudWatch.Live,
     } {
-        let now = aws.Timestamp.from_epoch_seconds(1_704_070_800)
+        let now = aws.from_epoch_seconds(1_704_070_800)
         let out = get_metric_data_json(GetMetricDataJsonRequest {
             metrics: [
                 JsonSelectedMetric {
@@ -121,7 +121,7 @@ test "build_request_from_json accepts custom RFC3339 window" {
         period: "60",
         start_time: .Some("2024-01-01T00:00:00Z"),
         end_time: .Some("2024-01-01T01:00:00Z"),
-    }, aws.Timestamp.from_epoch_seconds(0))?
+    }, aws.from_epoch_seconds(0))?
     let queries = req.metric_data_queries ?? []
     assert queries[0].id == .Some("m1")
     match queries[0].metric_stat {
@@ -150,7 +150,7 @@ test "build_request_from_json keeps each metric statistic" {
         period: "300",
         start_time: .Some("2024-01-01T00:00:00Z"),
         end_time: .Some("2024-01-01T01:00:00Z"),
-    }, aws.Timestamp.from_epoch_seconds(0))?
+    }, aws.from_epoch_seconds(0))?
     let queries = req.metric_data_queries ?? []
     match queries[0].metric_stat {
         .Some(ms) => assert ms.stat == .Some("Sum"),

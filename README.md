@@ -3,7 +3,7 @@
 Native macOS AWS CloudWatch Metrics client (v0.2.0).
 
 SwiftUI frontend on macOS 15+ (Apple Silicon) with a Blood backend over
-[`blood-aws`](https://github.com/guizmaii-opensource/blood-aws) `v0.7.0`.
+[`blood-aws`](https://github.com/guizmaii-opensource/blood-aws) `v1.1.0`.
 
 ## Architecture
 
@@ -14,8 +14,8 @@ scripts/        install, Linux gate, macOS build, CI app fetch
 ```
 
 - **Blood / blood-aws:** generated CloudWatch client (`aws.cloudwatch`, awsJson1_0,
-  `monitoring` / `2010-08-01`) from the Smithy model, using the blood-aws v0.7.0
-  generator. `blood-aws` v0.7.0 checks in twelve clients; CloudWatch is generated
+  `monitoring` / `2010-08-01`) from the Smithy model, using the blood-aws v1.1.0
+  generator. `blood-aws` v1.1.0 checks in twelve clients; CloudWatch is generated
   the same way and vendored under `backend/aws_cloudwatch`. The `aws` and `aws.crt`
   sources from that tag are vendored under `backend/aws` and `backend/aws_crt`.
   Endpoints use the model's Smithy rules (commercial dual-stack + `aws-eusc` /
@@ -37,7 +37,9 @@ scripts/        install, Linux gate, macOS build, CI app fetch
   dimensions column, and, for a selected metric, its statistic and Y axis.
   Selected metrics stay pinned at the top of the list, including when the search
   filter would hide them. Each selected metric has its own statistic: average,
-  minimum, maximum, sum, or p99. A metric can use the right-hand axis,
+  minimum, maximum, sum, `/s`, p99, or envelope. `/s` graphs Sum divided by the
+  period in seconds. Envelope draws the Average line with a shaded band from
+  Minimum to Maximum. A metric can use the right-hand axis,
   which has its own labels and scale.
   Column headers sort. The divider above the table resizes it. Escape clears the metric
   filter. Refresh sits on the same row as the cost display.
@@ -77,7 +79,7 @@ scripts/        install, Linux gate, macOS build, CI app fetch
 | Piece | Notes |
 |---|---|
 | Blood | `0.0.23` |
-| blood-aws CRT | `scripts/ensure-crt.sh` installs the v0.7.0 prebuilt archive into `backend/aws_crt/vendor` and reuses `~/.cache/sphygmo-crt`; CI restores that cache. A platform with no archive is built from source |
+| blood-aws CRT | `scripts/ensure-crt.sh` installs the v1.1.0 prebuilt archive into `backend/aws_crt/vendor` and reuses `~/.cache/sphygmo-crt`; CI restores that cache. A platform with no archive is built from source |
 | macOS app | macOS 15+, Apple Silicon, full Xcode and Swift 6. Command Line Tools alone cannot compile SwiftUI `@State` on the macOS 27 SDK. |
 | Credentials | a profile the user has already made usable: static keys, or an SSO session already cached |
 
@@ -144,7 +146,7 @@ Full CI-style macOS build (Blood cdylib + Swift + `.app`):
 - CloudWatch Logs is deferred.
 - Blood refuses `--emit staticlib` when a dependency carries `-l`/`-L` flags (`aws.crt`).
   The PoC emits a **cdylib** for FFI. Swift tests stay on the mock client in CI.
-- `blood-aws` v0.7.0 vendors `aws` and `aws.crt` under `backend/aws` and `backend/aws_crt`.
+- `blood-aws` v1.1.0 vendors `aws` and `aws.crt` under `backend/aws` and `backend/aws_crt`.
   `scripts/ensure-crt.sh` installs that release's prebuilt CRT archive into
   `backend/aws_crt/vendor` after checking its pinned SHA-256. A platform with no
   archive is built from the tag, which still patches aws-c-http. The script
@@ -162,8 +164,8 @@ backend/
   query.blood               GetMetricData builder (period, presets, retention)
   api.blood / c_api.blood   JSON DTOs + @export FFI
   schema.binding            FFI symbol list
-  aws/                      vendored blood-aws v0.7.0 protocol package
-  aws_crt/                  vendored aws.crt v0.7.0
+  aws/                      vendored blood-aws v1.1.0 protocol package
+  aws_crt/                  vendored aws.crt v1.1.0
 macos/
   Sources/SphygmomanometerCore/   models, protocol, mock, view-model, dashboards, cost
   Sources/SphygmomanometerApp/    SwiftUI

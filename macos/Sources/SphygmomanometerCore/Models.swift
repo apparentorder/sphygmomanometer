@@ -220,7 +220,11 @@ public struct ChartAxisScale: Equatable, Sendable {
     }
 
     private static func domain(_ series: [MetricSeries]) -> ClosedRange<Double>? {
-        let values = series.flatMap { $0.datapoints.map(\.value) }
+        let values = series.flatMap { item in
+            item.datapoints.map(\.value)
+                + (item.bandMinimum ?? []).map(\.value)
+                + (item.bandMaximum ?? []).map(\.value)
+        }
         guard let low = values.min(), let high = values.max() else { return nil }
         if low == high {
             let pad = max(abs(low) * 0.1, 1)
@@ -242,7 +246,9 @@ public enum Statistic: String, Codable, Sendable, CaseIterable, Hashable {
     case minimum
     case maximum
     case sum
+    case rate
     case p99
+    case envelope
 
     public var cloudWatchName: String {
         switch self {
@@ -250,26 +256,36 @@ public enum Statistic: String, Codable, Sendable, CaseIterable, Hashable {
         case .minimum: "Minimum"
         case .maximum: "Maximum"
         case .sum: "Sum"
+        case .rate: "Sum"
         case .p99: "p99"
+        case .envelope: "Average"
         }
     }
 
-    public var title: String { cloudWatchName }
+    public var title: String {
+        switch self {
+        case .rate: "Per second"
+        case .envelope: "Envelope"
+        default: cloudWatchName
+        }
+    }
 
-    /// SF Symbol when one exists. Percentiles and average use a short mark instead.
+    /// SF Symbol when one exists. Percentiles, average, rate, and envelope use a short mark.
     public var symbolName: String? {
         switch self {
         case .minimum: "arrow.down.to.line"
         case .maximum: "arrow.up.to.line"
         case .sum: "sum"
-        case .average, .p99: nil
+        case .average, .rate, .p99, .envelope: nil
         }
     }
 
     public var mark: String {
         switch self {
         case .average: "avg"
+        case .rate: "/s"
         case .p99: "p99"
+        case .envelope: "env"
         case .minimum, .maximum, .sum: ""
         }
     }
@@ -481,6 +497,10 @@ public struct MetricSeries: Hashable, Codable, Sendable, Identifiable {
     public var unit: String?
     public var axis: YAxisSide
     public var statusCode: String?
+    /// Envelope lower bound, aligned with `datapoints` by timestamp.
+    public var bandMinimum: [Datapoint]?
+    /// Envelope upper bound, aligned with `datapoints` by timestamp.
+    public var bandMaximum: [Datapoint]?
 
     public init(
         id: String,
@@ -488,7 +508,9 @@ public struct MetricSeries: Hashable, Codable, Sendable, Identifiable {
         datapoints: [Datapoint],
         unit: String? = nil,
         axis: YAxisSide = .left,
-        statusCode: String? = nil
+        statusCode: String? = nil,
+        bandMinimum: [Datapoint]? = nil,
+        bandMaximum: [Datapoint]? = nil
     ) {
         self.id = id
         self.label = label
@@ -496,6 +518,8 @@ public struct MetricSeries: Hashable, Codable, Sendable, Identifiable {
         self.unit = unit
         self.axis = axis
         self.statusCode = statusCode
+        self.bandMinimum = bandMinimum
+        self.bandMaximum = bandMaximum
     }
 
     public init(from decoder: Decoder) throws {
@@ -506,6 +530,8 @@ public struct MetricSeries: Hashable, Codable, Sendable, Identifiable {
         unit = try container.decodeIfPresent(String.self, forKey: .unit)
         axis = try container.decodeIfPresent(YAxisSide.self, forKey: .axis) ?? .left
         statusCode = try container.decodeIfPresent(String.self, forKey: .statusCode)
+        bandMinimum = try container.decodeIfPresent([Datapoint].self, forKey: .bandMinimum)
+        bandMaximum = try container.decodeIfPresent([Datapoint].self, forKey: .bandMaximum)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -516,10 +542,12 @@ public struct MetricSeries: Hashable, Codable, Sendable, Identifiable {
         try container.encodeIfPresent(unit, forKey: .unit)
         try container.encode(axis, forKey: .axis)
         try container.encodeIfPresent(statusCode, forKey: .statusCode)
+        try container.encodeIfPresent(bandMinimum, forKey: .bandMinimum)
+        try container.encodeIfPresent(bandMaximum, forKey: .bandMaximum)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, label, datapoints, unit, axis, statusCode
+        case id, label, datapoints, unit, axis, statusCode, bandMinimum, bandMaximum
     }
 }
 

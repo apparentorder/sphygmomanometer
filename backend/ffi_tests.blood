@@ -40,14 +40,14 @@ test "GetMetricData JSON response encodes multi-series for the chart" {
             aws.cloudwatch.MetricDataResult {
                 id: .Some("m1"),
                 label: .Some("CPU"),
-                timestamps: .Some([aws.Timestamp.from_epoch_seconds(100)]),
+                timestamps: .Some([aws.from_epoch_seconds(100)]),
                 values: .Some([1.25]),
                 status_code: .Some(aws.cloudwatch.StatusCode.COMPLETE),
             },
             aws.cloudwatch.MetricDataResult {
                 id: .Some("m2"),
                 label: .Some("Mem"),
-                timestamps: .Some([aws.Timestamp.from_epoch_seconds(100)]),
+                timestamps: .Some([aws.from_epoch_seconds(100)]),
                 values: .Some([40.0]),
                 status_code: .Some(aws.cloudwatch.StatusCode.COMPLETE),
             },

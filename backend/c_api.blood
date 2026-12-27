@@ -266,7 +266,7 @@ pub fn sph_list_metrics(
                     provide {
                         aws.crt.Live(runtime_options(state.profile.clone(), state.runtime)),
                         aws.Call.Live(config),
-                        aws.Call.Retry.Standard(aws.RetryStrategy {}),
+                        aws.Call.Retry(aws.RetryPolicy {}),
                         aws.cloudwatch.CloudWatch.Live,
                     } {
                         sphygmomanometer.api.list_metrics_json(req)?
@@ -318,13 +318,13 @@ pub fn sph_get_metric_data(
     provide { std.sys.Host, aws.crt.Native } {
         match std.hot.try_with_box<Session, Session>(handle, |s: Session| -> Session { clone_session(s) }) {
             .Some(state) => {
-                let now = aws.Timestamp.from_time(std.sys.Clock.wall())
+                let now = std.sys.Clock.wall()
                 let result = try {
                     let config = sphygmomanometer.endpoints.cloudwatch_config(state.r#region)?
                     provide {
                         aws.crt.Live(runtime_options(state.profile.clone(), state.runtime)),
                         aws.Call.Live(config),
-                        aws.Call.Retry.Standard(aws.RetryStrategy {}),
+                        aws.Call.Retry(aws.RetryPolicy {}),
                         aws.cloudwatch.CloudWatch.Live,
                     } {
                         sphygmomanometer.api.get_metric_data_json(req, now)?
@@ -363,7 +363,7 @@ pub fn sph_list_dashboards(
                     provide {
                         aws.crt.Live(runtime_options(state.profile.clone(), state.runtime)),
                         aws.Call.Live(config),
-                        aws.Call.Retry.Standard(aws.RetryStrategy {}),
+                        aws.Call.Retry(aws.RetryPolicy {}),
                         aws.cloudwatch.CloudWatch.Live,
                     } {
                         sphygmomanometer.api.list_dashboards_json()?
@@ -420,7 +420,7 @@ pub fn sph_get_dashboard(
                     provide {
                         aws.crt.Live(runtime_options(state.profile.clone(), state.runtime)),
                         aws.Call.Live(config),
-                        aws.Call.Retry.Standard(aws.RetryStrategy {}),
+                        aws.Call.Retry(aws.RetryPolicy {}),
                         aws.cloudwatch.CloudWatch.Live,
                     } {
                         sphygmomanometer.api.get_dashboard_json(req)?

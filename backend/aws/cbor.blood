@@ -1,3 +1,6 @@
+/// Support. This namespace is documented and usable, and the compatibility promise does not
+/// cover it: what it declares can change in a minor version.
+///
 /// CBOR (RFC 8949) as the Smithy RPC v2 CBOR protocol uses it. `decode` reads one data item
 /// into a `Value`, the `put_*` functions write items, and `aws.Cbor` is what a value
 /// implements to travel in the body of an rpcv2Cbor request or answer.
@@ -364,7 +367,7 @@ pub fn put_tag(mut out: Vec<u8>, number: u64) {
 
 namespace aws
 
-/// What `@aws.Cbor(...)` may say.
+/// Support. What `@aws.Cbor(...)` may say.
 pub struct CborAttrs {
     /// On a member: its key in the map of its structure. A member without one takes its
     /// field's name.
@@ -377,7 +380,7 @@ pub struct CborAttrs {
 
 /// A value that travels in CBOR, in the body of an rpcv2Cbor request or answer.
 ///
-/// A text, a boolean, an integer, a float, a `Blob` (a byte string) and a `Timestamp` (the
+/// A text, a boolean, an integer, a float, a `Blob` (a byte string) and a timestamp (the
 /// seconds since the Unix epoch under tag 1) are one item, a `Vec` is an array and a
 /// `Map<str, V>` a map. `@derive(aws.Cbor)` makes a structure a map with one pair for each
 /// member:
@@ -400,8 +403,11 @@ pub struct CborAttrs {
         aws.internal.put_cbor, aws.internal.put_cbor_opt, aws.internal.get_cbor,
         aws.internal.get_cbor_opt, aws.internal.put_cbor_inner, aws.internal.get_cbor_inner,
         aws.cbor.put_map_open, aws.cbor.put_break,
+        aws.internal.to_wire, aws.internal.from_wire, aws.internal.WireTime,
+        aws.internal.WireDateTime, aws.internal.WireHttpDate, aws.internal.WireEpoch,
     ],
 )
+/// Support.
 pub trait Cbor {
     /// Appends `x` as one data item.
     fn to_cbor(x: Self, mut out: Vec<u8>)
@@ -516,19 +522,19 @@ impl Cbor for Blob {
 /// form for an instant, whatever format its model asks for. It is sent to the millisecond.
 /// An integer or a float of any size is read, with the tag or without: seconds beyond what
 /// the nanoseconds hold are the nearest end of their range, and NaN is refused.
-impl Cbor for Timestamp {
+impl Cbor for aws.internal.WireTime {
     fn to_cbor(x: Self, mut out: Vec<u8>) {
         aws.cbor.put_tag(mut out, 1)
         aws.cbor.put_f64(mut out, std.i64.div_floor(x.ns, 1_000_000).to_f64() / 1000.0)
     }
 
-    fn from_cbor(v: aws.cbor.Value) -> Timestamp fails { Error } {
+    fn from_cbor(v: aws.cbor.Value) -> aws.internal.WireTime fails { Error } {
         match v {
             aws.cbor.Value.Tag { number, items } => {
                 if number != 1 || items.len() != 1 { fail aws.internal.not_cbor(v, "a timestamp") }
-                Timestamp { ns: aws.internal.cbor_instant(items[0])? }
+                aws.internal.WireTime { ns: aws.internal.cbor_instant(items[0])? }
             },
-            _ => Timestamp { ns: aws.internal.cbor_instant(v)? },
+            _ => aws.internal.WireTime { ns: aws.internal.cbor_instant(v)? },
         }
     }
 }
@@ -630,12 +636,12 @@ namespace aws.internal
 
 /// The failure of reading the item `v` as `what` ("a text").
 pub fn not_cbor(v: aws.cbor.Value, what: str) -> aws.Error {
-    aws.Error { kind: .Serialization, code: "MalformedResponse", message: "expected ${what}, found ${aws.cbor.kind(v)}" }
+    aws.Error { kind: .Serialization, code: aws.error.MALFORMED_RESPONSE, message: "expected ${what}, found ${aws.cbor.kind(v)}" }
 }
 
 /// The failure `e`, with where in the answer it happened in front.
 pub fn cbor_at(place: str, e: aws.Error) -> aws.Error {
-    aws.Error { kind: .Serialization, code: "MalformedResponse", message: "${place}: ${e.message}" }
+    aws.Error { kind: .Serialization, code: aws.error.MALFORMED_RESPONSE, message: "${place}: ${e.message}" }
 }
 
 pub fn cbor_is_null(v: aws.cbor.Value) -> bool {

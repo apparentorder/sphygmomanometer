@@ -1,16 +1,26 @@
 namespace aws
 
+/// One header of an HTTP request or response.
 @derive(Eq)
 pub struct Header {
+    /// The name, in whatever case it was written or came in: compare it ignoring ASCII case,
+    /// as `aws.find_header` does.
     pub name: str
+    /// The value, without the spaces around it.
     pub value: str
 }
 
 /// An HTTP request with an absolute `url` and a whole in-memory body.
 pub struct HttpRequest {
+    /// The HTTP method: `GET`, `POST`.
     pub method: str
+    /// The absolute URL, with its query string, percent-encoded:
+    /// `https://sqs.eu-west-1.amazonaws.com/?Action=ListQueues`.
     pub url: str
+    /// The headers, in the order they go out. A signed request carries its `host` and its
+    /// signature here.
     pub headers: Vec<Header> = []
+    /// The whole body. Not sent for a request whose body comes afterwards (`Transport.begin`).
     pub body: Vec<u8> = []
     /// Asks for the body of a successful response as it arrives, instead of whole: see
     /// `HttpResponse.stream`. A transport is free not to: it then answers as it always does.
@@ -44,8 +54,11 @@ pub const STREAMING_EVENTS: str = "STREAMING-AWS4-HMAC-SHA256-EVENTS"
 /// `Call.Live` sends a body that is written piece by piece this way, over TLS.
 pub const STREAMING_UNSIGNED_TRAILER: str = "STREAMING-UNSIGNED-PAYLOAD-TRAILER"
 
+/// An HTTP response: its status and headers, and its body, whole or still on the wire.
 pub struct HttpResponse {
+    /// The HTTP status: 200, 404.
     pub status: u16
+    /// The headers, in the order they came.
     pub headers: Vec<Header> = []
     /// The whole body. Empty while the body is still on the wire (`stream`).
     pub body: Vec<u8> = []
@@ -64,10 +77,12 @@ pub fn find_header(headers: Vec<Header>, name: str) -> Option<str> {
     .None
 }
 
+/// The first header of the request called `name`, ignoring ASCII case.
 pub fn HttpRequest.header(r: HttpRequest, name: str) -> Option<str> {
     find_header(r.headers, name)
 }
 
+/// The first header of the response called `name`, ignoring ASCII case.
 pub fn HttpResponse.header(r: HttpResponse, name: str) -> Option<str> {
     find_header(r.headers, name)
 }
@@ -90,6 +105,8 @@ pub fn HttpResponse.text(r: HttpResponse) -> str {
 /// One that passes on `send` alone is a whole `Transport` too, and is asked for whole
 /// responses only: see `streams`.
 pub shareable service Transport {
+    /// Sends `req` and returns the response, whatever its status. Fails, with `kind:
+    /// .Transport`, only when no response came: `Timeout`, `ConnectionError`, `Cancelled`.
     fn send(req: HttpRequest) -> HttpResponse fails { Error }
 
     /// Whether a `streamed` request may be sent here: whether this transport hands a response
@@ -112,7 +129,7 @@ pub shareable service Transport {
     fn read(stream: u64, most: u64) -> Vec<u8> fails { Error } {
         fail Error {
             kind: .Config,
-            code: "ResponseClosed",
+            code: aws.error.RESPONSE_CLOSED,
             message: "this transport hands no response over as it arrives, so it has no open response ${stream} to read from: a layer that wraps a transport passes `read` and `close` on, which ending in `..` does",
         }
     }
@@ -144,7 +161,7 @@ pub shareable service Transport {
     fn begin(req: HttpRequest) -> u64 fails { Error } {
         fail Error {
             kind: .Config,
-            code: "NoUploads",
+            code: aws.error.NO_UPLOADS,
             message: "this transport takes the body of a request whole (${req.method} ${req.url}): `uploads` says so, and a layer that wraps a transport passes `begin`, `write` and `finish` on, which ending in `..` does",
         }
     }
@@ -158,7 +175,7 @@ pub shareable service Transport {
     /// It fails as `Timeout` when the transport waited as long as it waits and the service took
     /// nothing, and as `InvalidRequest` for more bytes than the `content-length` said.
     fn write(upload: u64, piece: Vec<u8>) -> bool fails { Error } {
-        fail Error { kind: .Config, code: "NoUploads", message: "this transport has no request ${upload} to write ${piece.len()} bytes to: it takes the body of a request whole" }
+        fail Error { kind: .Config, code: aws.error.UPLOAD_CLOSED, message: "this transport has no request ${upload} to write ${piece.len()} bytes to: it takes the body of a request whole" }
     }
 
     /// Ends the body of the request `upload` and returns the response, as `send` does: whole,
@@ -166,13 +183,13 @@ pub shareable service Transport {
     /// is a success. An end before the bytes the `content-length` said fails as
     /// `InvalidRequest`. It is `end` and then `answer`.
     fn finish(upload: u64) -> HttpResponse fails { Error } {
-        fail Error { kind: .Config, code: "NoUploads", message: "this transport has no request ${upload} to finish: it takes the body of a request whole" }
+        fail Error { kind: .Config, code: aws.error.UPLOAD_CLOSED, message: "this transport has no request ${upload} to finish: it takes the body of a request whole" }
     }
 
     /// Says that the body of the request `upload` is over, and waits for nothing: the half of
     /// `finish` that an exchange needs whose answer was taken before, with `answer`.
     fn end(upload: u64) fails { Error } {
-        fail Error { kind: .Config, code: "NoUploads", message: "this transport has no request ${upload} to end: it takes the body of a request whole" }
+        fail Error { kind: .Config, code: aws.error.UPLOAD_CLOSED, message: "this transport has no request ${upload} to end: it takes the body of a request whole" }
     }
 
     /// Waits for the response of the request `upload` and returns it, as `finish` does, without
@@ -181,6 +198,6 @@ pub shareable service Transport {
     /// request is then read with `read` while `write` goes on, each from a task of its own if
     /// need be, and the body is ended with `end`. An exchange answers once.
     fn answer(upload: u64) -> HttpResponse fails { Error } {
-        fail Error { kind: .Config, code: "NoUploads", message: "this transport has no request ${upload} to answer: it takes the body of a request whole" }
+        fail Error { kind: .Config, code: aws.error.UPLOAD_CLOSED, message: "this transport has no request ${upload} to answer: it takes the body of a request whole" }
     }
 }

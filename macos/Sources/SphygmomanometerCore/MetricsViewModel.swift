@@ -395,13 +395,11 @@ public final class MetricsViewModel {
             let query = makeQuery()
             recordMetricRequests(query.queries.count)
             let response = try await client.getMetricData(query: query)
-            series = MetricUnits.applying(response.series, queries: query.queries).map { item in
-                var copy = item
-                if let index = query.queries.firstIndex(where: { $0.id == item.id }), index < selections.count {
-                    copy.axis = selections[index].axis
-                }
-                return copy
-            }
+            series = SeriesPresentation.present(
+                MetricUnits.applying(response.series, queries: query.queries),
+                queries: query.queries,
+                selections: selections
+            )
             chartState = series.allSatisfy(\.datapoints.isEmpty) ? .empty : .loaded
             chartEpoch += 1
             isRefreshingChart = false

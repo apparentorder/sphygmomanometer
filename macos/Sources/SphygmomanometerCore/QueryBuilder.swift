@@ -64,16 +64,35 @@ public enum QueryBuilder {
     ) -> MetricDataQueryRequest {
         let window = bounds(for: range, now: now)
         let step = resolvedPeriod(period, range: range, now: now)
-        let queries = metrics.enumerated().map { index, metric in
+        var queries: [MetricQuery] = []
+        for (index, metric) in metrics.enumerated() {
             let stat = index < statistics.count ? statistics[index] : .average
-            return MetricQuery(
+            queries.append(MetricQuery(
                 id: "q\(index)",
                 namespace: metric.namespace,
                 metricName: metric.name,
                 dimensions: metric.dimensions,
                 stat: stat.cloudWatchName,
                 period: step
-            )
+            ))
+            if stat == .envelope {
+                queries.append(MetricQuery(
+                    id: "q\(index)_min",
+                    namespace: metric.namespace,
+                    metricName: metric.name,
+                    dimensions: metric.dimensions,
+                    stat: "Minimum",
+                    period: step
+                ))
+                queries.append(MetricQuery(
+                    id: "q\(index)_max",
+                    namespace: metric.namespace,
+                    metricName: metric.name,
+                    dimensions: metric.dimensions,
+                    stat: "Maximum",
+                    period: step
+                ))
+            }
         }
         let preset: String? = {
             if case .custom = range { return nil }
