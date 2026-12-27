@@ -79,7 +79,7 @@ scripts/        install, Linux gate, macOS build, CI app fetch
 | Piece | Notes |
 |---|---|
 | Blood | `0.0.23` |
-| blood-aws CRT | `scripts/ensure-crt.sh` installs the v1.1.0 prebuilt archive into `backend/aws_crt/vendor` and reuses `~/.cache/sphygmo-crt`; CI restores that cache. A platform with no archive is built from source |
+| blood-aws CRT | `scripts/ensure-crt.sh` installs the v1.1.0 prebuilt archive into `backend/aws_crt/vendor` and reuses `~/.cache/sphygmo-crt`. A platform with no archive is built from source |
 | macOS app | macOS 15+, Apple Silicon, full Xcode and Swift 6. Command Line Tools alone cannot compile SwiftUI `@State` on the macOS 27 SDK. |
 | Credentials | a profile the user has already made usable: static keys, or an SSO session already cached |
 

@@ -11,7 +11,7 @@ if ! command -v blood >/dev/null; then
   export PATH="${HOME}/.blood/bin:${PATH}"
 fi
 
-# Reuse an existing CRT install or the CI cache. Protocol sources stay vendored.
+# Reuse an existing CRT install or the local cache. Protocol sources stay vendored.
 "$ROOT/scripts/ensure-crt.sh"
 
 cd "$ROOT/backend"
