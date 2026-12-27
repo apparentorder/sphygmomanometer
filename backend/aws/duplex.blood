@@ -149,12 +149,12 @@ priv fn duplex_write<I, O, E>(mut d: Duplex<I, O, E>, message: Vec<u8>) needs { 
         fail same(e)
     }
     if ready.bytes.is_empty() {
-        d.chain = ready.chain
+        d.chain = ready.chain.clone()
         return
     }
     let written = try Call.write(d.id, ready.bytes)
     match written {
-        .Ok(true) => { d.chain = ready.chain },
+        .Ok(true) => { d.chain = ready.chain.clone() },
         .Ok(false) => {
             d.broken = true
             fail duplex_over<I, O, E>(mut d)

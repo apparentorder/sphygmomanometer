@@ -1,5 +1,5 @@
 /// Paging helpers over the generated CloudWatch client (`aws.cloudwatch`).
-/// blood-aws v1.1.0 does not check this package in; it is generated from the
+/// blood-aws v1.2.0 does not check this package in; it is generated from the
 /// Smithy model and vendored under `backend/aws_cloudwatch`.
 namespace sphygmomanometer.cloudwatch
 
