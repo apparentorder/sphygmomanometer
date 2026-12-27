@@ -36,12 +36,6 @@ jobs:
         env:
           BLOOD_VERSION: ${{ env.BLOOD_VERSION }}
 
-      - name: Cache blood-aws CRT
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/sphygmo-crt
-          key: crt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ensure-crt.sh', 'scripts/crt-pin') }}
-
       - name: Build and test the app
         env:
           SPHYGMO_COMMIT: ${{ github.sha }}
