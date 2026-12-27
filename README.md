@@ -101,8 +101,20 @@ cd backend && blood check && blood test
 
 A version tag on `main`, such as `v0.3.0`, publishes a GitHub Release with
 `Sphygmomanometer.app.zip`. Download that zip, unzip it, and open
-`Sphygmomanometer.app`. The release build is ad-hoc signed, so the first launch
-may need Open from the Finder shortcut menu.
+`Sphygmomanometer.app`.
+
+The release build is ad-hoc signed and not notarized. macOS 15 and later no
+longer lets a Control-click or right-click **Open** override Gatekeeper for
+that kind of app. On the first launch:
+
+1. Open `Sphygmomanometer.app`. macOS says it cannot verify the developer, or
+   that the app cannot be opened. Dismiss that alert.
+2. Open **System Settings → Privacy & Security** and scroll to **Security**.
+3. Click **Open Anyway** next to the message about Sphygmomanometer, then
+   confirm **Open**. macOS may ask for an administrator password.
+
+That exception lasts until the app is replaced. A later download of the same
+build opens normally.
 
 Until a release exists, download `Sphygmomanometer-app` from the macOS CI job,
 unzip it, and open `Sphygmomanometer.app`. CI already builds the Blood library
