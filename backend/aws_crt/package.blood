@@ -10,7 +10,7 @@
 /// OpenSSL's, stay out of every other build on the machine.
 Package {
     name: "aws.crt"
-    version: "1.1.0"
+    version: "1.2.0"
     caps: [.Clock, .Env, .Random]
     test_caps: [.Fs, .Net, .Scheduler]
     deps: [Dep { name: "aws", caps: [.Clock, .Env, .Random] }]
@@ -36,7 +36,7 @@ Package {
         //
         // `vendor/` is the only place here, so on Windows a program is built in a clone of this
         // repository, and one that depends on this package from Git does not link: Blood
-        // 0.0.23 refuses `/usr/local/include/blood-aws-crt` there ("include directory
+        // 0.0.25 refuses `/usr/local/include/blood-aws-crt` there ("include directory
         // C:/usr/local/include/blood-aws-crt resolves outside package root").
         windows: Link {
             c_sources: ["shim.c"]
