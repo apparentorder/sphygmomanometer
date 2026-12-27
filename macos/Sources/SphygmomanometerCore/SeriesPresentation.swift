@@ -1,7 +1,5 @@
 import Foundation
 
-/// Turns GetMetricData rows into the series the chart draws.
-/// `/s` divides Sum by the period. Envelope keeps Average and stores Minimum and Maximum as a band.
 public enum SeriesPresentation {
     public static func present(
         _ series: [MetricSeries],

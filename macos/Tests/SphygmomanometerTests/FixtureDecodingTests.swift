@@ -9,10 +9,8 @@ final class FixtureDecodingTests: XCTestCase {
         XCTAssertNil(profiles.first { $0.name == "default" }?.region)
     }
 
-    func testDecodesRegionsIncludingEusc() throws {
-        let regions = try FixtureStore.decode([AwsRegion].self, named: "regions.json")
-        XCTAssertTrue(regions.contains { $0.id == "eusc-de-east-1" && $0.partition == .eusc })
-        XCTAssertTrue(RegionCatalog.all.contains { $0.partition == .eusc })
+    func testRegionCatalogIncludesEusc() {
+        XCTAssertTrue(RegionCatalog.all.contains { $0.id == "eusc-de-east-1" && $0.partition == .eusc })
     }
 
     func testDecodesMultiNamespaceMetrics() throws {

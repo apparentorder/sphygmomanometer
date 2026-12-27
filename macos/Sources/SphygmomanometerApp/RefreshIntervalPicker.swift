@@ -18,26 +18,12 @@ struct RefreshIntervalPicker: View {
 
     private func intervalButton(_ interval: RefreshInterval) -> some View {
         let selected = model.autoRefreshInterval == interval
-        let chip = Text(interval.title)
-            .font(InstrumentTheme.caption)
-            .foregroundStyle(selected ? InstrumentTheme.slate : InstrumentTheme.ink)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 4)
-            .background(selected ? InstrumentTheme.accent : InstrumentTheme.slate)
-            .clipShape(RoundedRectangle(cornerRadius: 4))
-            .contentShape(Rectangle())
-
-        return Group {
-            if snapshotLayout {
-                chip
-            } else {
-                Button {
-                    model.autoRefreshInterval = interval
-                } label: {
-                    chip
-                }
-                .buttonStyle(.plain)
-            }
+        return QueryChip(
+            title: interval.title,
+            selected: selected,
+            snapshotLayout: snapshotLayout
+        ) {
+            model.autoRefreshInterval = interval
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityLabel("Auto refresh \(interval.title)")

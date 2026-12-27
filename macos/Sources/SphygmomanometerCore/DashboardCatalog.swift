@@ -16,11 +16,21 @@ public struct DashboardPanelQuery: Hashable, Sendable {
     public var metric: MetricDescriptor
     public var statistic: String
     public var label: String?
+    public var region: String?
+    public var axis: YAxisSide
 
-    public init(metric: MetricDescriptor, statistic: String, label: String? = nil) {
+    public init(
+        metric: MetricDescriptor,
+        statistic: String,
+        label: String? = nil,
+        region: String? = nil,
+        axis: YAxisSide = .left
+    ) {
         self.metric = metric
         self.statistic = statistic
         self.label = label
+        self.region = region
+        self.axis = axis
     }
 }
 
@@ -34,6 +44,7 @@ public struct DashboardPanel: Hashable, Sendable, Identifiable {
     public var queries: [DashboardPanelQuery]
     public var bodyText: String?
     public var unsupportedNote: String?
+    public var region: String?
 
     public init(
         id: String,
@@ -44,7 +55,8 @@ public struct DashboardPanel: Hashable, Sendable, Identifiable {
         statisticTitle: String? = nil,
         queries: [DashboardPanelQuery] = [],
         bodyText: String? = nil,
-        unsupportedNote: String? = nil
+        unsupportedNote: String? = nil,
+        region: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -55,6 +67,7 @@ public struct DashboardPanel: Hashable, Sendable, Identifiable {
         self.queries = queries
         self.bodyText = bodyText
         self.unsupportedNote = unsupportedNote
+        self.region = region
     }
 }
 

@@ -29,17 +29,11 @@ test "relative presets cover the picker windows" {
     assert TimePreset.parse("6mo") == .Some(.Months6)
     assert TimePreset.range_seconds(.Months3) == 90 * 24 * 3600
     let now = aws.from_epoch_seconds(1_700_000_000)
-    let window = window_for_preset(.Weeks1, now)
-    assert window.0.ns == now.ns - 7 * 24 * 3600 * 1_000_000_000
-}
-
-test "window_for_preset subtracts the right duration" {
-    let now = aws.from_epoch_seconds(1_700_000_000)
-    let window = window_for_preset(.Hours1, now)
-    let start = window.0
-    let end = window.1
-    assert end.ns == now.ns
-    assert start.ns == now.ns - 3600 * 1_000_000_000
+    let week = window_for_preset(.Weeks1, now)
+    assert week.0.ns == now.ns - 7 * 24 * 3600 * 1_000_000_000
+    let hour = window_for_preset(.Hours1, now)
+    assert hour.1.ns == now.ns
+    assert hour.0.ns == now.ns - 3600 * 1_000_000_000
 }
 
 test "build_get_metric_data fills MetricStat fields" {

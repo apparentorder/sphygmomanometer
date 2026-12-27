@@ -105,8 +105,6 @@ final class BloodFFILiveTests: XCTestCase {
     }
 
     func testMetricDataJSONRoundTripMatchesBloodContract() throws {
-        let library = try requireLibrary()
-        _ = library
         let query = MetricDataQueryRequest(
             startTime: Date(timeIntervalSince1970: 1_704_067_200),
             endTime: Date(timeIntervalSince1970: 1_704_070_800),

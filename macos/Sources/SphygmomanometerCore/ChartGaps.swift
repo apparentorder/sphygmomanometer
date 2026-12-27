@@ -1,7 +1,6 @@
 import Foundation
 
 public enum ChartGaps {
-    /// Consecutive samples stay connected across at most one missing period.
     public static func segments(_ points: [Datapoint], period: Int) -> [[Datapoint]] {
         guard let first = points.first else { return [] }
         guard period > 0 else { return [points] }

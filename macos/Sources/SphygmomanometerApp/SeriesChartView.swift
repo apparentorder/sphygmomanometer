@@ -157,7 +157,7 @@ private struct ChartLines: View, Equatable {
                         .foregroundStyle(InstrumentTheme.hairline)
                     AxisValueLabel {
                         if let number = value.as(Double.self) {
-                            Text(ChartPaneView.formatY(number, unit: leftUnit, byteScale: leftBytes))
+                            Text(MetricValueFormat.string(number, unit: leftUnit, byteScale: leftBytes))
                                 .font(InstrumentTheme.mono)
                                 .foregroundStyle(InstrumentTheme.inkMuted)
                         }
@@ -168,7 +168,7 @@ private struct ChartLines: View, Equatable {
                 AxisMarks(position: .trailing, values: scale.rightTicks().map { scale.plot($0, axis: .right) }) { value in
                     AxisValueLabel {
                         if let plotted = value.as(Double.self) {
-                            Text(ChartPaneView.formatY(scale.rightValue(plotted: plotted), unit: rightUnit, byteScale: rightBytes))
+                            Text(MetricValueFormat.string(scale.rightValue(plotted: plotted), unit: rightUnit, byteScale: rightBytes))
                                 .font(InstrumentTheme.mono)
                                 .foregroundStyle(InstrumentTheme.inkMuted)
                         }
@@ -180,7 +180,7 @@ private struct ChartLines: View, Equatable {
                         .foregroundStyle(InstrumentTheme.hairline)
                     AxisValueLabel {
                         if let number = value.as(Double.self) {
-                            Text(ChartPaneView.formatY(number, unit: rightUnit, byteScale: rightBytes))
+                            Text(MetricValueFormat.string(number, unit: rightUnit, byteScale: rightBytes))
                                 .font(InstrumentTheme.mono)
                                 .foregroundStyle(InstrumentTheme.inkMuted)
                         }
@@ -387,7 +387,7 @@ private struct ChartHoverLayer: View {
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                             Spacer(minLength: 8)
-                            Text(ChartPaneView.formatY(row.value, unit: row.unit ?? unit, byteScale: byteScale))
+                            Text(MetricValueFormat.string(row.value, unit: row.unit ?? unit, byteScale: byteScale))
                                 .font(InstrumentTheme.mono)
                                 .foregroundStyle(InstrumentTheme.ink)
                         }

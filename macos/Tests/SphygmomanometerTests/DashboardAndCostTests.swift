@@ -77,6 +77,22 @@ final class DashboardAndCostTests: XCTestCase {
         XCTAssertEqual(model.lastMetricRequests, 12)
     }
 
+    func testCloudWatchWidgetRegionOverridesTheSelectedRegion() async {
+        let session = ClientSession()
+        let inner = MockCloudWatchClient(session: session, expireSSO: false)
+        let client = RegionRecordingClient(inner: inner)
+        let model = MetricsViewModel(
+            client: client,
+            clock: FixedClock(now: FixtureAnchor.date),
+            session: session
+        )
+        await model.bootstrap()
+        await model.selectRegion("eu-west-1")
+        await model.openCloudWatchDashboard("ward-clinic")
+        XCTAssertEqual(model.dashboardState, .loaded)
+        XCTAssertTrue(client.queriedRegions.contains("us-east-1"))
+    }
+
     func testCloudFrontDashboardQueriesThePrimaryRegion() async {
         let session = ClientSession()
         let inner = MockCloudWatchClient(session: session, expireSSO: false)
@@ -176,6 +192,7 @@ final class DashboardAndCostTests: XCTestCase {
 
         model.clearFocusedDashboardPanel()
         XCTAssertNil(model.focusedDashboardPanelID)
+        XCTAssertEqual(model.visibleDashboardPanelIDs, Set(DashboardCatalog.alb.panels.map(\.id)))
 
         model.focusDashboardPanel(panel.id)
         model.showMetrics()

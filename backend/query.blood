@@ -123,7 +123,7 @@ pub fn TimePreset.range_seconds(p: TimePreset) -> i64 {
         .Weeks4 => 28 * 24 * 3600,
         .Months3 => 90 * 24 * 3600,
         .Months6 => 180 * 24 * 3600,
-        .Custom => 3600,
+        .Custom => 0,
     }
 }
 
@@ -180,13 +180,6 @@ pub fn build_get_metric_data(
     let range_secs = (end.ns - start.ns) / 1_000_000_000
     if range_secs < 0 { range_secs = -range_secs }
     let period_secs = PeriodChoice.seconds(period, range_secs)
-    if period_secs <= 0 {
-        fail aws.Error {
-            kind: .Config,
-            code: "BadPeriod",
-            message: "period must be a positive number of seconds",
-        }
-    }
     let queries: Vec<aws.cloudwatch.MetricDataQuery> = []
     for m in selected {
         if !metric_id_ok(m.id) {

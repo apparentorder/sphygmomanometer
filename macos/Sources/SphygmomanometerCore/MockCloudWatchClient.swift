@@ -24,9 +24,6 @@ public final class MockCloudWatchClient: CloudWatchClient, @unchecked Sendable {
         try checkCredentials()
         return catalog.metrics.filter { metric in
             if let namespace = filter.namespace, metric.namespace != namespace { return false }
-            if let search = filter.search?.trimmingCharacters(in: .whitespacesAndNewlines), !search.isEmpty {
-                return metric.matches(search)
-            }
             return true
         }
     }

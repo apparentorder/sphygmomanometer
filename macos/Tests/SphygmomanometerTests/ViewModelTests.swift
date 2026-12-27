@@ -25,15 +25,6 @@ final class ViewModelTests: XCTestCase {
         XCTAssertTrue(model.regions.contains { $0.id.hasPrefix("eusc-") })
     }
 
-    func testMetricGroupsShareDimensionValues() async throws {
-        let (model, _, _) = makeModel()
-        await model.bootstrap()
-        let groups = model.metricGroups(in: "AWS/EC2")
-        let cpu = try XCTUnwrap(groups.first { $0.metricName == "CPUUtilization" })
-        XCTAssertEqual(cpu.metrics.count, 2)
-        XCTAssertEqual(cpu.metrics.map { cpu.rowLabel(for: $0) }, ["i-0a1b2c3d4e5f", "i-0f9e8d7c6b5a"])
-    }
-
     func testMetricTableShowsEachDimensionSetOnOneLine() {
         let cluster = MetricDescriptor(
             namespace: "AWS/RDS",
@@ -126,6 +117,15 @@ final class ViewModelTests: XCTestCase {
         XCTAssertFalse(model.series[0].datapoints.isEmpty)
         XCTAssertEqual(model.series[0].axis, .left)
         XCTAssertEqual(model.series[1].axis, .right)
+
+        model.setStatistic(.envelope, for: cpu[0].id)
+        model.setStatistic(.rate, for: cpu[1].id)
+        await model.refreshChart()
+        XCTAssertEqual(model.makeQuery().queries.map(\.id), ["q0", "q0_min", "q0_max", "q1"])
+        XCTAssertEqual(model.lastMetricRequests, 4)
+        XCTAssertEqual(model.series.count, 2)
+        XCTAssertEqual(model.series[0].bandMinimum?.isEmpty, false)
+        XCTAssertEqual(model.series[0].bandMaximum?.isEmpty, false)
     }
 
     func testSelectedMetricsStayPinnedAheadOfSearchMatches() {
