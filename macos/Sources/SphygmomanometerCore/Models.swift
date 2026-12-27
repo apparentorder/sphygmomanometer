@@ -112,36 +112,6 @@ public enum MetricTableColumns {
     }
 }
 
-public struct MetricCatalogGroup: Hashable, Sendable, Identifiable {
-    public var namespace: String
-    public var metricName: String
-    public var metrics: [MetricDescriptor]
-
-    public var id: String { "\(namespace)|\(metricName)" }
-
-    public var hasDimensions: Bool {
-        metrics.contains { !$0.dimensions.isEmpty }
-    }
-
-    public init(namespace: String, metricName: String, metrics: [MetricDescriptor]) {
-        self.namespace = namespace
-        self.metricName = metricName
-        self.metrics = metrics
-    }
-
-    public func rowLabel(for metric: MetricDescriptor) -> String {
-        let dims = metric.dimensions.sorted { $0.name < $1.name }
-        if dims.isEmpty { return "no dimensions" }
-        let keySets = Set(metrics.map { groupMetric in
-            groupMetric.dimensions.map(\.name).sorted()
-        })
-        if keySets.count == 1 {
-            return dims.map(\.value).joined(separator: ", ")
-        }
-        return dims.map { "\($0.name)=\($0.value)" }.joined(separator: ", ")
-    }
-}
-
 public enum YAxisSide: String, Codable, Sendable, Hashable, CaseIterable {
     case left
     case right
@@ -300,8 +270,6 @@ public enum Period: Hashable, Sendable, CaseIterable {
     case s86400
     case auto
 
-    public static var allCases: [Period] { [.s60, .s300, .s900, .s3600, .s21600, .s86400, .auto] }
-
     public var seconds: Int? {
         switch self {
         case .s60: 60
@@ -402,11 +370,9 @@ public enum TimeRange: Hashable, Sendable {
 
 public struct MetricFilter: Hashable, Sendable {
     public var namespace: String?
-    public var search: String?
 
-    public init(namespace: String? = nil, search: String? = nil) {
+    public init(namespace: String? = nil) {
         self.namespace = namespace
-        self.search = search
     }
 }
 

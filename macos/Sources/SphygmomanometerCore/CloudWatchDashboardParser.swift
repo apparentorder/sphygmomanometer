@@ -72,6 +72,8 @@ public enum CloudWatchDashboardParser {
 
     private static func metricPanel(properties: [String: Any], title: String?, index: Int) -> DashboardPanel {
         let defaultStat = (properties["stat"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Average"
+        let widgetRegion = nonempty(properties["region"] as? String)
+        let widgetAxis = axis(from: properties["yAxis"]) ?? .left
         let rawMetrics = properties["metrics"] as? [Any] ?? []
         var queries: [DashboardPanelQuery] = []
         var previous: [String] = []
@@ -100,7 +102,9 @@ public enum CloudWatchDashboardParser {
             let metric = MetricDescriptor(namespace: tokens[0], name: tokens[1], dimensions: dimensions)
             let stat = (options?["stat"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? defaultStat
             let label = options?["label"] as? String
-            queries.append(DashboardPanelQuery(metric: metric, statistic: stat, label: label))
+            let region = nonempty(options?["region"] as? String) ?? widgetRegion
+            let axis = axis(from: options?["yAxis"]) ?? widgetAxis
+            queries.append(DashboardPanelQuery(metric: metric, statistic: stat, label: label, region: region, axis: axis))
         }
         let note: String?
         if queries.isEmpty && sawExpression {
@@ -121,8 +125,19 @@ public enum CloudWatchDashboardParser {
             statistic: Statistic.matching(cloudWatchName: first?.statistic ?? defaultStat) ?? .average,
             statisticTitle: sharedStatisticTitle(queries, fallback: defaultStat),
             queries: queries,
-            unsupportedNote: note
+            unsupportedNote: note,
+            region: widgetRegion
         )
+    }
+
+    private static func nonempty(_ value: String?) -> String? {
+        guard let value, !value.isEmpty else { return nil }
+        return value
+    }
+
+    private static func axis(from value: Any?) -> YAxisSide? {
+        guard let raw = value as? String else { return nil }
+        return YAxisSide(rawValue: raw.lowercased())
     }
 
     private static func dimensionPairs(_ tokens: [String]) -> [MetricDimension] {
@@ -165,6 +180,13 @@ public enum CloudWatchDashboardParser {
 
 extension Statistic {
     public static func matching(cloudWatchName: String) -> Statistic? {
-        allCases.first { $0.cloudWatchName.caseInsensitiveCompare(cloudWatchName) == .orderedSame }
+        switch cloudWatchName.lowercased() {
+        case "average": .average
+        case "minimum": .minimum
+        case "maximum": .maximum
+        case "sum": .sum
+        case "p99": .p99
+        default: nil
+        }
     }
 }

@@ -114,25 +114,9 @@ test "credentials_path prefers AWS_SHARED_CREDENTIALS_FILE" {
     }
 }
 
-test "load_profiles reads through MemFs" {
-    provide {
-        std.sys.Env.Test,
-        std.sys.MemFs,
-    } {
-        std.sys.Env.Test.unset("AWS_CONFIG_FILE")
-        std.sys.Env.Test.unset("AWS_SHARED_CREDENTIALS_FILE")
-        std.sys.Env.Test.set("HOME", "/home/tester")
-        std.sys.Fs.make_dir_all("/home/tester/.aws")?
-        std.sys.write_text("/home/tester/.aws/config", SAMPLE_CONFIG)?
-        let profiles = load_profiles()?
-        assert profiles.len() == 4
-        assert profiles[1].name == "work"
-    }
-}
-
 test "known_regions includes commercial and eusc partitions" {
     let regions = known_regions()
-    assert regions.len() >= 20
+    assert regions.len() == 28
     let saw_eusc = false
     let saw_commercial = false
     for r in regions {
@@ -148,9 +132,9 @@ test "known_regions includes commercial and eusc partitions" {
     assert saw_eusc && saw_commercial
 }
 
-test "profiles_json round-trips names" {
+test "encoded profiles round-trip names" {
     let profiles = parse_config(SAMPLE_CONFIG)
-    let text = profiles_json(profiles)
+    let text = std.json.encode(profiles)
     assert text.contains("\"name\":\"work\"")
     assert text.contains("\"sso\":true")
 }

@@ -23,18 +23,14 @@ pub struct AwsRegion {
     pub label: str
 }
 
-priv fn trim_ascii(s: str) -> str {
-    s.trim()
-}
-
 /// `[profile name]` or `[default]` → profile name, else `.None` for unrelated sections.
 priv fn profile_name_of(header: str) -> Option<str> {
-    let h = trim_ascii(header)
+    let h = header.trim()
     if !h.starts_with("[") || !h.ends_with("]") { return .None }
-    let inner = trim_ascii(h[1..h.len() - 1])
+    let inner = h[1..h.len() - 1].trim()
     if inner == "default" { return .Some("default") }
     if inner.starts_with("profile ") {
-        let name = trim_ascii(inner["profile ".len()..])
+        let name = inner["profile ".len()..].trim()
         if name.is_empty() { return .None }
         return .Some(name)
     }
@@ -43,9 +39,9 @@ priv fn profile_name_of(header: str) -> Option<str> {
 
 /// Credentials-file sections are bare `[name]` (and `[default]`), not `[profile name]`.
 priv fn credentials_name_of(header: str) -> Option<str> {
-    let h = trim_ascii(header)
+    let h = header.trim()
     if !h.starts_with("[") || !h.ends_with("]") { return .None }
-    let inner = trim_ascii(h[1..h.len() - 1])
+    let inner = h[1..h.len() - 1].trim()
     if inner.is_empty() { return .None }
     if inner.starts_with("profile ") { return .None }
     if std.text.contains(inner, " ") { return .None }
@@ -57,8 +53,8 @@ priv fn parse_pair(line: str) -> Option<(str, str)> {
         .Ok(v) => v,
         .Err(_) => return .None,
     }
-    let key = trim_ascii(line[0..at])
-    let value = trim_ascii(line[at + 1..])
+    let key = line[0..at].trim()
+    let value = line[at + 1..].trim()
     if key.is_empty() { return .None }
     .Some((key, value))
 }
@@ -85,7 +81,7 @@ priv fn parse_sections(text: str, credentials_file: bool) -> Vec<AwsProfile> {
     let pairs: Map<str, str> = Map.new()
 
     for raw in text.lines() {
-        let line = trim_ascii(raw)
+        let line = raw.trim()
         if line.is_empty() || line.starts_with("#") || line.starts_with(";") { continue }
         if line.starts_with("[") {
             if current is .Some(name) {
@@ -135,9 +131,8 @@ priv fn merge_profiles(config: Vec<AwsProfile>, credentials: Vec<AwsProfile>) ->
     out
 }
 
-/// Resolves the shared config path: `AWS_CONFIG_FILE`, else `$HOME/.aws/config`.
-pub fn config_path() -> str needs { std.sys.Env } fails { aws.Error } {
-    match std.sys.Env.var_non_empty("AWS_CONFIG_FILE") {
+priv fn shared_path(env_name: str, file_name: str) -> str needs { std.sys.Env } fails { aws.Error } {
+    match std.sys.Env.var_non_empty(env_name) {
         .Some(p) => return p,
         .None => {},
     }
@@ -146,32 +141,24 @@ pub fn config_path() -> str needs { std.sys.Env } fails { aws.Error } {
         fail aws.Error {
             kind: .Config,
             code: "NoHome",
-            message: "HOME is not set and AWS_CONFIG_FILE is empty",
+            message: "HOME is not set and ${env_name} is empty",
         }
     }
-    "${home}/.aws/config"
+    "${home}/.aws/${file_name}"
+}
+
+/// Resolves the shared config path: `AWS_CONFIG_FILE`, else `$HOME/.aws/config`.
+pub fn config_path() -> str needs { std.sys.Env } fails { aws.Error } {
+    shared_path("AWS_CONFIG_FILE", "config")?
 }
 
 /// Resolves the shared credentials path: `AWS_SHARED_CREDENTIALS_FILE`, else `$HOME/.aws/credentials`.
 pub fn credentials_path() -> str needs { std.sys.Env } fails { aws.Error } {
-    match std.sys.Env.var_non_empty("AWS_SHARED_CREDENTIALS_FILE") {
-        .Some(p) => return p,
-        .None => {},
-    }
-    let home = std.sys.Env.var_non_empty("HOME") ?? ""
-    if home.is_empty() {
-        fail aws.Error {
-            kind: .Config,
-            code: "NoHome",
-            message: "HOME is not set and AWS_SHARED_CREDENTIALS_FILE is empty",
-        }
-    }
-    "${home}/.aws/credentials"
+    shared_path("AWS_SHARED_CREDENTIALS_FILE", "credentials")?
 }
 
 priv fn read_optional(path: str) -> str needs { std.sys.Fs } {
     try { std.sys.Fs.read_text(path)? } catch {
-        std.sys.IoError { .. } => return "",
         _ => return "",
     }
 }
@@ -205,10 +192,3 @@ pub fn known_regions() -> Vec<AwsRegion> {
     out
 }
 
-pub fn profiles_json(profiles: Vec<AwsProfile>) -> str {
-    std.json.encode(profiles)
-}
-
-pub fn regions_json(regions: Vec<AwsRegion>) -> str {
-    std.json.encode(regions)
-}

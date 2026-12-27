@@ -128,14 +128,10 @@ pub fn metrics_to_json(metrics: Vec<aws.cloudwatch.Metric>) -> ListMetricsJsonRe
     ListMetricsJsonResponse { metrics: out }
 }
 
-priv fn format_ts(t: std.time.Timestamp) -> str {
-    std.time.format_rfc3339(t)
-}
-
 pub fn result_to_json(r: aws.cloudwatch.MetricDataResult) -> JsonSeries {
     let timestamps: Vec<str> = []
     for t in r.timestamps.clone() ?? [] {
-        timestamps.push(format_ts(t))
+        timestamps.push(std.time.format_rfc3339(t))
     }
     let status: Option<str> = match r.status_code {
         .Some(code) => .Some(code.value.clone()),
@@ -189,26 +185,40 @@ priv fn selected_from_json(m: JsonSelectedMetric) -> sphygmomanometer.query.Sele
     }
 }
 
-/// Builds a CloudWatch GetMetricData request from the FFI JSON shape.
+priv fn bad_config(code: str, message: str) -> aws.Error {
+    aws.Error { kind: .Config, code: code.clone(), message: message.clone() }
+}
+
 pub fn build_request_from_json(
     req: GetMetricDataJsonRequest,
     now: std.time.Timestamp,
 ) -> aws.cloudwatch.GetMetricDataInput fails { aws.Error } {
-    let stat = sphygmomanometer.query.Statistic.parse(req.statistic) ?? .Average
-    let period = sphygmomanometer.query.PeriodChoice.parse(req.period) ?? .Auto
+    let stat = match sphygmomanometer.query.Statistic.parse(req.statistic) {
+        .Some(value) => value,
+        .None => fail bad_config("BadStatistic", "unknown statistic `${req.statistic}`"),
+    }
+    let period = match sphygmomanometer.query.PeriodChoice.parse(req.period) {
+        .Some(value) => value,
+        .None => fail bad_config("BadPeriod", "unknown period `${req.period}`"),
+    }
     let window = match req.preset {
         .Some(p) => {
-            let preset = sphygmomanometer.query.TimePreset.parse(p) ?? .Hours1
+            let preset = match sphygmomanometer.query.TimePreset.parse(p) {
+                .Some(value) => value,
+                .None => fail bad_config("BadPreset", "unknown preset `${p}`"),
+            }
+            if preset is .Custom {
+                fail bad_config("BadPreset", "custom windows need startTime and endTime")
+            }
             sphygmomanometer.query.window_for_preset(preset, now)
         },
         .None => {
             let start_text = req.start_time ?? ""
             let end_text = req.end_time ?? ""
             if start_text.is_empty() || end_text.is_empty() {
-                sphygmomanometer.query.window_for_preset(.Hours1, now)
-            } else {
-                (parse_rfc3339_ts(start_text)?, parse_rfc3339_ts(end_text)?)
+                fail bad_config("BadTimestamp", "startTime and endTime are required when preset is omitted")
             }
+            (parse_rfc3339_ts(start_text)?, parse_rfc3339_ts(end_text)?)
         },
     }
     let selected: Vec<sphygmomanometer.query.SelectedMetric> = []
@@ -218,7 +228,6 @@ pub fn build_request_from_json(
     sphygmomanometer.query.build_get_metric_data(selected, stat, period, window.0, window.1)?
 }
 
-/// Lists metrics (all pages). Search stays in the Swift catalog.
 pub fn list_metrics_json(
     req: ListMetricsJsonRequest,
 ) -> ListMetricsJsonResponse needs { aws.cloudwatch.CloudWatch } fails { aws.Error } {

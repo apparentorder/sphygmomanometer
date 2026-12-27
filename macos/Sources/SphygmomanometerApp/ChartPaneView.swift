@@ -92,8 +92,4 @@ struct ChartPaneView: View {
             }
     }
 
-    static func formatY(_ value: Double, unit: String? = nil, byteScale: Double = 1) -> String {
-        MetricValueFormat.string(value, unit: unit, byteScale: byteScale)
-    }
-
 }

@@ -1,49 +1,5 @@
 namespace sphygmomanometer.api
 
-priv shareable service Sent {
-    fn requests() -> Vec<aws.Request>
-}
-
-priv struct Script {
-    answers: Vec<Result<aws.HttpResponse, aws.Error>>
-    requests: Vec<aws.Request>
-}
-
-priv fn new_script(answers: Vec<Result<aws.HttpResponse, aws.Error>>) -> std.sync.Mutex<Script> {
-    std.sync.Mutex.new(Script { answers: answers.clone(), requests: [] })
-}
-
-priv fn next_answer(mut script: Script, req: aws.Request) -> Result<aws.HttpResponse, aws.Error> {
-    let at = script.requests.len()
-    script.requests.push(req.clone())
-    let last = script.answers.len() - 1
-    script.answers[if at < last { at } else { last }].clone()
-}
-
-priv layer Scripted(answers: Vec<Result<aws.HttpResponse, aws.Error>>): aws.Call, Sent {
-    let script: std.sync.Mutex<Script> = new_script(answers)
-
-    fn send(req: aws.Request) -> aws.HttpResponse fails { aws.Error } {
-        let answer = script.with { mut s => next_answer(mut s, req) }
-        match answer {
-            .Ok(response) => response,
-            .Err(e) => fail e,
-        }
-    }
-
-    fn token() -> str fails { aws.Error } {
-        "token-1"
-    }
-
-    fn requests() -> Vec<aws.Request> {
-        script.with { mut s => s.requests.clone() }
-    }
-}
-
-priv fn ok(body: str) -> Result<aws.HttpResponse, aws.Error> {
-    .Ok(aws.HttpResponse { status: 200, body: std.bytes.of_str(body) })
-}
-
 priv const LIST_JSON: str = """
 {
   "Metrics": [
@@ -69,7 +25,7 @@ priv const GMD_JSON: str = """
 
 test "list_metrics_json returns every listed metric" {
     provide {
-        Scripted([ok(LIST_JSON)]),
+        sphygmomanometer.scripted.Scripted([sphygmomanometer.scripted.ok(LIST_JSON)]),
         aws.cloudwatch.CloudWatch.Live,
     } {
         let out = list_metrics_json(ListMetricsJsonRequest {})?
@@ -81,7 +37,7 @@ test "list_metrics_json returns every listed metric" {
 
 test "get_metric_data_json builds request from preset and returns series JSON shape" {
     provide {
-        Scripted([ok(GMD_JSON)]),
+        sphygmomanometer.scripted.Scripted([sphygmomanometer.scripted.ok(GMD_JSON)]),
         aws.cloudwatch.CloudWatch.Live,
     } {
         let now = aws.from_epoch_seconds(1_704_070_800)
@@ -102,7 +58,7 @@ test "get_metric_data_json builds request from preset and returns series JSON sh
         assert out.series[0].values.len() == 1
         assert out.series[0].timestamps.len() == 1
 
-        let body = std.text.from_utf8_lossy(Sent.requests()[0].body)
+        let body = std.text.from_utf8_lossy(sphygmomanometer.scripted.Sent.requests()[0].body)
         assert body.contains("\"Id\":\"m1\"")
         assert body.contains("\"Period\":300")
     }
@@ -160,6 +116,32 @@ test "build_request_from_json keeps each metric statistic" {
         .Some(ms) => assert ms.stat == .Some("Average"),
         .None => assert false,
     }
+}
+
+test "build_request_from_json rejects unknown statistic period and preset" {
+    let bad_stat = try build_request_from_json(GetMetricDataJsonRequest {
+        metrics: [JsonSelectedMetric { id: "m1", r#namespace: "AWS/EC2", metric_name: "CPUUtilization" }],
+        statistic: "p95",
+        period: "60",
+        preset: .Some("1h"),
+    }, aws.from_epoch_seconds(0))
+    assert bad_stat is .Err(e) && e.code == "BadStatistic"
+
+    let bad_period = try build_request_from_json(GetMetricDataJsonRequest {
+        metrics: [JsonSelectedMetric { id: "m1", r#namespace: "AWS/EC2", metric_name: "CPUUtilization" }],
+        statistic: "Average",
+        period: "2h",
+        preset: .Some("1h"),
+    }, aws.from_epoch_seconds(0))
+    assert bad_period is .Err(e) && e.code == "BadPeriod"
+
+    let bad_preset = try build_request_from_json(GetMetricDataJsonRequest {
+        metrics: [JsonSelectedMetric { id: "m1", r#namespace: "AWS/EC2", metric_name: "CPUUtilization" }],
+        statistic: "Average",
+        period: "60",
+        preset: .Some("2h"),
+    }, aws.from_epoch_seconds(0))
+    assert bad_preset is .Err(e) && e.code == "BadPreset"
 }
 
 test "ApiError.from_aws preserves code and kind" {

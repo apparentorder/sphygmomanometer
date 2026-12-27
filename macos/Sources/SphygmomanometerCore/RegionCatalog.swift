@@ -49,8 +49,4 @@ public enum RegionCatalog {
         case .usGov: "us-gov-west-1"
         }
     }
-
-    public static func cloudFrontRegion(for regionID: String?) -> String {
-        cloudFrontRegion(for: regionID.flatMap({ region(id: $0)?.partition }) ?? .commercial)
-    }
 }

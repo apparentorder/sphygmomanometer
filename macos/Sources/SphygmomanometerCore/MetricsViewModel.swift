@@ -54,8 +54,6 @@ public final class MetricsViewModel {
     public var selections: [MetricSelection] = []
     public var period: Period = .auto
     public var timeRange: TimeRange = .last1d
-    public var customStart: Date
-    public var customEnd: Date
     public var series: [MetricSeries] = []
     public var catalogState: MetricsLoadState = .idle
     public var chartState: MetricsLoadState = .idle
@@ -92,8 +90,6 @@ public final class MetricsViewModel {
         self.client = client
         self.clock = clock
         self.session = session
-        self.customEnd = clock.now
-        self.customStart = clock.now.addingTimeInterval(-24 * 60 * 60)
     }
 
     private func rebuildSearchIndex() {
@@ -140,27 +136,11 @@ public final class MetricsViewModel {
         GetMetricDataPricing.summary(metricRequests: sessionMetricRequests)
     }
 
-    public var namespaces: [String] {
-        Array(Set(filteredMetrics.map(\.namespace))).sorted()
-    }
-
     public var filteredMetrics: [MetricDescriptor] {
         let terms = MetricDescriptor.searchTerms(searchText)
         guard !terms.isEmpty else { return metrics }
         return zip(metrics, searchHaystacks).compactMap { metric, haystack in
             terms.allSatisfy { haystack.contains($0) } ? metric : nil
-        }
-    }
-
-    public func metrics(in namespace: String) -> [MetricDescriptor] {
-        filteredMetrics.filter { $0.namespace == namespace }
-    }
-
-    public func metricGroups(in namespace: String) -> [MetricCatalogGroup] {
-        let grouped = Dictionary(grouping: metrics(in: namespace), by: \.name)
-        return grouped.keys.sorted().map { name in
-            let series = (grouped[name] ?? []).sorted { $0.dimensionSummary < $1.dimensionSummary }
-            return MetricCatalogGroup(namespace: namespace, metricName: name, metrics: series)
         }
     }
 
@@ -257,6 +237,7 @@ public final class MetricsViewModel {
 
     public func clearFocusedDashboardPanel() {
         focusedDashboardPanelID = nil
+        visibleDashboardPanelIDs = Set(dashboardPanels.map(\.id))
     }
 
     public func setPanelVisible(_ id: String, visible: Bool) {
@@ -328,10 +309,6 @@ public final class MetricsViewModel {
         }
     }
 
-    public func removeMetric(_ metric: MetricDescriptor) {
-        selections.removeAll { $0.id == metric.id }
-    }
-
     public func setStatistic(_ statistic: Statistic, for id: String) {
         guard let index = selections.firstIndex(where: { $0.id == id }) else { return }
         selections[index].statistic = statistic
@@ -350,18 +327,12 @@ public final class MetricsViewModel {
         selections.first { $0.id == id }
     }
 
-    public func applyCustomRange() {
-        timeRange = .custom(start: customStart, end: customEnd)
-    }
-
     /// Sets an absolute window from a chart drag. Spans shorter than one minute are ignored.
     @discardableResult
     public func zoom(from start: Date, to end: Date) -> Bool {
         let lo = min(start, end)
         let hi = max(start, end)
         guard hi.timeIntervalSince(lo) >= 60 else { return false }
-        customStart = lo
-        customEnd = hi
         timeRange = .custom(start: lo, end: hi)
         return true
     }
@@ -394,9 +365,15 @@ public final class MetricsViewModel {
         do {
             let query = makeQuery()
             recordMetricRequests(query.queries.count)
-            let response = try await client.getMetricData(query: query)
+            var rows: [MetricSeries] = []
+            for chunk in query.queries.chunked(into: 500) {
+                var part = query
+                part.queries = chunk
+                let response = try await client.getMetricData(query: part)
+                rows.append(contentsOf: response.series)
+            }
             series = SeriesPresentation.present(
-                MetricUnits.applying(response.series, queries: query.queries),
+                MetricUnits.applying(rows, queries: query.queries),
                 queries: query.queries,
                 selections: selections
             )
@@ -497,9 +474,8 @@ public final class MetricsViewModel {
 
             var flat: [(panelID: String, query: DashboardPanelQuery, region: String?)] = []
             for item in pending {
-                let region = metricsRegion(for: item.panel)
                 for query in item.planned {
-                    flat.append((item.panel.id, query, region))
+                    flat.append((item.panel.id, query, queryRegion(for: item.panel, query: query)))
                 }
             }
             var seriesByPanel: [String: [MetricSeries]] = [:]
@@ -594,14 +570,20 @@ public final class MetricsViewModel {
             catalog = metrics
         }
         return DashboardCatalog.metrics(for: panel, in: catalog).map {
-            DashboardPanelQuery(metric: $0, statistic: panel.statistic.cloudWatchName)
+            DashboardPanelQuery(metric: $0, statistic: panel.statistic.cloudWatchName, region: panel.region)
         }
     }
 
     /// CloudFront metrics are stored in the partition's primary region.
     private func metricsRegion(for panel: DashboardPanel) -> String? {
+        if let region = panel.region, !region.isEmpty { return region }
         guard panel.namespace == "AWS/CloudFront" else { return nil }
         return RegionCatalog.cloudFrontRegion(for: selectedRegion?.partition ?? .commercial)
+    }
+
+    private func queryRegion(for panel: DashboardPanel, query: DashboardPanelQuery) -> String? {
+        if let region = query.region, !region.isEmpty { return region }
+        return metricsRegion(for: panel)
     }
 
     private func metricRequest(for queries: [DashboardPanelQuery]) -> MetricDataQueryRequest {
@@ -637,12 +619,13 @@ public final class MetricsViewModel {
     ) -> [MetricSeries] {
         series.map { item in
             guard let index = queries.firstIndex(where: { $0.id == item.id }),
-                  index < planned.count,
-                  let label = planned[index].label,
-                  !label.isEmpty
+                  index < planned.count
             else { return item }
             var copy = item
-            copy.label = label
+            copy.axis = planned[index].axis
+            if let label = planned[index].label, !label.isEmpty {
+                copy.label = label
+            }
             return copy
         }
     }

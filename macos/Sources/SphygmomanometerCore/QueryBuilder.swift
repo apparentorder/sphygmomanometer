@@ -2,13 +2,13 @@ import Foundation
 
 public enum QueryBuilder {
     public static func bounds(for range: TimeRange, now: Date) -> (start: Date, end: Date) {
-        if let duration = range.duration {
+        switch range {
+        case .custom(let start, let end):
+            return (min(start, end), max(start, end))
+        case .last1h, .last3h, .last6h, .last12h, .last1d, .last3d, .last1w, .last4w, .last3mo, .last6mo:
+            let duration = range.duration ?? 3600
             return (now.addingTimeInterval(-duration), now)
         }
-        if case .custom(let start, let end) = range {
-            return (min(start, end), max(start, end))
-        }
-        return (now.addingTimeInterval(-60 * 60), now)
     }
 
     public static func resolvedPeriod(_ period: Period, range: TimeRange, now: Date) -> Int {
@@ -18,7 +18,6 @@ public enum QueryBuilder {
         return max(requested, minimumPeriod(for: duration))
     }
 
-    /// Period Auto resolves to for this range. The app chooses it; CloudWatch has no Auto period.
     public static func autoSelectedPeriod(range: TimeRange, now: Date) -> Period? {
         Period.matching(seconds: resolvedPeriod(.auto, range: range, now: now))
     }

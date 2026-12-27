@@ -5,7 +5,7 @@ final class CloudWatchDashboardParserTests: XCTestCase {
     func testParsesMetricTextAndExpressionPanels() throws {
         let body = """
         {"widgets":[
-          {"type":"metric","x":12,"y":0,"properties":{"title":"Later","metrics":[["AWS/EC2","CPUUtilization","InstanceId","i-b"]]}},
+          {"type":"metric","x":12,"y":0,"properties":{"title":"Later","region":"eu-west-1","metrics":[["AWS/EC2","CPUUtilization","InstanceId","i-b",{"yAxis":"right"}]]}},
           {"type":"metric","x":0,"y":0,"properties":{"stat":"Sum","metrics":[
             ["AWS/EC2","CPUUtilization","InstanceId","i-a",{"stat":"Maximum"}],
             [".",".",".","i-b",{"label":"second"}],
@@ -27,8 +27,13 @@ final class CloudWatchDashboardParserTests: XCTestCase {
         XCTAssertEqual(cpu.statisticTitle, "Mixed")
         XCTAssertEqual(cpu.unsupportedNote, "Metric expressions on this panel are not plotted yet.")
 
+        XCTAssertEqual(dashboard.panels[1].region, "eu-west-1")
+        XCTAssertEqual(dashboard.panels[1].queries.first?.axis, .right)
         XCTAssertEqual(dashboard.panels[2].bodyText, "Clinic ward overview")
         XCTAssertEqual(dashboard.panels[3].unsupportedNote, "alarm widgets are not plotted yet.")
+        XCTAssertEqual(Statistic.matching(cloudWatchName: "Sum"), .sum)
+        XCTAssertEqual(Statistic.matching(cloudWatchName: "Average"), .average)
+        XCTAssertNil(Statistic.matching(cloudWatchName: "rate"))
     }
 }
 

@@ -1,0 +1,64 @@
+/// Scripted CloudWatch HTTP answers for unit tests.
+namespace sphygmomanometer.scripted
+
+pub shareable service Sent {
+    fn requests() -> Vec<aws.Request>
+}
+
+priv struct Script {
+    answers: Vec<Result<aws.HttpResponse, aws.Error>>
+    requests: Vec<aws.Request>
+}
+
+priv fn new_script(answers: Vec<Result<aws.HttpResponse, aws.Error>>) -> std.sync.Mutex<Script> {
+    std.sync.Mutex.new(Script { answers: answers.clone(), requests: [] })
+}
+
+priv fn next_answer(mut script: Script, req: aws.Request) -> Result<aws.HttpResponse, aws.Error> {
+    let at = script.requests.len()
+    script.requests.push(req.clone())
+    let last = script.answers.len() - 1
+    script.answers[if at < last { at } else { last }].clone()
+}
+
+pub layer Scripted(answers: Vec<Result<aws.HttpResponse, aws.Error>>): aws.Call, Sent {
+    let script: std.sync.Mutex<Script> = new_script(answers)
+
+    fn send(req: aws.Request) -> aws.HttpResponse fails { aws.Error } {
+        let answer = script.with { mut s => next_answer(mut s, req) }
+        match answer {
+            .Ok(response) => response,
+            .Err(e) => fail e,
+        }
+    }
+
+    fn token() -> str fails { aws.Error } {
+        "token-1"
+    }
+
+    fn requests() -> Vec<aws.Request> {
+        script.with { mut s => s.requests.clone() }
+    }
+}
+
+pub fn ok(body: str) -> Result<aws.HttpResponse, aws.Error> {
+    .Ok(aws.HttpResponse { status: 200, body: std.bytes.of_str(body) })
+}
+
+pub fn refused(status: u16, code: str) -> Result<aws.HttpResponse, aws.Error> {
+    .Err(aws.Error {
+        kind: .Service,
+        code: code.clone(),
+        message: "refused by the test",
+        status,
+        request_id: "req-1",
+        retryable: status == 429 || status >= 500,
+    })
+}
+
+pub fn header_value(req: aws.Request, name: str) -> str {
+    for h in req.headers {
+        if h.name == name { return h.value.clone() }
+    }
+    ""
+}

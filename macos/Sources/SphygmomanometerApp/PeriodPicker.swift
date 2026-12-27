@@ -24,32 +24,15 @@ struct PeriodPicker: View {
     private func periodButton(_ period: Period) -> some View {
         let selected = model.period == period
         let autoMarked = model.period == .auto && period == autoPeriod
-        let chip = Text(period.title)
-            .font(InstrumentTheme.caption)
-            .foregroundStyle(selected ? InstrumentTheme.slate : InstrumentTheme.ink)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 4)
-            .background(selected ? InstrumentTheme.accent : InstrumentTheme.slate)
-            .overlay {
-                RoundedRectangle(cornerRadius: 4)
-                    .stroke(autoMarked ? InstrumentTheme.accent : Color.clear, lineWidth: 1.5)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 4))
-            .contentShape(Rectangle())
-
-        return Group {
-            if snapshotLayout {
-                chip
-            } else {
-                Button {
-                    guard model.period != period else { return }
-                    model.period = period
-                    onSelect()
-                } label: {
-                    chip
-                }
-                .buttonStyle(.plain)
-            }
+        return QueryChip(
+            title: period.title,
+            selected: selected,
+            outlined: autoMarked,
+            snapshotLayout: snapshotLayout
+        ) {
+            guard model.period != period else { return }
+            model.period = period
+            onSelect()
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityLabel(autoMarked ? "Period \(period.title), chosen by Auto" : "Period \(period.title)")

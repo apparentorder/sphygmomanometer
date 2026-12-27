@@ -30,28 +30,14 @@ struct TimeRangePicker: View {
 
     private func rangeButton(_ range: TimeRange) -> some View {
         let selected = model.timeRange == range
-        let chip = Text(range.presetTitle)
-            .font(InstrumentTheme.caption)
-            .foregroundStyle(selected ? InstrumentTheme.slate : InstrumentTheme.ink)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 4)
-            .background(selected ? InstrumentTheme.accent : InstrumentTheme.slate)
-            .clipShape(RoundedRectangle(cornerRadius: 4))
-            .contentShape(Rectangle())
-
-        return Group {
-            if snapshotLayout {
-                chip
-            } else {
-                Button {
-                    guard model.timeRange != range else { return }
-                    model.timeRange = range
-                    onSelect()
-                } label: {
-                    chip
-                }
-                .buttonStyle(.plain)
-            }
+        return QueryChip(
+            title: range.presetTitle,
+            selected: selected,
+            snapshotLayout: snapshotLayout
+        ) {
+            guard model.timeRange != range else { return }
+            model.timeRange = range
+            onSelect()
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityLabel("Range \(range.presetTitle)")
