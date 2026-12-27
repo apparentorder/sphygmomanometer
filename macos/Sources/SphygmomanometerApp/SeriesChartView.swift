@@ -72,7 +72,11 @@ struct SeriesChartView: View {
 
     nonisolated static func byteScale(in series: [MetricSeries], unit: String?) -> Double {
         guard unit == "Bytes" || unit == "Bytes/Second" else { return 1 }
-        return MetricValueFormat.byteScale(for: series.flatMap { $0.datapoints.map(\.value) })
+        return MetricValueFormat.byteScale(for: series.flatMap { item in
+            item.datapoints.map(\.value)
+                + (item.bandMinimum ?? []).map(\.value)
+                + (item.bandMaximum ?? []).map(\.value)
+        })
     }
 
     nonisolated static func lineOpacity(seriesID: String, highlightedID: String?) -> Double {
@@ -110,6 +114,13 @@ private extension View {
     }
 }
 
+private struct EnvelopePoint: Identifiable {
+    var timestamp: Date
+    var minimum: Double
+    var maximum: Double
+    var id: Date { timestamp }
+}
+
 /// Line marks stay in their own view so pointer movement does not rebuild them.
 private struct ChartLines: View, Equatable {
     let series: [MetricSeries]
@@ -126,31 +137,7 @@ private struct ChartLines: View, Equatable {
         let rightBytes = SeriesChartView.byteScale(in: rightSeries, unit: rightUnit)
         Chart {
             ForEach(orderedSeries, id: \.element.id) { index, item in
-                let segments = ChartGaps.segments(item.datapoints, period: period)
-                let color = InstrumentTheme.seriesColor(index)
-                    .opacity(SeriesChartView.lineOpacity(seriesID: item.id, highlightedID: highlightedID))
-                let width = SeriesChartView.lineWidth(seriesID: item.id, highlightedID: highlightedID)
-                ForEach(Array(segments.enumerated()), id: \.offset) { segmentIndex, points in
-                    if points.count == 1, let point = points.first {
-                        PointMark(
-                            x: .value("Time", point.timestamp),
-                            y: .value("Value", scale.plot(point.value, axis: item.axis))
-                        )
-                        .foregroundStyle(color)
-                        .symbolSize(highlightedID == item.id ? 42 : 28)
-                    } else {
-                        ForEach(points) { point in
-                            LineMark(
-                                x: .value("Time", point.timestamp),
-                                y: .value("Value", scale.plot(point.value, axis: item.axis)),
-                                series: .value("Series", "\(item.id)#\(segmentIndex)")
-                            )
-                            .foregroundStyle(color)
-                            .interpolationMethod(.monotone)
-                            .lineStyle(StrokeStyle(lineWidth: width))
-                        }
-                    }
-                }
+                seriesMarks(item, index: index, scale: scale)
             }
         }
         .chartLegend(.hidden)
@@ -200,6 +187,78 @@ private struct ChartLines: View, Equatable {
                     }
                 }
             }
+        }
+    }
+
+    @ChartContentBuilder
+    private func seriesMarks(_ item: MetricSeries, index: Int, scale: ChartAxisScale) -> some ChartContent {
+        let segments = ChartGaps.segments(item.datapoints, period: period)
+        let color = InstrumentTheme.seriesColor(index)
+            .opacity(SeriesChartView.lineOpacity(seriesID: item.id, highlightedID: highlightedID))
+        let width = SeriesChartView.lineWidth(seriesID: item.id, highlightedID: highlightedID)
+        envelopeMarks(item, segments: segments, scale: scale, color: color)
+        lineMarks(item, segments: segments, scale: scale, color: color, width: width)
+    }
+
+    @ChartContentBuilder
+    private func envelopeMarks(
+        _ item: MetricSeries,
+        segments: [[Datapoint]],
+        scale: ChartAxisScale,
+        color: Color
+    ) -> some ChartContent {
+        if item.bandMinimum != nil, item.bandMaximum != nil {
+            ForEach(Array(segments.enumerated()), id: \.offset) { segmentIndex, points in
+                ForEach(envelopeBands(item, in: points)) { point in
+                    AreaMark(
+                        x: .value("Time", point.timestamp),
+                        yStart: .value("Minimum", scale.plot(point.minimum, axis: item.axis)),
+                        yEnd: .value("Maximum", scale.plot(point.maximum, axis: item.axis)),
+                        series: .value("Series", "\(item.id)#band#\(segmentIndex)")
+                    )
+                    .foregroundStyle(color.opacity(0.18))
+                }
+            }
+        }
+    }
+
+    @ChartContentBuilder
+    private func lineMarks(
+        _ item: MetricSeries,
+        segments: [[Datapoint]],
+        scale: ChartAxisScale,
+        color: Color,
+        width: CGFloat
+    ) -> some ChartContent {
+        ForEach(Array(segments.enumerated()), id: \.offset) { segmentIndex, points in
+            if points.count == 1, let point = points.first {
+                PointMark(
+                    x: .value("Time", point.timestamp),
+                    y: .value("Value", scale.plot(point.value, axis: item.axis))
+                )
+                .foregroundStyle(color)
+                .symbolSize(highlightedID == item.id ? 42 : 28)
+            } else {
+                ForEach(points) { point in
+                    LineMark(
+                        x: .value("Time", point.timestamp),
+                        y: .value("Value", scale.plot(point.value, axis: item.axis)),
+                        series: .value("Series", "\(item.id)#\(segmentIndex)")
+                    )
+                    .foregroundStyle(color)
+                    .interpolationMethod(.monotone)
+                    .lineStyle(StrokeStyle(lineWidth: width))
+                }
+            }
+        }
+    }
+
+    private func envelopeBands(_ item: MetricSeries, in points: [Datapoint]) -> [EnvelopePoint] {
+        let mins = Dictionary((item.bandMinimum ?? []).map { ($0.timestamp, $0.value) }, uniquingKeysWith: { first, _ in first })
+        let maxes = Dictionary((item.bandMaximum ?? []).map { ($0.timestamp, $0.value) }, uniquingKeysWith: { first, _ in first })
+        return points.compactMap { point in
+            guard let low = mins[point.timestamp], let high = maxes[point.timestamp] else { return nil }
+            return EnvelopePoint(timestamp: point.timestamp, minimum: low, maximum: high)
         }
     }
 

@@ -128,8 +128,8 @@ pub fn metrics_to_json(metrics: Vec<aws.cloudwatch.Metric>) -> ListMetricsJsonRe
     ListMetricsJsonResponse { metrics: out }
 }
 
-priv fn format_ts(t: aws.Timestamp) -> str {
-    std.time.format_rfc3339(aws.Timestamp.to_time(t))
+priv fn format_ts(t: std.time.Timestamp) -> str {
+    std.time.format_rfc3339(t)
 }
 
 pub fn result_to_json(r: aws.cloudwatch.MetricDataResult) -> JsonSeries {
@@ -160,7 +160,7 @@ pub fn get_metric_data_to_json(
     GetMetricDataJsonResponse { series: series }
 }
 
-priv fn parse_rfc3339_ts(text: str) -> aws.Timestamp fails { aws.Error } {
+priv fn parse_rfc3339_ts(text: str) -> std.time.Timestamp fails { aws.Error } {
     let t = try { std.time.parse_rfc3339(text)? } catch {
         std.Malformed { .. } => fail aws.Error {
             kind: .Config,
@@ -168,7 +168,7 @@ priv fn parse_rfc3339_ts(text: str) -> aws.Timestamp fails { aws.Error } {
             message: "expected RFC 3339 timestamp, got `${text}`",
         },
     }
-    aws.Timestamp.from_time(t)
+    t
 }
 
 priv fn selected_from_json(m: JsonSelectedMetric) -> sphygmomanometer.query.SelectedMetric {
@@ -192,7 +192,7 @@ priv fn selected_from_json(m: JsonSelectedMetric) -> sphygmomanometer.query.Sele
 /// Builds a CloudWatch GetMetricData request from the FFI JSON shape.
 pub fn build_request_from_json(
     req: GetMetricDataJsonRequest,
-    now: aws.Timestamp,
+    now: std.time.Timestamp,
 ) -> aws.cloudwatch.GetMetricDataInput fails { aws.Error } {
     let stat = sphygmomanometer.query.Statistic.parse(req.statistic) ?? .Average
     let period = sphygmomanometer.query.PeriodChoice.parse(req.period) ?? .Auto
@@ -291,7 +291,7 @@ pub fn get_dashboard_json(req: GetDashboardJsonRequest) -> GetDashboardJsonRespo
 
 pub fn get_metric_data_json(
     req: GetMetricDataJsonRequest,
-    now: aws.Timestamp,
+    now: std.time.Timestamp,
 ) -> GetMetricDataJsonResponse needs { aws.cloudwatch.CloudWatch } fails { aws.Error } {
     let built = build_request_from_json(req, now)?
     let resp = sphygmomanometer.cloudwatch.get_metric_data_all(built)?

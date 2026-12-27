@@ -5,6 +5,10 @@ namespace aws
 /// The request must already carry its `host` header. A signer owns its credentials: the CRT
 /// layer in `aws.crt` resolves and uses them in C; `Signer.SigV4` asks `CredentialsProvider`.
 pub shareable service Signer {
+    /// `req` signed with Signature Version 4 for `signing_region` and `signing_name`: the
+    /// request with `x-amz-date`, the hash of its body, the session token where the
+    /// credentials have one, and `authorization`. The body is hashed unless `req.payload`
+    /// says what the signature says of it.
     fn sign(req: HttpRequest, signing_region: str, signing_name: str) -> HttpRequest fails { Error }
 
     /// The account of the credentials this signer signs with, where they say it
@@ -32,7 +36,7 @@ pub shareable service Signer {
     fn sign_v4a(req: HttpRequest, region_set: str, signing_name: str) -> HttpRequest fails { Error } {
         fail Error {
             kind: .Config,
-            code: "NoSigV4A",
+            code: aws.error.NO_SIGV4A,
             message: "this signer signs with Signature Version 4 and not with 4A, which this endpoint takes alone (${req.method} for ${signing_name} in the regions ${region_set}): the layers of `aws.crt` sign both",
         }
     }
@@ -47,12 +51,12 @@ pub shareable service Signer {
     fn sign_s3express(req: HttpRequest, signing_region: str, signing_name: str, session: Credentials) -> HttpRequest fails { Error } {
         fail Error {
             kind: .Config,
-            code: "NoSessionSigning",
+            code: aws.error.NO_SESSION_SIGNING,
             message: "this signer signs with its own credentials and not with those of an S3 Express session (${req.method} for ${signing_name} in ${signing_region}): `aws.Signer.SigV4` and the layers of `aws.crt` sign with both",
         }
     }
 
-    /// Signs one event of a request whose body is a stream of events
+    /// Support. Signs one event of a request whose body is a stream of events
     /// (`HttpRequest.payload` is `aws.STREAMING_EVENTS`), and returns the message that goes
     /// out: `message`, which is an encoded event-stream message or nothing at all, inside a
     /// message that carries the time and the signature. `prior` is the signature before this
@@ -67,7 +71,7 @@ pub shareable service Signer {
     fn sign_event(prior: str, message: Vec<u8>, signing_region: str, signing_name: str, key_id: str) -> EventSigned fails { Error } {
         fail Error {
             kind: .Config,
-            code: "NoEventSigning",
+            code: aws.error.NO_EVENT_SIGNING,
             message: "this signer signs requests and no events (${message.len()} bytes for ${signing_name} in ${signing_region}, after a signature of ${prior.len()} digits, key ${key_id}): `aws.Signer.SigV4` and the layers of `aws.crt` sign both",
         }
     }
@@ -81,7 +85,7 @@ pub shareable service Signer {
     fn presign(req: HttpRequest, signing_region: str, signing_name: str, expires_s: u64) -> Presigned fails { Error } {
         fail Error {
             kind: .Config,
-            code: "NoPresigning",
+            code: aws.error.NO_PRESIGNING,
             message: "this signer presigns nothing (${req.method} for ${signing_name} in ${signing_region}, ${expires_s} seconds): `aws.Signer.SigV4` and the layers of `aws.crt` do",
         }
     }
@@ -93,6 +97,8 @@ pub shareable service Signer {
 pub struct Presigned {
     /// `GET`, `PUT`: the URL is good for this method only.
     pub method: str
+    /// The URL to send the request to, with the signature in its query string. A secret for
+    /// as long as it is good.
     pub url: str
     /// The headers the signature covers besides `host`: the request is refused unless it is
     /// sent with each of them, as it is here. Empty for most requests, and then the URL is all
@@ -100,7 +106,7 @@ pub struct Presigned {
     pub headers: Vec<Header> = []
 }
 
-/// An event as it goes out, and what the next one is signed after.
+/// Support. An event as it goes out, and what the next one is signed after.
 pub struct EventSigned {
     /// The encoded message: the event inside, the time and the signature in its headers.
     pub bytes: Vec<u8>
@@ -156,6 +162,8 @@ priv fn has_control(text: str) -> bool {
     false
 }
 
+/// Support. This namespace is documented and usable, and the compatibility promise does not
+/// cover it: what it declares can change in a minor version.
 namespace aws.sigv4
 
 /// What a signature was computed from.
@@ -173,7 +181,7 @@ priv struct Pair {
 }
 
 priv fn bad(message: str) -> aws.Error {
-    aws.Error { kind: .Signing, code: "InvalidRequest", message: message.clone() }
+    aws.Error { kind: .Signing, code: aws.error.INVALID_REQUEST, message: message.clone() }
 }
 
 /// Headers that stay out of the signature: the ones a proxy may rewrite on the way, which
@@ -333,7 +341,7 @@ priv fn said_of_body(payload: str) -> str fails { aws.Error } {
         }
     }
     if !hex {
-        fail aws.Error { kind: .Signing, code: "SigningFailed", message: "what a signature says of a body is its SHA-256 in 64 lowercase hex digits, UNSIGNED-PAYLOAD, STREAMING-AWS4-HMAC-SHA256-EVENTS or STREAMING-UNSIGNED-PAYLOAD-TRAILER" }
+        fail aws.Error { kind: .Signing, code: aws.error.SIGNING_FAILED, message: "what a signature says of a body is its SHA-256 in 64 lowercase hex digits, UNSIGNED-PAYLOAD, STREAMING-AWS4-HMAC-SHA256-EVENTS or STREAMING-UNSIGNED-PAYLOAD-TRAILER" }
     }
     payload.clone()
 }
@@ -399,7 +407,7 @@ pub fn sign_s3express(req: aws.HttpRequest, session: aws.Credentials, signing_re
 /// refuses them: a session has an access key, a secret key and a token.
 priv fn session_checked(session: aws.Credentials) fails { aws.Error } {
     if session.access_key_id.is_empty() || session.secret_access_key.is_empty() || session.session_token.is_empty() {
-        fail aws.Error { kind: .Credentials, code: "NoCredentials", message: "a request to S3 Express is signed with the access key, the secret key and the token of a session" }
+        fail aws.Error { kind: .Credentials, code: aws.error.NO_CREDENTIALS, message: "a request to S3 Express is signed with the access key, the secret key and the token of a session" }
     }
 }
 
@@ -411,7 +419,7 @@ priv fn header_safe(creds: aws.Credentials) fails { aws.Error } {
     let member = if aws.has_control(creds.access_key_id) { "access_key_id" } else if aws.has_control(creds.session_token) { "session_token" } else { return }
     fail aws.Error {
         kind: .Credentials,
-        code: "InvalidCredentials",
+        code: aws.error.INVALID_CREDENTIALS,
         message: "`Credentials.${member}` holds a control character, a line break for one, and it is written into a header of the request as it is: nothing is signed with such credentials",
     }
 }
@@ -644,15 +652,29 @@ pub fn same_key(creds: aws.Credentials, key_id: str) fails { aws.Error } {
     if key_id.is_empty() || creds.access_key_id == key_id { return }
     fail aws.Error {
         kind: .Credentials,
-        code: "CredentialsChanged",
+        code: aws.error.CREDENTIALS_CHANGED,
         message: "the credentials changed since the request of this stream was signed (it was signed with the access key ${key_id}): its events cannot be signed with another key, so the call ends here and is begun again",
     }
 }
 
+/// How many bytes a signed event is longer than the message it carries: the frame of the
+/// message around it (12 bytes before, 4 after) and its two headers, `:date` (a timestamp, 15
+/// bytes) and `:chunk-signature` (32 bytes of signature, 52 in all). The message that goes
+/// out has the limit of every message, `aws.eventstream.MAX_MESSAGE`, so the event inside
+/// it may be this much shorter and no longer: `aws.Duplex.send` refuses a longer one before
+/// it is signed, with the words it has for any event that is too long.
+pub const SIGNED_EVENT_OVERHEAD: u64 = 83
+
 /// Signs one event as of `now`, using `creds`: what `Signer.sign_event` does. The signature is
 /// over the one before it (`prior`), the time, and `message`, with the key of the day of `now`.
+///
+/// A `message` that would make the signed event longer than a message may be
+/// (`SIGNED_EVENT_OVERHEAD`) is refused before anything is signed.
 pub fn sign_event(prior: str, message: [u8], creds: aws.Credentials, signing_region: str, signing_name: str, now: std.time.Timestamp) -> aws.EventSigned fails { aws.Error } {
     if prior.is_empty() { fail bad("an event is signed after the signature before it, and there is none: the request of the stream is signed first") }
+    if message.len() + SIGNED_EVENT_OVERHEAD > aws.eventstream.MAX_MESSAGE {
+        fail bad("the event is too large to send: ${aws.eventstream.over_long(message.len() + SIGNED_EVENT_OVERHEAD)}")
+    }
     if now.ns < 0 { fail bad("the clock says a time before 1970") }
     let amz_date = std.time.format_civil(std.time.utc(now), "%Y%m%dT%H%M%SZ")
     let date = amz_date[0..8].clone()
@@ -680,7 +702,7 @@ pub fn sign_event(prior: str, message: [u8], creds: aws.Credentials, signing_reg
         payload: message.to_vec(),
     }
     let bytes = try { aws.eventstream.encode(outer)? } catch {
-        aws.eventstream.TooLarge { .. } => fail bad("the event is larger than a message of an event stream may be"),
+        aws.eventstream.TooLarge { what } => fail bad("the event is too large to send: ${what}"),
     }
     aws.EventSigned { bytes, signature: std.enc.hex_str(signature) }
 }

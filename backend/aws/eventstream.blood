@@ -1,3 +1,6 @@
+/// Support. This namespace is documented and usable, and the compatibility promise does not
+/// cover it: what it declares can change in a minor version.
+///
 /// The framing of an event stream (`application/vnd.amazon.eventstream`): what a service
 /// sends when an operation answers with events instead of one document. A body is a run of
 /// messages, each with headers of its own, a payload and two checksums:
@@ -13,14 +16,18 @@
 /// those over, not these.
 namespace aws.eventstream
 
-/// The most a message may be on the wire, in bytes: 1 GiB, which is what the transport takes of
-/// a response that comes whole. A message that announces more is refused before a byte of it is
-/// kept.
+/// The most a message may be on the wire, in bytes: the most a service sends, which is 24 MiB
+/// of payload and 128 KiB of headers, with the 16 bytes of lengths and checksums around them.
+/// A message that announces more is refused before a byte of it is kept, and one that would
+/// be longer is not written.
 ///
-/// Services send far less: 24 MiB of payload and 128 KiB of headers at most. The format's
-/// specification asks clients not to hold them to that, so that the limit can move; this one is
-/// only what a decoder is ready to keep in memory of a single message.
-pub const MAX_MESSAGE: u64 = 1_073_741_824
+/// A decoder keeps a message whole in memory until its last byte is there, so this is what
+/// whoever answers a call can make a client set aside for one message. The CRT's own decoder
+/// (aws-c-event-stream, `AWS_EVENT_STREAM_MAX_MESSAGE_SIZE`) stops at 24 MiB for the whole
+/// message; the bound here is that and the room for the headers, so that a payload of the
+/// full 24 MiB is still read. The format itself has room for 4 GiB, and its specification
+/// says the service's limit may grow: when it does, this number is the one to raise.
+pub const MAX_MESSAGE: u64 = 25_296_912
 
 /// The most a text or a run of bytes in a header may be, in bytes, when one is written.
 pub const MAX_HEADER_VALUE: u64 = 32_767
@@ -233,6 +240,13 @@ pub struct TooLarge {
     pub what: str
 }
 
+/// What is wrong with a message of `total` bytes, which is more than `MAX_MESSAGE`: the
+/// `what` of the `TooLarge` that `encode` fails with, and what is said of an event whose
+/// signed form would be that long (`aws.sigv4.SIGNED_EVENT_OVERHEAD`).
+pub fn over_long(total: u64) -> str {
+    "the message is ${total} bytes, more than the ${MAX_MESSAGE} a message may have"
+}
+
 /// The bytes of `m` on the wire. The name of a header is 1 to 255 bytes, a text or a run of
 /// bytes in one at most `MAX_HEADER_VALUE`, and a UUID is 16 bytes.
 pub fn encode(m: Message) -> Vec<u8> fails { TooLarge } {
@@ -285,7 +299,7 @@ pub fn encode(m: Message) -> Vec<u8> fails { TooLarge } {
         }
     }
     let total = PRELUDE + headers.len() + m.payload.len() + TRAILER
-    if total > MAX_MESSAGE { fail TooLarge { what: "the message is ${total} bytes, more than the ${MAX_MESSAGE} a message may have" } }
+    if total > MAX_MESSAGE { fail TooLarge { what: over_long(total) } }
     let out: Vec<u8> = Vec.with_capacity<u8>(total)
     put_be(mut out, total, 4)
     put_be(mut out, headers.len(), 4)
@@ -378,14 +392,14 @@ pub fn Decoder.next(mut d: Decoder) -> Option<Message> fails { Bad } {
 
 /// What a response that is no sound event stream fails with.
 priv fn malformed(message: str) -> aws.Error {
-    aws.Error { kind: .Serialization, code: "MalformedEvent", message: message.clone() }
+    aws.Error { kind: .Serialization, code: aws.error.MALFORMED_EVENT, message: message.clone() }
 }
 
 /// The messages of the body of a response, read as they arrive: what `aws.Events` reads its
 /// events from, and a way to the messages themselves for an answer no generated client reads.
 ///
 /// ```blood
-/// let messages = aws.eventstream.Reader.of(aws.Body.of(move resp))
+/// let messages = aws.eventstream.Reader.new(aws.Body.new(move resp))
 /// defer messages.close()
 /// loop {
 ///     let .Some(message) = messages.next()? else { break }
@@ -400,7 +414,7 @@ pub linear struct Reader {
 }
 
 /// The messages of `body`. Closing the reader closes the body.
-pub fn Reader.of(move body: aws.Body) -> Reader {
+pub fn Reader.new(move body: aws.Body) -> Reader {
     Reader { body, decoder: Decoder.new() }
 }
 

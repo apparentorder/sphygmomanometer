@@ -8,7 +8,7 @@
 /// REST derivers do the same for a member marked `@aws.Http(float: true)`.
 namespace aws
 
-/// A float, or an optional, a list or a map of them, as it travels in JSON.
+/// Support. A float, or an optional, a list or a map of them, as it travels in JSON.
 pub trait JsonFloat {
     /// `x` as JSON text.
     fn to_float_json(x: Self) -> str
@@ -198,4 +198,10 @@ pub fn json_float_value<T: aws.JsonFloat>(bytes: [u8], mut at: u64, depth: u64, 
             found: bad.found,
         },
     }
+}
+
+/// `json_field` for such a member.
+pub fn json_float_field<T: aws.JsonFloat>(bytes: [u8], mut at: u64, depth: u64, key: str, found: u64, mut seen: u64, member: u64) -> T fails { std.json.Bad } {
+    json_once(mut seen, member, found, key)?
+    json_float_value<T>(bytes, mut at, depth, key)?
 }

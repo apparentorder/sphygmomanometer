@@ -178,8 +178,8 @@ test "GetMetricData encodes nested MetricStat and decodes multi-series results" 
                     return_data: .Some(true),
                 },
             ]),
-            start_time: .Some(aws.Timestamp.from_epoch_seconds(1_704_067_200)),
-            end_time: .Some(aws.Timestamp.from_epoch_seconds(1_704_070_800)),
+            start_time: .Some(aws.from_epoch_seconds(1_704_067_200)),
+            end_time: .Some(aws.from_epoch_seconds(1_704_070_800)),
             scan_by: .Some(aws.cloudwatch.ScanBy.TIMESTAMP_ASCENDING),
         }
         let out = aws.cloudwatch.CloudWatch.get_metric_data(req)?
@@ -330,8 +330,8 @@ priv fn sample_gmd() -> aws.cloudwatch.GetMetricDataInput {
         metric_data_queries: .Some([
             aws.cloudwatch.MetricDataQuery { id: .Some("m1"), return_data: .Some(true) },
         ]),
-        start_time: .Some(aws.Timestamp.from_epoch_seconds(1_704_067_200)),
-        end_time: .Some(aws.Timestamp.from_epoch_seconds(1_704_070_800)),
+        start_time: .Some(aws.from_epoch_seconds(1_704_067_200)),
+        end_time: .Some(aws.from_epoch_seconds(1_704_070_800)),
     }
 }
 

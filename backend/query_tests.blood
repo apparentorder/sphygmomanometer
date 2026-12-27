@@ -28,13 +28,13 @@ test "relative presets cover the picker windows" {
     assert TimePreset.parse("4w") == .Some(.Weeks4)
     assert TimePreset.parse("6mo") == .Some(.Months6)
     assert TimePreset.range_seconds(.Months3) == 90 * 24 * 3600
-    let now = aws.Timestamp.from_epoch_seconds(1_700_000_000)
+    let now = aws.from_epoch_seconds(1_700_000_000)
     let window = window_for_preset(.Weeks1, now)
     assert window.0.ns == now.ns - 7 * 24 * 3600 * 1_000_000_000
 }
 
 test "window_for_preset subtracts the right duration" {
-    let now = aws.Timestamp.from_epoch_seconds(1_700_000_000)
+    let now = aws.from_epoch_seconds(1_700_000_000)
     let window = window_for_preset(.Hours1, now)
     let start = window.0
     let end = window.1
@@ -43,8 +43,8 @@ test "window_for_preset subtracts the right duration" {
 }
 
 test "build_get_metric_data fills MetricStat fields" {
-    let start = aws.Timestamp.from_epoch_seconds(1000)
-    let end = aws.Timestamp.from_epoch_seconds(1000 + 3600)
+    let start = aws.from_epoch_seconds(1000)
+    let end = aws.from_epoch_seconds(1000 + 3600)
     let req = build_get_metric_data(
         [
             SelectedMetric {
@@ -96,8 +96,8 @@ test "metric_id_ok accepts CloudWatch ids" {
 }
 
 test "build_get_metric_data rejects too many queries and bad ids" {
-    let start = aws.Timestamp.from_epoch_seconds(1000)
-    let end = aws.Timestamp.from_epoch_seconds(1600)
+    let start = aws.from_epoch_seconds(1000)
+    let end = aws.from_epoch_seconds(1600)
     let bad = try build_get_metric_data(
         [SelectedMetric { id: "1x", r#namespace: "AWS/EC2", metric_name: "CPUUtilization" }],
         .Average,

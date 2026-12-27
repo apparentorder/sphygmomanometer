@@ -99,6 +99,9 @@ public enum MetricValueFormat {
         case "DPU":
             return number(value) + " DPU"
         default:
+            if let unit, unit.hasSuffix("/Second") {
+                return number(value) + "/s"
+            }
             return number(value)
         }
     }

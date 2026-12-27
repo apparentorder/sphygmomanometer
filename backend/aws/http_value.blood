@@ -1,6 +1,6 @@
 namespace aws
 
-/// Where a member bound to the HTTP message travels.
+/// Support. Where a member bound to the HTTP message travels.
 @derive(Copy, Eq)
 pub enum Place {
     Header
@@ -9,7 +9,7 @@ pub enum Place {
     Label
 }
 
-/// A value that travels as text in a header, a query parameter or a path label.
+/// Support. A value that travels as text in a header, a query parameter or a path label.
 ///
 /// `to_http` appends the texts `x` stands for: none for an absent value, one for a scalar,
 /// one for each element of a list. `from_http` reads a value back from the texts a message
@@ -27,7 +27,7 @@ namespace aws.internal
 
 /// The failure of reading `text` as `what` ("a number").
 pub fn unreadable(text: str, what: str) -> aws.Error {
-    aws.Error { kind: .Serialization, code: "MalformedResponse", message: "`${text}` is not ${what}" }
+    aws.Error { kind: .Serialization, code: aws.error.MALFORMED_RESPONSE, message: "`${text}` is not ${what}" }
 }
 
 /// The one text a scalar is read from. Several values under one header name are one list.
@@ -104,6 +104,10 @@ priv fn http_date_ns(text: str) -> Option<i64> {
     // weekday, day, month, year, time, zone
     let words = std.text.split_whitespace(text)
     if words.len() != 6 { return .None }
+    // An HTTP date is in GMT and says so. Any other zone is no HTTP date: reading its hour as
+    // one of GMT would give an instant that is hours off, and nobody would be told.
+    let zone = words[5]
+    if !(zone == "GMT" || zone == "UTC" || zone == "UT" || zone == "Z" || zone == "+0000" || zone == "-0000") { return .None }
     let month: u64 = 0
     for i in 0..12 {
         if MONTHS[i] == words[2] { month = i + 1 }
@@ -115,7 +119,7 @@ priv fn http_date_ns(text: str) -> Option<i64> {
 }
 
 /// Whole `seconds` since the Unix epoch in nanoseconds. Seconds beyond what an `i64` of
-/// nanoseconds holds give the nearest end of its range: see `aws.Timestamp`.
+/// nanoseconds holds give the nearest end of its range: see `aws.is_far_future`.
 pub fn ns_of_seconds(seconds: i64) -> i64 {
     std.i64.saturating_mul(seconds, 1_000_000_000)
 }
@@ -299,44 +303,45 @@ impl HttpValue for f64 {
     }
 }
 
-/// A header carries a `Timestamp` as an HTTP date, a query parameter or a label as RFC 3339.
-impl HttpValue for Timestamp {
+/// A header carries an instant as an HTTP date, a query parameter or a label as RFC 3339,
+/// unless its member asks for another form (`time: "..."`).
+impl HttpValue for aws.internal.WireTime {
     fn to_http(x: Self, at: Place, mut out: Vec<str>) {
         out.push(if at == .Header { aws.internal.http_date(x.ns) } else { aws.internal.date_time(x.ns) })
     }
 
-    fn from_http(texts: Vec<str>, _at: Place) -> Timestamp fails { Error } {
-        Timestamp { ns: aws.internal.instant_of(texts)? }
+    fn from_http(texts: Vec<str>, _at: Place) -> aws.internal.WireTime fails { Error } {
+        aws.internal.WireTime { ns: aws.internal.instant_of(texts)? }
     }
 }
 
-impl HttpValue for DateTime {
+impl HttpValue for aws.internal.WireDateTime {
     fn to_http(x: Self, _at: Place, mut out: Vec<str>) {
         out.push(aws.internal.date_time(x.ns))
     }
 
-    fn from_http(texts: Vec<str>, _at: Place) -> DateTime fails { Error } {
-        DateTime { ns: aws.internal.instant_of(texts)? }
+    fn from_http(texts: Vec<str>, _at: Place) -> aws.internal.WireDateTime fails { Error } {
+        aws.internal.WireDateTime { ns: aws.internal.instant_of(texts)? }
     }
 }
 
-impl HttpValue for HttpDate {
+impl HttpValue for aws.internal.WireHttpDate {
     fn to_http(x: Self, _at: Place, mut out: Vec<str>) {
         out.push(aws.internal.http_date(x.ns))
     }
 
-    fn from_http(texts: Vec<str>, _at: Place) -> HttpDate fails { Error } {
-        HttpDate { ns: aws.internal.instant_of(texts)? }
+    fn from_http(texts: Vec<str>, _at: Place) -> aws.internal.WireHttpDate fails { Error } {
+        aws.internal.WireHttpDate { ns: aws.internal.instant_of(texts)? }
     }
 }
 
-impl HttpValue for EpochSeconds {
+impl HttpValue for aws.internal.WireEpoch {
     fn to_http(x: Self, _at: Place, mut out: Vec<str>) {
         out.push(aws.internal.epoch_seconds(x.ns))
     }
 
-    fn from_http(texts: Vec<str>, _at: Place) -> EpochSeconds fails { Error } {
-        EpochSeconds { ns: aws.internal.instant_of(texts)? }
+    fn from_http(texts: Vec<str>, _at: Place) -> aws.internal.WireEpoch fails { Error } {
+        aws.internal.WireEpoch { ns: aws.internal.instant_of(texts)? }
     }
 }
 

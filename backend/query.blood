@@ -127,10 +127,10 @@ pub fn TimePreset.range_seconds(p: TimePreset) -> i64 {
     }
 }
 
-pub fn window_for_preset(preset: TimePreset, now: aws.Timestamp) -> (aws.Timestamp, aws.Timestamp) {
+pub fn window_for_preset(preset: TimePreset, now: std.time.Timestamp) -> (std.time.Timestamp, std.time.Timestamp) {
     let secs = TimePreset.range_seconds(preset)
     let end = now
-    let start = aws.Timestamp { ns: now.ns - secs * 1_000_000_000 }
+    let start = std.time.Timestamp { ns: now.ns - secs * 1_000_000_000 }
     (start, end)
 }
 
@@ -167,8 +167,8 @@ pub fn build_get_metric_data(
     selected: Vec<SelectedMetric>,
     stat: Statistic,
     period: PeriodChoice,
-    start: aws.Timestamp,
-    end: aws.Timestamp,
+    start: std.time.Timestamp,
+    end: std.time.Timestamp,
 ) -> aws.cloudwatch.GetMetricDataInput fails { aws.Error } {
     if selected.len() > MAX_QUERIES {
         fail aws.Error {

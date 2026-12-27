@@ -78,6 +78,16 @@ final class QueryBuildingTests: XCTestCase {
             now: now
         )
         XCTAssertEqual(mixed.queries.map(\.stat), ["Sum", "Maximum"])
+
+        let derived = QueryBuilder.makeRequest(
+            metrics: metrics,
+            statistics: [.rate, .envelope],
+            period: .s60,
+            range: .last1h,
+            now: now
+        )
+        XCTAssertEqual(derived.queries.map(\.id), ["q0", "q1", "q1_min", "q1_max"])
+        XCTAssertEqual(derived.queries.map(\.stat), ["Sum", "Average", "Minimum", "Maximum"])
         XCTAssertEqual(request.startTime, now.addingTimeInterval(-3600))
         XCTAssertEqual(request.endTime, now)
     }

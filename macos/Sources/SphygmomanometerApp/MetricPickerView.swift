@@ -263,6 +263,6 @@ private struct SearchFocus: ViewModifier {
 
 private enum MetricColumns {
     static let check: CGFloat = 28
-    static let statistic: CGFloat = 98
+    static let statistic: CGFloat = 132
     static let axis: CGFloat = 40
 }
