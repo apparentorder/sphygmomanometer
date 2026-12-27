@@ -1,6 +1,6 @@
 Package {
     name: "sphygmomanometer"
-    version: "0.3.0"
+    version: "0.4.0"
     entry: "sphygmomanometer.main"
     ffi: Ffi {
         symbols: ["sph_*"]
