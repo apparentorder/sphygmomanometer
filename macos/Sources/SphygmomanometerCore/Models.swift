@@ -240,13 +240,14 @@ public enum Statistic: String, Codable, Sendable, CaseIterable, Hashable {
         }
     }
 
-    /// SF Symbol when one exists. Percentiles, average, rate, and envelope use a short mark.
+    /// SF Symbol when one exists. Percentiles, average, and rate use a short mark.
     public var symbolName: String? {
         switch self {
         case .minimum: "arrow.down.to.line"
         case .maximum: "arrow.up.to.line"
         case .sum: "sum"
-        case .average, .rate, .p99, .envelope: nil
+        case .envelope: "arrow.up.and.down"
+        case .average, .rate, .p99: nil
         }
     }
 
@@ -255,8 +256,7 @@ public enum Statistic: String, Codable, Sendable, CaseIterable, Hashable {
         case .average: "avg"
         case .rate: "/s"
         case .p99: "p99"
-        case .envelope: "env"
-        case .minimum, .maximum, .sum: ""
+        case .minimum, .maximum, .sum, .envelope: ""
         }
     }
 }
