@@ -48,7 +48,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           zip="${RUNNER_TEMP}/sphygmo-macos/Sphygmomanometer.app.zip"
-          notes=$'macOS 15 or later, Apple Silicon.\n\nDownload Sphygmomanometer.app.zip, unzip it, and open Sphygmomanometer.app. The app is ad-hoc signed, so the first launch may need Open from the Finder shortcut menu.\n\nAn SSO profile needs a session that is already cached. The app does not start that session.'
+          notes=$'macOS 15 or later, Apple Silicon.\n\nDownload Sphygmomanometer.app.zip, unzip it, and open Sphygmomanometer.app.\n\nThe app is ad-hoc signed and not notarized. macOS 15 and later no longer lets a Control-click or right-click Open override Gatekeeper for that kind of app. On the first launch, open the app, dismiss the alert, then go to System Settings → Privacy & Security, scroll to Security, and click Open Anyway. Confirm Open. macOS may ask for an administrator password. Later launches of that same build open normally.\n\nAn SSO profile needs a session that is already cached. The app does not start that session.'
           gh release create "$GITHUB_REF_NAME" "$zip" \
             --title "$GITHUB_REF_NAME" \
             --notes "$notes"
