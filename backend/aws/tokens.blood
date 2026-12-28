@@ -1,0 +1,219 @@
+/// Tokens that are signatures: what a database of AWS takes in place of a password from a
+/// program that signs in with IAM. A token is a presigned request without its scheme. Nothing
+/// is sent to make one: the `aws.Signer` in scope signs, with the credentials it has.
+///
+///     let token = aws.tokens.rds("db.example.eu-west-1.rds.amazonaws.com", 5432, "app", "eu-west-1")?
+///
+/// The token is the password of the connection, which is to use TLS: a token sent in the
+/// clear can be used by whoever reads it, for as long as it is good. `aws.crt.Live` and
+/// `aws.Signer.SigV4` both provide the signer.
+///
+/// Where the comments here say what a service does with a token (how long it takes one for,
+/// what it refuses), they name the page of AWS's documentation that says so, as it read on
+/// 2026-12-28. The project has no AWS account, and no token made here has been given to a
+/// database, a cache or a cluster.
+namespace aws.tokens
+
+priv fn bad(message: str) -> aws.Error {
+    aws.Error { kind: .Signing, code: aws.error.INVALID_REQUEST, message: message.clone() }
+}
+
+/// How long a token of Amazon RDS is good for, in seconds: what every AWS SDK asks for. The
+/// Amazon RDS User Guide says a token is "valid for 15 minutes before it expires"
+/// (https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.Connecting.html).
+/// It does not say what the service does with a token signed for longer.
+priv const RDS_EXPIRES_S: u64 = 900
+
+/// How long a token of Amazon ElastiCache is good for, in seconds. The ElastiCache User
+/// Guide asks for "an expiration of 900 seconds or less" and says a token is valid for 15
+/// minutes (https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/auth-iam.html), so this
+/// is the longest one.
+priv const ELASTICACHE_EXPIRES_S: u64 = 900
+
+/// How long a token of Amazon MemoryDB is signed for, in seconds: the `TOKEN_EXPIRY_SECONDS`
+/// of the sample in the MemoryDB Developer Guide, which says "The IAM authentication token is
+/// valid for 15 minutes" (https://docs.aws.amazon.com/memorydb/latest/devguide/auth-iam.html).
+priv const MEMORYDB_EXPIRES_S: u64 = 900
+
+/// The port of `https`, which a presigned URL does not name and a token does.
+priv const HTTPS_PORT: u16 = 443
+
+/// Fails unless `host` is the name of a host alone.
+priv fn check_host(host: str) fails { aws.Error } {
+    let odd = host.is_empty()
+    for part in ["/", ":", "@", "?", "#", " "] {
+        if std.text.contains(host, part) { odd = true }
+    }
+    if odd { fail bad("the host of a database is its name alone, without a scheme, a port or a path: `${host}` is not") }
+}
+
+/// What a presigned URL is as a token: the URL without its scheme.
+priv fn without_scheme(url: str) -> str {
+    if url.starts_with("https://") { return url[8..].clone() }
+    url.clone()
+}
+
+/// Support. The request a token of Amazon RDS is the presigned form of: `rds` is the function
+/// to call. For the port 443 the `host` that is signed names no port, as botocore signs it;
+/// `rds` writes the port back into the token, which this request alone does not do.
+pub fn rds_request(host: str, port: u16, user: str) -> aws.HttpRequest fails { aws.Error } {
+    check_host(host)?
+    if port == 0 { fail bad("a database listens on a port from 1 to 65535, and the port given is 0") }
+    if user.is_empty() { fail bad("a token is for one user of the database, and none was named") }
+    let url = "https://${host}:${port}/?Action=connect&DBUser="
+    std.url.encode_component(mut url, user)
+    // The port of `https` is not part of the host that is signed: no AWS SDK signs it.
+    let signed_host = if port == HTTPS_PORT { host.clone() } else { "${host}:${port}" }
+    aws.HttpRequest { method: "GET", url, headers: [aws.Header { name: "host", value: signed_host }] }
+}
+
+/// The token of Amazon RDS a presigned `rds_request(host, port, ..)` is. A token names its
+/// port whatever it is, and a presigned URL leaves out the port of its scheme, so for 443 it
+/// is written back: the token is then the one `generate_db_auth_token` of boto3 gives.
+priv fn rds_token(host: str, port: u16, presigned: aws.Presigned) -> str {
+    let token = of_presigned(presigned)
+    if port == HTTPS_PORT && token.starts_with("${host}/") { return "${host}:${port}${token[host.len()..]}" }
+    token
+}
+
+/// Support. The request a token of Amazon Aurora DSQL is the presigned form of: `dsql` and
+/// `dsql_admin` are the functions to call.
+pub fn dsql_request(host: str, action: str) -> aws.HttpRequest fails { aws.Error } {
+    check_host(host)?
+    aws.HttpRequest { method: "GET", url: "https://${host}/?Action=${action}", headers: [aws.Header { name: "host", value: host.clone() }] }
+}
+
+/// Support. The request a token of Amazon ElastiCache is the presigned form of: `elasticache`
+/// and `elasticache_serverless` are the functions to call. `cache` stands where a host does,
+/// and is no host: it is the name of the replication group or of the serverless cache.
+/// `serverless` adds `ResourceType=ServerlessCache`, which the ElastiCache User Guide asks
+/// for with a serverless cache and forbids with a replication group: see
+/// `elasticache_serverless`. The guide presigns `http://cache/` and this presigns
+/// `https://cache/`: the scheme is not part of what Signature Version 4 signs and is cut
+/// from the token, so the two give the same token.
+pub fn elasticache_request(cache: str, user: str, serverless: bool) -> aws.HttpRequest fails { aws.Error } {
+    check_host(cache)?
+    if user.is_empty() { fail bad("a token is for one user of the cache, and none was named") }
+    let url = "https://${cache}/?Action=connect&User="
+    std.url.encode_component(mut url, user)
+    if serverless { url.push("&ResourceType=ServerlessCache") }
+    aws.HttpRequest { method: "GET", url, headers: [aws.Header { name: "host", value: cache.clone() }] }
+}
+
+/// Support. The request a token of Amazon MemoryDB is the presigned form of: `memorydb` is
+/// the function to call. `cluster` stands where a host does, and is no host: it is the name
+/// of the cluster. The sample of the MemoryDB Developer Guide presigns `http://cluster/` and
+/// this presigns `https://cluster/`: the scheme is not part of what Signature Version 4 signs
+/// and is cut from the token, so the two give the same token.
+pub fn memorydb_request(cluster: str, user: str) -> aws.HttpRequest fails { aws.Error } {
+    check_host(cluster)?
+    if user.is_empty() { fail bad("a token is for one user of the cluster, and none was named") }
+    let url = "https://${cluster}/?Action=connect&User="
+    std.url.encode_component(mut url, user)
+    aws.HttpRequest { method: "GET", url, headers: [aws.Header { name: "host", value: cluster.clone() }] }
+}
+
+/// Support. The token a presigned request is: its URL without the scheme.
+pub fn of_presigned(presigned: aws.Presigned) -> str {
+    without_scheme(presigned.url)
+}
+
+/// The token a program signs in with to a database of Amazon RDS or Amazon Aurora, in place
+/// of a password, as the database user `user`: IAM database authentication. `host` and `port`
+/// are those of the instance or the cluster, as the program connects to them, and
+/// `signing_region` is the region it is in. The token is good for 15 minutes; a connection
+/// that is open stays open after that.
+///
+/// It is what `generate_db_auth_token` of boto3 and the `rds` signers of the other AWS SDKs
+/// give, the port 443 included. Fails as `InvalidRequest` for a host that is more than a
+/// name and for the port 0, and as the signer fails.
+pub fn rds(host: str, port: u16, user: str, signing_region: str) -> str needs { aws.Signer } fails { aws.Error } {
+    rds_token(host, port, aws.Signer.presign(rds_request(host, port, user)?, signing_region, "rds-db", RDS_EXPIRES_S)?)
+}
+
+/// The token a program signs in with to a cluster of Amazon Aurora DSQL, as a database role
+/// other than `admin`: the action `DbConnect`. `host` is the endpoint of the cluster,
+/// `signing_region` the region it is in, and the token is good for `expires_s` seconds, 15
+/// minutes unless said. It is what `generate_db_connect_auth_token` of boto3 gives.
+pub fn dsql(host: str, signing_region: str, expires_s: u64 = 900) -> str needs { aws.Signer } fails { aws.Error } {
+    of_presigned(aws.Signer.presign(dsql_request(host, "DbConnect")?, signing_region, "dsql", expires_s)?)
+}
+
+/// `dsql` for the role `admin`: the action `DbConnectAdmin`. It is what
+/// `generate_db_connect_admin_auth_token` of boto3 gives.
+pub fn dsql_admin(host: str, signing_region: str, expires_s: u64 = 900) -> str needs { aws.Signer } fails { aws.Error } {
+    of_presigned(aws.Signer.presign(dsql_request(host, "DbConnectAdmin")?, signing_region, "dsql", expires_s)?)
+}
+
+/// The token a program signs in with to a replication group of Amazon ElastiCache (Valkey or
+/// Redis OSS), in place of a password, as the user `user`: IAM authentication. `cache` is the
+/// id of the replication group, not the address the program connects to, and `signing_region`
+/// is the region it is in. The token is signed for 15 minutes.
+///
+/// It is the token the ElastiCache User Guide describes, in "Authenticating with IAM"
+/// (https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/auth-iam.html, read on
+/// 2026-12-28): the presigned `GET /?Action=connect&User=..` whose host is the id of the
+/// replication group, for the service `elasticache` and the region of the cache, for 900
+/// seconds, with the `host` header alone signed, without its scheme. The tests hold it to
+/// what the Python sample of that page gives with botocore, byte for byte.
+///
+/// The same page says what else ElastiCache asks, and none of it has been tried here: the
+/// engine is Valkey 7.2 or later, or Redis OSS 7.0 or later; the user is one whose
+/// authentication mode is IAM and whose user name and user id are the same; `cache` is
+/// written in lowercase, as ElastiCache stores it; the cache has encryption in transit
+/// (TLS) on; a token is valid for 15 minutes; and a connection is closed after 12 hours
+/// unless it sends `AUTH` or `HELLO` again with a new token. The client sends the token as
+/// the password, with the user id as the user name.
+///
+/// Fails as `InvalidRequest` for a name that is more than a name and for no user, and as the
+/// signer fails.
+pub fn elasticache(cache: str, user: str, signing_region: str) -> str needs { aws.Signer } fails { aws.Error } {
+    of_presigned(aws.Signer.presign(elasticache_request(cache, user, false)?, signing_region, "elasticache", ELASTICACHE_EXPIRES_S)?)
+}
+
+/// `elasticache` for a serverless cache, by its name: the token also says
+/// `ResourceType=ServerlessCache`.
+///
+/// The ElastiCache User Guide asks for it
+/// (https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/auth-iam.html, read on
+/// 2026-12-28): "For a serverless cache, the query string also contains
+/// `ResourceType=ServerlessCache`. Don't add this parameter for a replication group, because
+/// ElastiCache rejects the token." So use this function for a serverless cache and
+/// `elasticache` for a replication group, and not the other way round. The Java and Python
+/// samples of that page add the parameter the same way. No token made here has been given
+/// to a serverless cache.
+pub fn elasticache_serverless(cache: str, user: str, signing_region: str) -> str needs { aws.Signer } fails { aws.Error } {
+    of_presigned(aws.Signer.presign(elasticache_request(cache, user, true)?, signing_region, "elasticache", ELASTICACHE_EXPIRES_S)?)
+}
+
+/// The token a program signs in with to a cluster of Amazon MemoryDB (Valkey or Redis OSS),
+/// in place of a password, as the user `user`: IAM authentication. `cluster` is the name of
+/// the cluster, not the address the program connects to, and `signing_region` is the region
+/// it is in. The token is signed for 15 minutes.
+///
+/// It is the token the MemoryDB Developer Guide describes, in "Authenticating with IAM"
+/// (https://docs.aws.amazon.com/memorydb/latest/devguide/auth-iam.html, read on 2026-12-28):
+/// the presigned `GET /?Action=connect&User=..` whose host is the name of the cluster, for
+/// the service `memorydb` and the region of the cluster, for 900 seconds, without its scheme.
+/// That page says it in words and has two samples: one in Java (`IAMAuthTokenRequest`, on
+/// the AWS SDK for Java 1.x), and one in Python ("To connect with Python": a class
+/// `MemoryDBIAMProvider` whose `get_token` signs with botocore's
+/// `SigV4QueryAuth(credentials, "memorydb", region, expires=900)`). The Python sample builds
+/// exactly the request made here. The tests hold the token, byte for byte, to what that
+/// `get_token` returns, and to the signature the Java sample gave when it was run: the Java
+/// sample writes the same parameters in another order, and `X-Amz-Expires=899`, since it
+/// counts the seconds to a time 900 seconds ahead that it takes a moment later.
+///
+/// The same page says what else MemoryDB asks, and none of it has been tried here: the
+/// engine is Valkey or Redis OSS 7.0 or later; the user is one whose authentication mode is
+/// IAM; the IAM identity is allowed `memorydb:Connect` on the cluster and on the user; a
+/// token is valid for 15 minutes; a connection is closed after 12 hours unless it sends
+/// `AUTH` or `HELLO` again with a new token; and IAM authentication is not supported inside
+/// `MULTI`/`EXEC`. The client sends the token as the password, with the name of the user as
+/// the user name. No token made here has been given to a cluster.
+///
+/// Fails as `InvalidRequest` for a name that is more than a name and for no user, and as the
+/// signer fails.
+pub fn memorydb(cluster: str, user: str, signing_region: str) -> str needs { aws.Signer } fails { aws.Error } {
+    of_presigned(aws.Signer.presign(memorydb_request(cluster, user)?, signing_region, "memorydb", MEMORYDB_EXPIRES_S)?)
+}

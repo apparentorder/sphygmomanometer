@@ -1,0 +1,209 @@
+namespace aws
+
+/// One condition of the policy of an upload by form to Amazon S3 (a presigned POST): what the
+/// form that is posted has to say for S3 to take the object. A field the form sends and no
+/// condition names is refused by S3, apart from the fields of the signature and those whose
+/// name starts with `x-ignore-`.
+pub enum PostCondition {
+    /// The field `name` of the form is exactly `value`: `("acl", "private")`,
+    /// `("Content-Type", "image/png")`, `("x-amz-meta-owner", "42")`. The field is put into
+    /// `PresignedPost.fields` with that value, so the form sends it as it has to.
+    Equals(str, str),
+    /// The field `name` of the form starts with `prefix`: `("Content-Type", "image/")`. An
+    /// empty prefix takes any value. The form states the field itself, with the value it
+    /// chooses: it is not in `PresignedPost.fields`.
+    StartsWith(str, str),
+    /// The object that is uploaded is between `min` and `max` bytes long, both included.
+    ContentLengthRange(u64, u64),
+}
+
+/// What a browser needs to upload one object to Amazon S3 with an HTML form, without
+/// credentials of its own: where the form is posted, and the fields it sends. Whoever has
+/// them can upload what the conditions allow until the policy runs out, with the rights of the
+/// credentials that signed it: a secret for as long as it is good. What
+/// `aws.s3.presign.post_object` returns.
+pub struct PresignedPost {
+    /// Where the form is posted to: `<form action="..." method="post" enctype="multipart/form-data">`.
+    pub url: str
+    /// The fields of the form, by name and value, in the order to send them. The form sends
+    /// the object after them, in a field named `file`, which has to be the last one: S3 does
+    /// not read what follows it.
+    pub fields: Vec<Header> = []
+}
+
+namespace aws.sigv4
+
+/// `text` as a JSON string, written as `json.dumps` of Python writes one: every character
+/// outside ASCII as `\uXXXX`, so the policy is ASCII whatever its conditions say, and is the
+/// policy the AWS SDK for Python signs for the same conditions.
+priv fn policy_text(mut out: str, text: str) {
+    let hex = "0123456789abcdef"
+    out.push("\"")
+    for c in std.text.chars(text) {
+        if c == 0x22 { out.push("\\\"") }
+        else if c == 0x5c { out.push("\\\\") }
+        else if c == 0x0a { out.push("\\n") }
+        else if c == 0x0d { out.push("\\r") }
+        else if c == 0x09 { out.push("\\t") }
+        else if c == 0x08 { out.push("\\b") }
+        else if c == 0x0c { out.push("\\f") }
+        else if c >= 0x20 && c < 0x7f { std.text.push_char(mut out, c) }
+        else {
+            // One unit of UTF-16, or the two of a pair.
+            let units: Vec<u32> = []
+            let code: u32 = c
+            if code < 0x10000 { units.push(code) } else {
+                let v = code - 0x10000
+                units.push(0xd800 + (v >> 10))
+                units.push(0xdc00 + (v & 0x3ff))
+            }
+            for u in units {
+                out.push("\\u")
+                for shift in [12u32, 8u32, 4u32, 0u32] {
+                    let digit = ((u >> shift) & 0xf).to_u64()
+                    out.push(hex[digit..digit + 1])
+                }
+            }
+        }
+    }
+    out.push("\"")
+}
+
+/// Support. The policy of a presigned POST as the JSON document that is signed: good until
+/// `expiration` (`2015-12-29T01:00:00Z`), with `conditions` and then one condition for each
+/// of `signing`, the fields of the signature. `post_fields` writes it.
+pub fn post_policy(expiration: str, conditions: Vec<aws.PostCondition>, signing: Vec<aws.Header>) -> str {
+    let policy = "{\"expiration\": "
+    policy_text(mut policy, expiration)
+    policy.push(", \"conditions\": [")
+    let first = true
+    for c in conditions {
+        if !first { policy.push(", ") }
+        first = false
+        match c {
+            .Equals(name, value) => {
+                policy.push("{")
+                policy_text(mut policy, name)
+                policy.push(": ")
+                policy_text(mut policy, value)
+                policy.push("}")
+            },
+            .StartsWith(name, prefix) => {
+                policy.push("[\"starts-with\", ")
+                policy_text(mut policy, "$$${name}")
+                policy.push(", ")
+                policy_text(mut policy, prefix)
+                policy.push("]")
+            },
+            .ContentLengthRange(min, max) => policy.push("[\"content-length-range\", ${min}, ${max}]"),
+        }
+    }
+    for field in signing {
+        if !first { policy.push(", ") }
+        first = false
+        policy.push("{")
+        policy_text(mut policy, field.name)
+        policy.push(": ")
+        policy_text(mut policy, field.value)
+        policy.push("}")
+    }
+    policy.push("]}")
+    policy
+}
+
+/// Support. The fields of a form that carry the policy of a presigned POST and its signature,
+/// signed with `creds` as of `now` and good for `expires_s` seconds: `x-amz-algorithm`,
+/// `x-amz-credential`, `x-amz-date`, `x-amz-security-token` where the credentials have a
+/// session token, `policy` and `x-amz-signature`, in that order. The policy holds
+/// `conditions` and one condition for each of the first of those fields. What
+/// `Signer.presign_post` does: `aws.s3.presign.post_object` is the function to call.
+///
+/// The policy and the signature are those the AWS SDK for Python makes for the same
+/// conditions at the same time. Fails as `InvalidRequest` unless `expires_s` is between 1 and
+/// 604800 (seven days), and for a condition without a name or a range that ends before it
+/// starts.
+pub fn post_fields(creds: aws.Credentials, signing_region: str, signing_name: str, now: std.time.Timestamp, expires_s: u64, conditions: Vec<aws.PostCondition>) -> Vec<aws.Header> fails { aws.Error } {
+    if expires_s == 0 || expires_s > MOST_EXPIRES_S {
+        fail bad("a presigned POST is good for 1 to ${MOST_EXPIRES_S} seconds (seven days), not ${expires_s}")
+    }
+    for c in conditions {
+        match c {
+            .Equals(name, _) => if name.is_empty() { fail bad("a condition of a presigned POST names a field of the form, and one names none") },
+            .StartsWith(name, _) => if name.is_empty() { fail bad("a condition of a presigned POST names a field of the form, and one names none") },
+            .ContentLengthRange(min, max) => if min > max { fail bad("the object of a presigned POST is ${min} to ${max} bytes long, which no object is") },
+        }
+    }
+    let amz_date = std.time.format_civil(std.time.utc(now), "%Y%m%dT%H%M%SZ")
+    let date = amz_date[0..8].clone()
+    let ends = std.time.Timestamp { ns: now.ns + expires_s.to_i64() * 1_000_000_000 }
+    let expiration = std.time.format_civil(std.time.utc(ends), "%Y-%m-%dT%H:%M:%SZ")
+
+    let fields: Vec<aws.Header> = [
+        aws.Header { name: "x-amz-algorithm", value: "AWS4-HMAC-SHA256" },
+        aws.Header { name: "x-amz-credential", value: "${creds.access_key_id}/${date}/${signing_region}/${signing_name}/aws4_request" },
+        aws.Header { name: "x-amz-date", value: amz_date },
+    ]
+    if !creds.session_token.is_empty() { fields.push(aws.Header { name: "x-amz-security-token", value: creds.session_token.clone() }) }
+
+    // What is signed is the policy as it travels: in base64.
+    let encoded = std.enc.base64_str(std.bytes.of_str(post_policy(expiration, conditions, fields)), .Standard)
+    let secret: Vec<u8> = std.bytes.of_str("AWS4${creds.secret_access_key}")
+    let k_date = hmac(secret, date)
+    std.Vec.zeroize(mut secret)
+    let k_signing = hmac(hmac(hmac(k_date, signing_region), signing_name), "aws4_request")
+    let signature = std.enc.hex_str(hmac(k_signing, encoded))
+    fields.push(aws.Header { name: "policy", value: encoded })
+    fields.push(aws.Header { name: "x-amz-signature", value: signature })
+    fields
+}
+
+namespace aws.internal
+
+/// The names of the fields `presign_post` writes itself: a condition of the caller names none.
+priv const POST_OWN_FIELDS: [str; 9] = ["bucket", "key", "policy", "x-amz-algorithm", "x-amz-credential", "x-amz-date", "x-amz-security-token", "x-amz-signature", "file"]
+
+priv fn post_refused(message: str) -> aws.Error {
+    aws.Error { kind: .Config, code: aws.error.INVALID_REQUEST, message: message.clone() }
+}
+
+/// What the form uploads when it is told to name the object after the file.
+priv const FILENAME: str = "$${filename}"
+
+/// The form a browser uploads the object `key` of `bucket` with, good for `expires_s` seconds:
+/// `aws.Call.presign_post` for the bucket of `api`'s service, under `conditions`, the bucket
+/// and the key. `aws.s3.presign.post_object` calls it.
+pub fn presign_post(api: aws.Api, bucket: str, key: str, expires_s: u64, conditions: Vec<aws.PostCondition>) -> aws.PresignedPost needs { aws.Call } fails { aws.Error } {
+    if bucket.is_empty() { fail post_refused("${api.sdk_id} PostObject: an object is uploaded to a bucket, and none was named") }
+    if key.is_empty() { fail post_refused("${api.sdk_id} PostObject: an object has a key, and none was named") }
+    let policy: Vec<aws.PostCondition> = []
+    let fields: Vec<aws.Header> = []
+    for c in conditions {
+        let name = match c {
+            .Equals(name, _) => name.clone(),
+            .StartsWith(name, _) => name.clone(),
+            .ContentLengthRange(_, _) => "",
+        }
+        let own = false
+        for field in POST_OWN_FIELDS {
+            if name.lower() == field { own = true }
+        }
+        if own {
+            fail post_refused("${api.sdk_id} PostObject: the field `${name}` of the form is written by the function, from the bucket, the key and the signature: a condition names another")
+        }
+        if c is .Equals(name, value) { fields.push(aws.Header { name: name.clone(), value: value.clone() }) }
+        policy.push(c.clone())
+    }
+    policy.push(aws.PostCondition.Equals("bucket", bucket.clone()))
+    // A key that ends in `${filename}` is completed by S3 with the name of the file the
+    // browser sends: all the policy can say of it is where it starts.
+    if key.ends_with(FILENAME) {
+        policy.push(aws.PostCondition.StartsWith("key", key[0..key.len() - FILENAME.len()].clone()))
+    } else {
+        policy.push(aws.PostCondition.Equals("key", key.clone()))
+    }
+    fields.push(aws.Header { name: "key", value: key.clone() })
+    let req = aws.Request { api: api.clone(), operation: "PostObject", method: "POST", path: "/", bucket: bucket.clone() }
+    let signed = aws.Call.presign_post(req, policy, expires_s)?
+    for field in signed.fields { fields.push(field.clone()) }
+    aws.PresignedPost { url: signed.url.clone(), fields }
+}

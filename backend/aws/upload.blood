@@ -78,8 +78,9 @@ priv const MOST_KEPT: u64 = MOST_AT_ONCE
 /// no end of the body, and stores nothing. Writing needs `aws.Call`, as reading an `aws.Body`
 /// does, and an upload stays with the task that has it.
 pub linear struct Upload<O> {
-    /// The output `finish` gives, before it is read: nothing is in it.
-    priv output: Option<O>
+    /// The output `finish` gives where no service answers: that of `Upload.discarding`, until
+    /// `finish` takes it, as the one element. Nothing is in it for an upload that `begin` made.
+    priv output: Vec<O>
     priv request: Request
     /// Not 0: the request is under way, under this number.
     priv id: u64
@@ -89,9 +90,15 @@ pub linear struct Upload<O> {
     priv written: u64
     /// `finish` was called: nothing more is written.
     priv finished: bool
+    /// On no wire: what is written is counted and dropped (`Upload.discarding`).
+    priv discards: bool = false
 }
 
 priv fn upload_misuse(request: Request, message: str) -> Error {
+    // An upload that discards is of no operation: `Upload.discarding` knows none.
+    if request.operation.is_empty() {
+        return Error { kind: .Config, code: aws.error.INVALID_REQUEST, message: "an upload that discards what is written: ${message}" }
+    }
     Error { kind: .Config, code: aws.error.INVALID_REQUEST, message: "${request.api.sdk_id} ${request.operation}: ${message}" }
 }
 
@@ -123,7 +130,7 @@ pub fn Upload.begin<O>(request: Request, options: BodyOptions, unsigned: bool) -
     req.headers = headers
     if !Call.uploads() {
         // The body goes whole, at the end: a signer hashes it then.
-        return Upload { output: .None, request: req, id: 0, kept: [], length, written: 0, finished: false }
+        return Upload { output: [], request: req, id: 0, kept: [], length, written: 0, finished: false }
     }
     // What the signature says of a body that is still to come. Where nothing can be said, the
     // layer that signs refuses the call; one that sends a token instead has no use for it.
@@ -135,7 +142,36 @@ pub fn Upload.begin<O>(request: Request, options: BodyOptions, unsigned: bool) -
     let begun = req.clone()
     if length is .Some(n) { begun.headers.push(Header { name: "content-length", value: "${n}" }) }
     let id = Call.begin(begun)?
-    Upload { output: .None, request: req, id, kept: [], length, written: 0, finished: false }
+    Upload { output: [], request: req, id, kept: [], length, written: 0, finished: false }
+}
+
+/// An upload that is on no wire: it takes the bytes that are written to it and drops them, and
+/// `finish` answers with `output`. What a layer that stands in for a generated client answers
+/// an `_upload` operation with, as it answers a `_stream` one with `aws.Streamed.new`:
+///
+/// ```blood
+/// fn put_object_upload(input: aws.s3.PutObjectRequest, options: aws.BodyOptions) -> aws.Upload<aws.s3.PutObjectOutput> fails { aws.Error } {
+///     aws.Upload.discarding(aws.s3.PutObjectOutput { etag: .Some("\"abc\"") }, options)
+/// }
+/// ```
+///
+/// Nothing of the body is kept, so a body of any size passes; `written` says how many bytes
+/// came. The checks of an upload are those of a real one: with a length in `options`, a body
+/// that is longer fails at `write` and one that is shorter at `finish`, both as
+/// `InvalidRequest`, and so does a `write` after `finish` and a second `finish`. Nothing
+/// else of `options` is read, and nothing is encoded, signed or sent: `write`, `finish` and
+/// `close` ask nothing of the `aws.Call` they need, so `aws.Call.Offline` is enough.
+pub fn Upload.discarding<O>(move output: O, options: BodyOptions = BodyOptions {}) -> Upload<O> {
+    Upload {
+        output: [output],
+        request: Request { api: Api { sdk_id: "", endpoint_prefix: "", signing_name: "", version: "", protocol: "" }, operation: "", method: "", path: "", headers: [], body: [] },
+        id: 0,
+        kept: [],
+        length: options.length,
+        written: 0,
+        finished: false,
+        discards: true,
+    }
 }
 
 /// What an upload fails as when its exchange ended before its body: the error the service
@@ -172,6 +208,10 @@ pub fn Upload.write<O>(mut u: Upload<O>, piece: [u8]) needs { Call } fails { Err
     if u.length is .Some(n) && u.written + piece.len() > n {
         fail upload_misuse(u.request, "its body is longer than the ${n} bytes it said")
     }
+    if u.discards {
+        u.written += piece.len()
+        return
+    }
     if u.id == 0 {
         if u.kept.len() + piece.len() > MOST_KEPT {
             fail upload_misuse(u.request, "its body is more than the ${MOST_KEPT} bytes that are kept in memory at once, and the transport in scope takes a body whole")
@@ -201,6 +241,11 @@ priv fn upload_answer<O>(mut u: Upload<O>) -> HttpResponse needs { Call } fails 
         fail upload_misuse(u.request, "its body ends after ${u.written} bytes, and it said ${said}")
     }
     u.finished = true
+    if u.discards {
+        // No service answered: `Upload.finish` gives the output the upload was made with, and
+        // a caller of this function gets the response of a success that says nothing.
+        return HttpResponse { status: 200, headers: [], body: [] }
+    }
     if u.id == 0 {
         let whole = u.request.clone()
         whole.body = std.mem.take(mut u.kept)
@@ -217,6 +262,12 @@ priv fn upload_answer<O>(mut u: Upload<O>) -> HttpResponse needs { Call } fails 
 /// failure, as it is of every call.
 pub fn Upload.finish_response<O>(mut u: Upload<O>) -> HttpResponse needs { Call } fails { Error } {
     upload_answer<O>(mut u)?
+}
+
+/// The output an upload that discards was made with, once: `Upload.finish` asks it after
+/// `finish_response`. Nothing for an upload that `begin` made.
+priv fn upload_discarded<O>(mut u: Upload<O>) -> Option<O> {
+    (try u.output.pop()).ok()
 }
 
 /// How many bytes were written so far.

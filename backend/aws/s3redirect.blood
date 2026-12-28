@@ -288,7 +288,8 @@ priv fn bucket_question_failed(req: Request, e: Error) -> Error {
 priv fn bucket_region_asked(req: Request) -> Option<str> needs { Call } fails { Error } {
     let api = req.api.clone()
     api.endpoint_params = []
-    let question = Request { api, operation: "HeadBucket", method: "HEAD", path: "/", headers: [], body: [], bucket: req.bucket.clone() }
+    // Part of the call it is asked for: it carries the trace of that call (`sent_for`).
+    let question = sent_for(req, Request { api, operation: "HeadBucket", method: "HEAD", path: "/", headers: [], body: [], bucket: req.bucket.clone() })
     match try Call.send(question) {
         .Ok(resp) => resp.header(BUCKET_REGION_HEADER),
         .Err(e) => {
@@ -610,6 +611,16 @@ pub layer Call.S3Redirect(config: Config): Call needs { Call } {
         match known {
             .Some(there) => Call.presign(in_bucket_region(req, there), expires_s)?,
             .None => Call.presign(req, expires_s)?,
+        }
+    }
+
+    // And so is a form.
+    fn presign_post(req: Request, conditions: Vec<PostCondition>, expires_s: u64) -> PresignedPost fails { Error } {
+        if !follows_bucket(config, req) || req.bucket_region is .Some(_) { return Call.presign_post(req, conditions, expires_s)? }
+        let known = state.with { mut s => bucket_region_known(s, req.bucket) }
+        match known {
+            .Some(there) => Call.presign_post(in_bucket_region(req, there), conditions, expires_s)?,
+            .None => Call.presign_post(req, conditions, expires_s)?,
         }
     }
     ..

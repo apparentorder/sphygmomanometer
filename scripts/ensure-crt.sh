@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install the AWS CRT archives into backend/aws_crt/vendor, reusing a previous
-# install or the CI cache. v1.2.0 publishes a prebuilt archive; a platform with
+# install or the CI cache. v1.5.0 publishes a prebuilt archive; a platform with
 # no archive is built from the pinned blood-aws tag. Set SPHYGMO_CRT_FORCE=1 to
 # install again. Cache directory: $SPHYGMO_CRT_CACHE (default ~/.cache/sphygmo-crt).
 set -euo pipefail

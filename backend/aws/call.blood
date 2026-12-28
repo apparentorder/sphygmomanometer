@@ -190,6 +190,12 @@ pub struct Request {
     /// and is not a call of Amazon S3 to that same bucket by its name, to a region of the
     /// partition the settings are in, under settings without an address of their own.
     pub bucket_region: Option<BucketRegion> = .None
+    /// Support. Which observed call the request belongs to, how long the retry layer waited
+    /// before it, and whether it carries a trace context of the layers of this package: what
+    /// `aws.Call.Observed`, `aws.Call.Traced` and the retry layers write for each other and
+    /// for `aws.Call.Observed.Attempts` to read (`aws.Attempt`). Nothing of it is sent. New
+    /// in 1.4.0.
+    pub attempt: Attempt = Attempt {}
 }
 
 /// Sends operation calls: the one service every generated `Live` layer needs.
@@ -318,6 +324,26 @@ pub shareable service Call {
             kind: .Config,
             code: aws.error.NO_PRESIGNING,
             message: "this `aws.Call` presigns nothing (${req.api.sdk_id} ${req.operation}, ${expires_s} seconds): `aws.Call.Live` does, and a layer that wraps `aws.Call` passes `presign` on, which ending in `..` does",
+        }
+    }
+
+    /// The form a browser uploads an object to the bucket of `req` with (`Request.bucket`),
+    /// without credentials of its own: where the form is posted, and the fields that carry
+    /// its policy and the signature. The policy holds `conditions` and is good for
+    /// `expires_s` seconds, which is 604800 (seven days) at most. Nothing is sent.
+    /// `aws.s3.presign.post_object` calls this, with the conditions for the bucket and the
+    /// key, and returns every field of the form.
+    ///
+    /// `Call.Live` resolves the endpoint of the bucket as it does for `send` and asks
+    /// `aws.Signer`. A bucket whose endpoint is not signed with Signature Version 4 (a
+    /// directory bucket, a Multi-Region Access Point) is refused, as `UnsupportedAuth`. A
+    /// layer that answers every call itself presigns nothing: the answer here is
+    /// `NoPresigning`.
+    fn presign_post(req: Request, conditions: Vec<PostCondition>, expires_s: u64) -> PresignedPost fails { Error } {
+        fail Error {
+            kind: .Config,
+            code: aws.error.NO_PRESIGNING,
+            message: "this `aws.Call` presigns nothing (a form of ${conditions.len()} conditions for ${req.api.sdk_id} ${req.operation}, ${expires_s} seconds): `aws.Call.Live` does, and a layer that wraps `aws.Call` passes `presign_post` on, which ending in `..` does",
         }
     }
 }
@@ -1218,6 +1244,20 @@ pub layer Call.Live(config: Config): Call needs { Signer, Transport, std.sys.Ran
         headers.push(Header { name: "host", value: host_of(target.url)? })
         let http = HttpRequest { method: req.method.clone(), url: target.url.clone(), headers, body: req.body.clone() }
         Signer.presign(http, target.signing_region, target.signing_name, expires_s)?
+    }
+
+    fn presign_post(req: Request, conditions: Vec<PostCondition>, expires_s: u64) -> PresignedPost fails { Error } {
+        if req.api.auth != AUTH_SIGV4 {
+            fail Error { kind: .Config, code: aws.error.UNSUPPORTED_AUTH, message: "${req.api.sdk_id} ${req.operation} is not signed (`${req.api.auth}`), and the policy of a form is signed" }
+        }
+        if req.bucket.is_empty() {
+            fail Error { kind: .Config, code: aws.error.INVALID_REQUEST, message: "${req.api.sdk_id} ${req.operation}: a form uploads to a bucket, and the request names none (`Request.bucket`)" }
+        }
+        let target = target_for(rule_sets, config, req)?
+        if target.scheme != SCHEME_SIGV4 {
+            fail Error { kind: .Config, code: aws.error.UNSUPPORTED_AUTH, message: "${req.api.sdk_id} ${req.operation} goes to an endpoint that is signed with ${target.scheme}, and the policy of a form is signed with sigv4 only: a directory bucket and a Multi-Region Access Point take no upload by form" }
+        }
+        PresignedPost { url: target.url.clone(), fields: Signer.presign_post(conditions, target.signing_region, target.signing_name, expires_s)? }
     }
 }
 

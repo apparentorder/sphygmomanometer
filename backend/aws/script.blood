@@ -1,0 +1,121 @@
+/// What a generated `Test` layer is made of: the answers a test scripts for the operations of
+/// a service, and the inputs it reads back afterwards. `aws.sqstest` gives `aws.sqs.Sqs.Test`
+/// on them; the testing guide shows the whole of it.
+namespace aws
+
+/// One scripted answer of an operation that answers with an `O`.
+pub enum Scripted<O> {
+    Value(O)
+    Failure(Error)
+}
+
+/// The script of one operation of a generated service, in the `Test` layer of its client: the
+/// answers a test gives it, of type `O`, and the inputs it was called with, of type `I`.
+/// `aws.sqs.SqsScript` has one for each operation of Amazon SQS.
+pub struct Script<I, O> {
+    /// Given in order, one a call.
+    pub queued: Vec<Scripted<O>> = []
+    /// Its last element is given to every call once `queued` is used up. Without one such a
+    /// call fails.
+    pub always: Vec<Scripted<O>> = []
+    /// The inputs of the calls so far, in the order they came, those of calls that failed
+    /// among them: what a test reads in the script `SqsTest.script()` gives back. A test
+    /// leaves it empty in the script it writes.
+    pub requests: Vec<I> = []
+}
+
+/// The next call answers with `output`.
+pub fn Script.returns<I, O>(mut s: Script<I, O>, move output: O) {
+    s.queued.push(.Value(output))
+}
+
+/// The next call fails with `e`.
+pub fn Script.fails_with<I, O>(mut s: Script<I, O>, move e: Error) {
+    s.queued.push(.Failure(e))
+}
+
+/// Every call after the queued answers answers with `output`.
+pub fn Script.always_returns<I, O>(mut s: Script<I, O>, move output: O) {
+    s.always.push(.Value(output))
+}
+
+/// Every call after the queued answers fails with `e`.
+pub fn Script.always_fails_with<I, O>(mut s: Script<I, O>, move e: Error) {
+    s.always.push(.Failure(e))
+}
+
+/// Support. Keeps `input` and gives the next answer: what a generated `Test` layer calls.
+/// `operation` is the operation by its full name, `aws.sqs.Sqs.send_message`.
+pub fn Script.next<I: std.Clone, O: std.Clone>(mut s: Script<I, O>, operation: str, input: I) -> Result<O, Error> {
+    let at = s.requests.len()
+    s.requests.push(input.clone())
+    let answer = if at < s.queued.len() {
+        s.queued[at].clone()
+    } else if !s.always.is_empty() {
+        s.always[s.always.len() - 1].clone()
+    } else {
+        return .Err(Error {
+            kind: .Config,
+            code: aws.error.NOT_PROVIDED,
+            message: "`${operation}` was called ${at + 1} times, and the test scripted ${s.queued.len()} answers for it: give it one more with `returns` or `fails_with`, or one for every call with `always_returns`",
+        })
+    }
+    match answer {
+        .Value(o) => .Ok(o),
+        .Failure(e) => .Err(e),
+    }
+}
+
+/// The answer a test scripts for an operation that returns `aws.Streamed<O>`.
+pub struct ScriptedBody<O> {
+    pub output: O
+    pub body: Vec<u8> = []
+}
+
+/// The answer a test scripts for an operation that returns `aws.Events<O, E>` or
+/// `aws.Duplex<V, O, E>`.
+pub struct ScriptedEvents<O, E> {
+    pub output: O
+    pub events: Vec<E> = []
+}
+
+/// An error of a service as `aws.Call.Live` makes one of an error response: `code` is one of
+/// the constants of the client's `error` namespace.
+pub fn Error.of_service(code: str, status: u16) -> Error {
+    Error { kind: .Service, code: code.clone(), message: "scripted by the test", status, request_id: "test", retryable: status == 429 || status >= 500 }
+}
+
+namespace aws.internal
+
+/// What a generated `Test` layer gives for an operation: the scripted answer, or its failure.
+pub fn scripted<O: std.Clone>(answer: Result<O, aws.Error>) -> O fails { aws.Error } {
+    match answer {
+        .Ok(o) => o.clone(),
+        .Err(e) => fail e.clone(),
+    }
+}
+
+/// `scripted` for an operation that hands its payload over as it arrives.
+pub fn scripted_stream<O: std.Clone>(answer: Result<aws.ScriptedBody<O>, aws.Error>) -> aws.Streamed<O> fails { aws.Error } {
+    match answer {
+        .Ok(a) => aws.Streamed.new(a.output.clone(), aws.Body.from_bytes(a.body)),
+        .Err(e) => fail e.clone(),
+    }
+}
+
+/// `scripted` for an operation that answers with events.
+pub fn scripted_events<O: std.Clone, E: std.Clone>(answer: Result<aws.ScriptedEvents<O, E>, aws.Error>) -> aws.Events<O, E> fails { aws.Error } {
+    match answer {
+        .Ok(a) => aws.Events.from_events(a.output.clone(), a.events.clone()),
+        .Err(e) => fail e.clone(),
+    }
+}
+
+/// `scripted` for an operation that is sent events while it answers: what the program sends
+/// goes nowhere.
+pub fn scripted_duplex<I, O: std.Clone, E: std.Clone>(answer: Result<aws.ScriptedEvents<O, E>, aws.Error>) -> aws.Duplex<I, O, E> fails { aws.Error } {
+    match answer {
+        .Ok(a) => aws.Duplex.from_events(a.output.clone(), a.events.clone()),
+        .Err(e) => fail e.clone(),
+    }
+}

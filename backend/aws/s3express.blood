@@ -245,7 +245,8 @@ priv struct Opened {
 priv fn create_session(req: Request, asked: Moment) -> Opened needs { Call } fails { Error } {
     let api = req.api.clone()
     api.endpoint_params = []
-    let question = Request { api, operation: "CreateSession", method: "GET", path: "/?session", headers: [], body: [], bucket: req.bucket.clone() }
+    // Part of the call it is asked for: it carries the trace of that call (`sent_for`).
+    let question = sent_for(req, Request { api, operation: "CreateSession", method: "GET", path: "/?session", headers: [], body: [], bucket: req.bucket.clone() })
     let answered = try Call.send(question)
     let resp = match answered {
         .Ok(resp) => resp,

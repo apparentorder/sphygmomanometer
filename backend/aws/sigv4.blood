@@ -89,6 +89,20 @@ pub shareable service Signer {
             message: "this signer presigns nothing (${req.method} for ${signing_name} in ${signing_region}, ${expires_s} seconds): `aws.Signer.SigV4` and the layers of `aws.crt` do",
         }
     }
+
+    /// The fields of a form that carry the policy of a presigned POST and its signature: an
+    /// upload to Amazon S3 from a browser, without credentials of its own. The policy holds
+    /// `conditions` and is good for `expires_s` seconds from now, which is 604800 (seven
+    /// days) at most. See `aws.Call.presign_post`, and `aws.sigv4.post_fields` for the fields.
+    ///
+    /// A signer that only signs requests fails here, as `NoPresigning`.
+    fn presign_post(conditions: Vec<PostCondition>, signing_region: str, signing_name: str, expires_s: u64) -> Vec<Header> fails { Error } {
+        fail Error {
+            kind: .Config,
+            code: aws.error.NO_PRESIGNING,
+            message: "this signer presigns nothing (a form of ${conditions.len()} conditions for ${signing_name} in ${signing_region}, ${expires_s} seconds): `aws.Signer.SigV4` and the layers of `aws.crt` do",
+        }
+    }
 }
 
 /// A request that carries its signature in its URL: whoever sends it before it expires
@@ -148,6 +162,11 @@ pub layer Signer.SigV4: Signer needs { CredentialsProvider, std.sys.Clock } {
     fn presign(req: HttpRequest, signing_region: str, signing_name: str, expires_s: u64) -> Presigned fails { Error } {
         let creds = CredentialsProvider.credentials()?
         aws.sigv4.presign(req, creds, signing_region, signing_name, std.sys.Clock.wall(), expires_s)?
+    }
+
+    fn presign_post(conditions: Vec<PostCondition>, signing_region: str, signing_name: str, expires_s: u64) -> Vec<Header> fails { Error } {
+        let creds = CredentialsProvider.credentials()?
+        aws.sigv4.post_fields(creds, signing_region, signing_name, std.sys.Clock.wall(), expires_s, conditions)?
     }
 }
 

@@ -240,7 +240,11 @@ priv fn mark_attempt(mut req: Request, invocation: str, attempt: u32, max_attemp
 /// throttles, tries go out at the rate it bears, and the tries of the tasks that wait at once
 /// go out one after the other. Sending past the limit after some time would put back the load
 /// the limit is there to take away.
-priv fn limiter_wait(state: std.sync.Mutex<RetryState>, at: u64, max_delay_ms: u64) needs { std.sys.Clock } {
+///
+/// The answer is how long it waited, in milliseconds: what `Call.Observed.Attempts` tells of
+/// the try beside the pause before it (`Request.attempt`).
+priv fn limiter_wait(state: std.sync.Mutex<RetryState>, at: u64, max_delay_ms: u64) -> u64 needs { std.sys.Clock } {
+    let from = std.sys.Clock.now()
     loop {
         let now = seconds(std.sys.Clock.now())
         let wait = state.with { mut s => limiter_acquire(mut s.scopes[at].limiter, now) }
@@ -250,6 +254,7 @@ priv fn limiter_wait(state: std.sync.Mutex<RetryState>, at: u64, max_delay_ms: u
         // Nothing is held while a task sleeps.
         std.sys.Clock.sleep(std.time.millis(limiter_slice_ms(wait, max_delay_ms).to_i64()))
     }
+    (std.sys.Clock.now() - from) / 1_000_000
 }
 
 /// Sends `req` as the policy says. `adaptive` adds the rate limiter.
@@ -259,9 +264,12 @@ priv fn send_with(state: std.sync.Mutex<RetryState>, policy: RetryPolicy, adapti
     let invocation = (try std.Uuid.v4()).ok().map { move id => id.text() } ?? ""
     // One copy of the request, body included, for all the tries: only its two headers change.
     let trying = req.clone()
-    // `owed` is what a success gives back to the quota: what the last retry took.
-    loop (attempt: u32 = 1, owed: u64 = RETRY_PAYBACK) {
-        if adaptive { limiter_wait(state, at, policy.max_delay_ms) }
+    // `owed` is what a success gives back to the quota: what the last retry took. `paused` is
+    // the pause before this try: for the first, what a layer above made before the request.
+    loop (attempt: u32 = 1, owed: u64 = RETRY_PAYBACK, paused: u64 = req.attempt.paused_ms) {
+        let waited = if adaptive { limiter_wait(state, at, policy.max_delay_ms) } else { 0 }
+        // How long this try was waited for (`Request.attempt`), which is not sent.
+        trying.attempt.paused_ms = paused + waited
         mark_attempt(mut trying, invocation, attempt, policy.max_attempts)
         let result = try Call.send(trying)
         let failure = aws.internal.failure_of(req, result)
@@ -280,7 +288,7 @@ priv fn send_with(state: std.sync.Mutex<RetryState>, policy: RetryPolicy, adapti
         let .Some(taken) = state.with { mut s => s.take(at, cost) } else { break aws.internal.outcome(move result)? }
         let pause = policy.pause_ms(attempt - 1, entropy(), failure.asked_ms)
         std.sys.Clock.sleep(std.time.millis(pause.to_i64()))
-        continue(attempt + 1, taken)
+        continue(attempt + 1, taken, pause)
     }
 }
 
@@ -353,12 +361,19 @@ pub layer Call.Retry.Adaptive(policy: RetryPolicy): Call needs { Call, std.sys.C
 /// between its calls, and for a test that counts sleeps.
 pub layer Call.Retry.Simple(policy: RetryPolicy): Call needs { Call, std.sys.Clock } {
     fn send(req: Request) -> HttpResponse fails { Error } {
+        // The first try is the request as it came. A later one is a copy that says how long
+        // the pause before it was (`Request.attempt`), which is not sent.
+        let result = try Call.send(req)
+        let failure = aws.internal.failure_of(req, result)
+        if !failure.retryable || policy.max_attempts <= 1 { return aws.internal.outcome(move result)? }
+        let trying = req.clone()
         loop (attempt: u32 = 1) {
-            let result = try Call.send(req)
-            let failure = aws.internal.failure_of(req, result)
-            if !failure.retryable || attempt >= policy.max_attempts { break aws.internal.outcome(move result)? }
             let pause = policy.simple_delay_ms(attempt, std.sys.Clock.now())
             std.sys.Clock.sleep(std.time.millis(pause.to_i64()))
+            trying.attempt.paused_ms = pause
+            let again = try Call.send(trying)
+            let failed = aws.internal.failure_of(req, again)
+            if !failed.retryable || attempt + 1 >= policy.max_attempts { break aws.internal.outcome(move again)? }
             continue(attempt + 1)
         }
     }
