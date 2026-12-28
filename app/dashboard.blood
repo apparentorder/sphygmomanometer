@@ -1,0 +1,285 @@
+/// Parse a CloudWatch dashboard body into panels the app can plot.
+namespace sphygmo.dashboard
+
+pub const ID_PREFIX: str = "cloudwatch:"
+
+pub fn dashboard_id(name: str) -> str {
+    "${ID_PREFIX}${name}"
+}
+
+pub fn dashboard_name(id: str) -> Option<str> {
+    if !id.starts_with(ID_PREFIX) { return .None }
+    let name = id[ID_PREFIX.len()..].clone()
+    if name.is_empty() { .None } else { .Some(name) }
+}
+
+pub fn definition(name: str, body: str) -> sphygmo.catalog.Dashboard fails { aws.Error } {
+    let root = std.json.Cursor.new(std.bytes.of_str(body).view_of())
+    let widgets = try { root.opt_field("widgets")? } catch {
+        _ => fail aws.Error { kind: .Config, code: "BadDashboard", message: "dashboard `${name}` body is not JSON" },
+    }
+    let parsed: Vec<(i64, i64, u64, sphygmo.catalog.Panel)> = []
+    match widgets {
+        .Some(list) => {
+            let cursor = list
+            let i: u64 = 0
+            loop {
+                let .Some(widget) = (try { cursor.next_elem()? } catch { _ => .None }) else { break }
+                let y = int_field(widget, "y")
+                let x = int_field(widget, "x")
+                parsed.push((y, x, i, panel(widget, i)))
+                i += 1
+            }
+        },
+        .None => {},
+    }
+    sort_panels(mut parsed)
+    let panels: Vec<sphygmo.catalog.Panel> = []
+    for item in parsed {
+        panels.push(item.3.clone())
+    }
+    sphygmo.catalog.Dashboard {
+        id: dashboard_id(name),
+        title: name.clone(),
+        summary: "CloudWatch dashboard",
+        panels,
+    }
+}
+
+priv fn sort_panels(mut parsed: Vec<(i64, i64, u64, sphygmo.catalog.Panel)>) {
+    let i: u64 = 1
+    while i < parsed.len() {
+        let j = i
+        while j > 0 && before(parsed[j], parsed[j - 1]) {
+            let tmp = parsed[j].clone()
+            parsed[j] = parsed[j - 1].clone()
+            parsed[j - 1] = tmp
+            j -= 1
+        }
+        i += 1
+    }
+}
+
+priv fn before(a: (i64, i64, u64, sphygmo.catalog.Panel), b: (i64, i64, u64, sphygmo.catalog.Panel)) -> bool {
+    if a.0 != b.0 { return a.0 < b.0 }
+    if a.1 != b.1 { return a.1 < b.1 }
+    a.2 < b.2
+}
+
+priv fn int_field(c: std.json.Cursor, key: str) -> i64 {
+    match sphygmo.jsonwalk.number_field(c, key) {
+        .Some(v) => v.to_i64(),
+        .None => 0,
+    }
+}
+
+priv fn panel(widget: std.json.Cursor, index: u64) -> sphygmo.catalog.Panel {
+    let kind = sphygmo.jsonwalk.field_text(widget, "type") ?? "metric"
+    let props = match (try { widget.opt_field("properties")? }) {
+        .Ok(.Some(v)) => v,
+        _ => widget,
+    }
+    let title = nonempty(sphygmo.jsonwalk.field_text(props, "title"))
+    match kind {
+        "metric" => metric_panel(props, title, index),
+        "text" => sphygmo.catalog.Panel {
+            id: "cw-${index}",
+            title: title ?? "Text",
+            body_text: .Some(sphygmo.jsonwalk.field_text(props, "markdown") ?? ""),
+        },
+        _ => sphygmo.catalog.Panel {
+            id: "cw-${index}",
+            title: title ?? kind.clone(),
+            note: .Some("${kind} widgets are not plotted yet."),
+        },
+    }
+}
+
+priv fn metric_panel(props: std.json.Cursor, title: Option<str>, index: u64) -> sphygmo.catalog.Panel {
+    let default_stat = nonempty(sphygmo.jsonwalk.field_text(props, "stat")) ?? "Average"
+    let widget_region = nonempty(sphygmo.jsonwalk.field_text(props, "region"))
+    let widget_axis = axis_of(sphygmo.jsonwalk.field_text(props, "yAxis")) ?? .Left
+    let queries: Vec<sphygmo.catalog.PanelQuery> = []
+    let previous: Vec<str> = []
+    let saw_expression = false
+    match (try { props.opt_field("metrics")? }) {
+        .Ok(.Some(list)) => {
+            let cursor = list
+            loop {
+                let .Some(item) = (try { cursor.next_elem()? } catch { _ => .None }) else { break }
+                if is_expression(item) {
+                    saw_expression = true
+                    continue
+                }
+                let .Some(query) = metric_query(item, default_stat, widget_region, widget_axis, previous) else { continue }
+                previous = query_tokens(item)
+                queries.push(query)
+            }
+        },
+        _ => {},
+    }
+    let note: Option<str> = if queries.is_empty() && saw_expression {
+        .Some("This panel uses a metric expression this version does not plot yet.")
+    } else if saw_expression {
+        .Some("Metric expressions on this panel are not plotted yet.")
+    } else if queries.is_empty() {
+        .Some("This panel has no metrics this version can plot.")
+    } else {
+        .None
+    }
+    let first: Option<sphygmo.catalog.PanelQuery> = if queries.is_empty() { .None } else { .Some(queries[0].clone()) }
+    let stat_name = match first { .Some(q) => q.statistic.clone(), .None => default_stat.clone() }
+    sphygmo.catalog.Panel {
+        id: "cw-${index}",
+        title: title.clone() ?? (match first { .Some(q) => q.metric.name.clone(), .None => "Metric" }),
+        r#namespace: match first { .Some(q) => q.metric.namespace.clone(), .None => "" },
+        metric_name: match first { .Some(q) => q.metric.name.clone(), .None => "" },
+        statistic: sphygmo.model.Statistic.parse(stat_name) ?? .Average,
+        statistic_title: shared_stat(queries, default_stat),
+        queries,
+        note,
+        r#region: widget_region,
+    }
+}
+
+priv fn metric_query(
+    item: std.json.Cursor,
+    default_stat: str,
+    widget_region: Option<str>,
+    widget_axis: sphygmo.model.AxisSide,
+    previous: Vec<str>,
+) -> Option<sphygmo.catalog.PanelQuery> {
+    let kind = try { item.kind()? } catch { _ => return .None }
+    if !(kind is .Array) { return .None }
+    let parts: Vec<std.json.Cursor> = []
+    let list = item
+    loop {
+        let .Some(part) = (try { list.next_elem()? } catch { _ => .None }) else { break }
+        parts.push(part)
+    }
+    if parts.is_empty() { return .None }
+    let options: Option<std.json.Cursor> = .None
+    let last = parts[parts.len() - 1]
+    if (try { last.kind()? } catch { _ => return .None }) is .Object {
+        options = .Some(last)
+        let trimmed: Vec<std.json.Cursor> = []
+        let n: u64 = 0
+        while n + 1 < parts.len() {
+            trimmed.push(parts[n].clone())
+            n += 1
+        }
+        parts = trimmed
+    }
+    let tokens: Vec<str> = []
+    for p in parts {
+        let .Some(t) = sphygmo.jsonwalk.text(p) else { return .None }
+        tokens.push(t)
+    }
+    if tokens.len() < 2 { return .None }
+    let i: u64 = 0
+    while i < tokens.len() {
+        if tokens[i] == "." && i < previous.len() { tokens[i] = previous[i].clone() }
+        i += 1
+    }
+    if options is .Some(opts) {
+        if sphygmo.jsonwalk.field_flag(opts, "visible") == .Some(false) { return .None }
+    }
+    let dims: Vec<sphygmo.model.Dimension> = []
+    let d: u64 = 2
+    while d + 1 < tokens.len() {
+        dims.push(sphygmo.model.Dimension { name: tokens[d].clone(), value: tokens[d + 1].clone() })
+        d += 2
+    }
+    let stat = match options {
+        .Some(opts) => nonempty(sphygmo.jsonwalk.field_text(opts, "stat")) ?? default_stat.clone(),
+        .None => default_stat.clone(),
+    }
+    let label: Option<str> = match options { .Some(opts) => nonempty(sphygmo.jsonwalk.field_text(opts, "label")), .None => .None }
+    let picked_region: Option<str> = match options {
+        .Some(opts) => match nonempty(sphygmo.jsonwalk.field_text(opts, "region")) {
+            .Some(v) => .Some(v),
+            .None => widget_region.clone(),
+        },
+        .None => widget_region.clone(),
+    }
+    let axis = match options {
+        .Some(opts) => match axis_of(sphygmo.jsonwalk.field_text(opts, "yAxis")) {
+            .Some(v) => v,
+            .None => widget_axis,
+        },
+        .None => widget_axis,
+    }
+    .Some(sphygmo.catalog.PanelQuery {
+        metric: sphygmo.model.Metric { r#namespace: tokens[0].clone(), name: tokens[1].clone(), dimensions: dims },
+        statistic: stat,
+        label,
+        r#region: picked_region,
+        axis,
+    })
+}
+
+priv fn query_tokens(item: std.json.Cursor) -> Vec<str> {
+    let tokens: Vec<str> = []
+    let kind = try { item.kind()? } catch { _ => return tokens }
+    if !(kind is .Array) { return tokens }
+    let list = item
+    let parts: Vec<std.json.Cursor> = []
+    loop {
+        let .Some(part) = (try { list.next_elem()? } catch { _ => .None }) else { break }
+        parts.push(part)
+    }
+    if !parts.is_empty() && ((try { parts[parts.len() - 1].kind()? } catch { _ => return tokens }) is .Object) {
+        let trimmed: Vec<std.json.Cursor> = []
+        let n: u64 = 0
+        while n + 1 < parts.len() {
+            trimmed.push(parts[n].clone())
+            n += 1
+        }
+        parts = trimmed
+    }
+    for p in parts {
+        if sphygmo.jsonwalk.text(p) is .Some(t) { tokens.push(t) }
+    }
+    tokens
+}
+
+priv fn is_expression(item: std.json.Cursor) -> bool {
+    let kind = try { item.kind()? } catch { _ => return false }
+    if kind is .Object {
+        return (try { item.opt_field("expression")? } catch { _ => .None }) is .Some(_)
+    }
+    if kind is .Array {
+        let list = item
+        let .Some(first) = (try { list.next_elem()? } catch { _ => .None }) else { return false }
+        let first_kind = try { first.kind()? } catch { _ => return false }
+        return (first_kind is .Object) && ((try { first.opt_field("expression")? } catch { _ => .None }) is .Some(_))
+    }
+    false
+}
+
+priv fn shared_stat(queries: Vec<sphygmo.catalog.PanelQuery>, fallback: str) -> str {
+    if queries.is_empty() { return fallback.clone() }
+    let first = queries[0].statistic.clone()
+    for q in queries {
+        if q.statistic != first { return "Mixed" }
+    }
+    first
+}
+
+priv fn axis_of(text: Option<str>) -> Option<sphygmo.model.AxisSide> {
+    match text {
+        .Some(v) => match std.text.lower(v) {
+            "left" => .Some(.Left),
+            "right" => .Some(.Right),
+            _ => .None,
+        },
+        .None => .None,
+    }
+}
+
+priv fn nonempty(text: Option<str>) -> Option<str> {
+    match text {
+        .Some(v) => if v.is_empty() { .None } else { .Some(v.clone()) },
+        .None => .None,
+    }
+}

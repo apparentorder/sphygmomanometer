@@ -1,0 +1,177 @@
+/// Built-in CloudWatch dashboards.
+namespace sphygmo.catalog
+
+@derive(Default)
+pub struct PanelQuery {
+    pub metric: sphygmo.model.Metric
+    pub statistic: str
+    pub label: Option<str> = .None
+    pub r#region: Option<str> = .None
+    pub axis: sphygmo.model.AxisSide = .Left
+}
+
+@derive(Default)
+pub struct Panel {
+    pub id: str = ""
+    pub title: str = ""
+    pub r#namespace: str = ""
+    pub metric_name: str = ""
+    pub statistic: sphygmo.model.Statistic = .Average
+    pub statistic_title: str = ""
+    pub queries: Vec<PanelQuery> = []
+    pub body_text: Option<str> = .None
+    pub note: Option<str> = .None
+    pub r#region: Option<str> = .None
+}
+
+@derive(Default)
+pub struct Dashboard {
+    pub id: str
+    pub title: str
+    pub summary: str
+    pub panels: Vec<Panel> = []
+}
+
+@derive(Default)
+pub struct PanelResult {
+    pub id: str
+    pub title: str
+    pub statistic_title: str = ""
+    pub series: Vec<sphygmo.model.Series> = []
+    pub state: sphygmo.model.LoadState = .Idle
+    pub body_text: Option<str> = .None
+    pub note: Option<str> = .None
+}
+
+fn panel(id: str, title: str, r#namespace: str, metric_name: str, statistic: sphygmo.model.Statistic) -> Panel {
+    Panel {
+        id: id.clone(),
+        title: title.clone(),
+        r#namespace: r#namespace.clone(),
+        metric_name: metric_name.clone(),
+        statistic,
+        statistic_title: sphygmo.model.Statistic.title(statistic),
+    }
+}
+
+fn dash(id: str, title: str, summary: str, move panels: Vec<Panel>) -> Dashboard {
+    Dashboard { id: id.clone(), title: title.clone(), summary: summary.clone(), panels }
+}
+
+pub fn all() -> Vec<Dashboard> {
+    [
+        dash("apigateway", "API Gateway", "Requests, latency, errors, and WebSocket traffic.", [
+            panel("apigateway-count", "Requests", "AWS/ApiGateway", "Count", .Sum),
+            panel("apigateway-latency", "Latency", "AWS/ApiGateway", "Latency", .Average),
+            panel("apigateway-integration", "Integration latency", "AWS/ApiGateway", "IntegrationLatency", .Average),
+            panel("apigateway-rest-4xx", "REST 4XX", "AWS/ApiGateway", "4XXError", .Sum),
+            panel("apigateway-rest-5xx", "REST 5XX", "AWS/ApiGateway", "5XXError", .Sum),
+            panel("apigateway-http-4xx", "HTTP 4xx", "AWS/ApiGateway", "4xx", .Sum),
+            panel("apigateway-http-5xx", "HTTP 5xx", "AWS/ApiGateway", "5xx", .Sum),
+            panel("apigateway-data", "Data processed", "AWS/ApiGateway", "DataProcessed", .Sum),
+            panel("apigateway-connects", "WebSocket connects", "AWS/ApiGateway", "ConnectCount", .Sum),
+            panel("apigateway-messages", "WebSocket messages", "AWS/ApiGateway", "MessageCount", .Sum),
+            panel("apigateway-client", "WebSocket client errors", "AWS/ApiGateway", "ClientError", .Sum),
+            panel("apigateway-integration-error", "WebSocket integration errors", "AWS/ApiGateway", "IntegrationError", .Sum),
+            panel("apigateway-execution", "WebSocket execution errors", "AWS/ApiGateway", "ExecutionError", .Sum),
+        ]),
+        dash("alb", "ALB overview", "Request volume, latency, errors, and target health", [
+            panel("alb-requests", "Requests", "AWS/ApplicationELB", "RequestCount", .Sum),
+            panel("alb-latency", "Target response time", "AWS/ApplicationELB", "TargetResponseTime", .Average),
+            panel("alb-target-5xx", "Target 5xx", "AWS/ApplicationELB", "HTTPCode_Target_5XX_Count", .Sum),
+            panel("alb-elb-5xx", "Load balancer 5xx", "AWS/ApplicationELB", "HTTPCode_ELB_5XX_Count", .Sum),
+            panel("alb-target-4xx", "Target 4xx", "AWS/ApplicationELB", "HTTPCode_Target_4XX_Count", .Sum),
+            panel("alb-healthy", "Healthy hosts", "AWS/ApplicationELB", "HealthyHostCount", .Average),
+            panel("alb-unhealthy", "Unhealthy hosts", "AWS/ApplicationELB", "UnHealthyHostCount", .Maximum),
+        ]),
+        dash("cloudfront", "CloudFront", "Requests, bytes, and error rates. Queries the partition primary region.", [
+            panel("cloudfront-requests", "Requests", "AWS/CloudFront", "Requests", .Sum),
+            panel("cloudfront-bytes-down", "Bytes downloaded", "AWS/CloudFront", "BytesDownloaded", .Sum),
+            panel("cloudfront-bytes-up", "Bytes uploaded", "AWS/CloudFront", "BytesUploaded", .Sum),
+            panel("cloudfront-4xx", "4xx error rate", "AWS/CloudFront", "4xxErrorRate", .Average),
+            panel("cloudfront-5xx", "5xx error rate", "AWS/CloudFront", "5xxErrorRate", .Average),
+            panel("cloudfront-errors", "Total error rate", "AWS/CloudFront", "TotalErrorRate", .Average),
+        ]),
+        dash("dynamodb", "DynamoDB", "Consumed capacity, throttles, and failed conditional writes", [
+            panel("dynamodb-read", "Consumed read capacity", "AWS/DynamoDB", "ConsumedReadCapacityUnits", .Sum),
+            panel("dynamodb-write", "Consumed write capacity", "AWS/DynamoDB", "ConsumedWriteCapacityUnits", .Sum),
+            panel("dynamodb-read-throttle", "Read throttle events", "AWS/DynamoDB", "ReadThrottleEvents", .Sum),
+            panel("dynamodb-write-throttle", "Write throttle events", "AWS/DynamoDB", "WriteThrottleEvents", .Sum),
+            panel("dynamodb-conditional", "Conditional check failures", "AWS/DynamoDB", "ConditionalCheckFailedRequests", .Sum),
+        ]),
+        dash("dsql", "DSQL", "Transactions, latency, conflicts, DPU usage, and storage", [
+            panel("dsql-transactions", "Total transactions", "AWS/AuroraDSQL", "TotalTransactions", .Sum),
+            panel("dsql-commit", "Commit latency", "AWS/AuroraDSQL", "CommitLatency", .Average),
+            panel("dsql-conflicts", "OCC conflicts", "AWS/AuroraDSQL", "OccConflicts", .Sum),
+            panel("dsql-timeouts", "Query timeouts", "AWS/AuroraDSQL", "QueryTimeouts", .Sum),
+            panel("dsql-read-dpu", "Read DPU", "AWS/AuroraDSQL", "ReadDPU", .Sum),
+            panel("dsql-write-dpu", "Write DPU", "AWS/AuroraDSQL", "WriteDPU", .Sum),
+            panel("dsql-compute-dpu", "Compute DPU", "AWS/AuroraDSQL", "ComputeDPU", .Sum),
+            panel("dsql-connections", "Connections", "AWS/AuroraDSQL", "ClusterConnectionCount", .Average),
+            panel("dsql-storage", "Cluster storage", "AWS/AuroraDSQL", "ClusterStorageSize", .Average),
+        ]),
+        dash("ec2", "EC2", "CPU, network, and status checks by instance", [
+            panel("ec2-cpu", "CPU utilization", "AWS/EC2", "CPUUtilization", .Average),
+            panel("ec2-net-in", "Network in", "AWS/EC2", "NetworkIn", .Sum),
+            panel("ec2-net-out", "Network out", "AWS/EC2", "NetworkOut", .Sum),
+            panel("ec2-status", "Status check failed", "AWS/EC2", "StatusCheckFailed", .Maximum),
+        ]),
+        dash("lambda", "Lambda", "Invocations, errors, duration, throttles, and concurrency", [
+            panel("lambda-invocations", "Invocations", "AWS/Lambda", "Invocations", .Sum),
+            panel("lambda-errors", "Errors", "AWS/Lambda", "Errors", .Sum),
+            panel("lambda-duration", "Duration", "AWS/Lambda", "Duration", .Average),
+            panel("lambda-throttles", "Throttles", "AWS/Lambda", "Throttles", .Sum),
+            panel("lambda-concurrency", "Concurrent executions", "AWS/Lambda", "ConcurrentExecutions", .Maximum),
+        ]),
+        dash("rds", "RDS", "CPU, connections, memory, storage, latency, and I/O", [
+            panel("rds-cpu", "CPU utilization", "AWS/RDS", "CPUUtilization", .Average),
+            panel("rds-connections", "Connections", "AWS/RDS", "DatabaseConnections", .Average),
+            panel("rds-memory", "Freeable memory", "AWS/RDS", "FreeableMemory", .Average),
+            panel("rds-storage", "Free storage", "AWS/RDS", "FreeStorageSpace", .Average),
+            panel("rds-read-latency", "Read latency", "AWS/RDS", "ReadLatency", .Average),
+            panel("rds-write-latency", "Write latency", "AWS/RDS", "WriteLatency", .Average),
+            panel("rds-read-iops", "Read IOPS", "AWS/RDS", "ReadIOPS", .Average),
+            panel("rds-write-iops", "Write IOPS", "AWS/RDS", "WriteIOPS", .Average),
+            panel("rds-queue", "Disk queue depth", "AWS/RDS", "DiskQueueDepth", .Average),
+            panel("rds-swap", "Swap usage", "AWS/RDS", "SwapUsage", .Average),
+        ]),
+        dash("s3", "S3", "Bucket size, object count, requests, errors, bytes, and latency", [
+            panel("s3-size", "Bucket size", "AWS/S3", "BucketSizeBytes", .Average),
+            panel("s3-objects", "Object count", "AWS/S3", "NumberOfObjects", .Average),
+            panel("s3-requests", "All requests", "AWS/S3", "AllRequests", .Sum),
+            panel("s3-get", "GET requests", "AWS/S3", "GetRequests", .Sum),
+            panel("s3-put", "PUT requests", "AWS/S3", "PutRequests", .Sum),
+            panel("s3-download", "Bytes downloaded", "AWS/S3", "BytesDownloaded", .Sum),
+            panel("s3-upload", "Bytes uploaded", "AWS/S3", "BytesUploaded", .Sum),
+            panel("s3-4xx", "4xx errors", "AWS/S3", "4xxErrors", .Sum),
+            panel("s3-5xx", "5xx errors", "AWS/S3", "5xxErrors", .Sum),
+            panel("s3-first-byte", "First byte latency", "AWS/S3", "FirstByteLatency", .Average),
+            panel("s3-latency", "Total request latency", "AWS/S3", "TotalRequestLatency", .Average),
+        ]),
+        dash("overview", "Service overview", "A short cross-service view of traffic, errors, and saturation", [
+            panel("overview-alb-requests", "ALB requests", "AWS/ApplicationELB", "RequestCount", .Sum),
+            panel("overview-alb-5xx", "ALB target 5xx", "AWS/ApplicationELB", "HTTPCode_Target_5XX_Count", .Sum),
+            panel("overview-ec2-cpu", "EC2 CPU", "AWS/EC2", "CPUUtilization", .Average),
+            panel("overview-lambda-errors", "Lambda errors", "AWS/Lambda", "Errors", .Sum),
+            panel("overview-rds-cpu", "RDS CPU", "AWS/RDS", "CPUUtilization", .Average),
+            panel("overview-cloudfront-requests", "CloudFront requests", "AWS/CloudFront", "Requests", .Sum),
+        ]),
+    ]
+}
+
+pub fn dashboard(id: str) -> Option<Dashboard> {
+    for d in all() {
+        if d.id == id { return .Some(d.clone()) }
+    }
+    .None
+}
+
+pub fn metrics_for(panel: Panel, catalog: Vec<sphygmo.model.Metric>) -> Vec<sphygmo.model.Metric> {
+    let out: Vec<sphygmo.model.Metric> = []
+    for m in catalog {
+        if m.namespace == panel.namespace && m.name == panel.metric_name {
+            out.push(m.clone())
+        }
+    }
+    sphygmo.model.sort_metrics(out, .Name, true)
+}

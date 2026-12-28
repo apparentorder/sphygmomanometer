@@ -2,14 +2,16 @@
 
 Native macOS AWS CloudWatch Metrics client (v0.4.0).
 
-SwiftUI frontend on macOS 15+ (Apple Silicon) with a Blood backend over
-[`blood-aws`](https://github.com/guizmaii-opensource/blood-aws) `v1.5.0`.
+The shipping Mac app is still the SwiftUI frontend on macOS 15+ (Apple Silicon)
+with a Blood backend over [`blood-aws`](https://github.com/guizmaii-opensource/blood-aws) `v1.5.0`.
+`app/` is the Blood-only window: `pkg/ui` for the shell and hemocharts for the graphs.
 
 ## Architecture
 
 ```
 macos/          SwiftUI app + SwiftPM tests (mockable CloudWatchClient)
 backend/        Blood package: generated CloudWatch client, config/creds, FFI
+app/            Blood UI: pkg/ui shell, hemocharts graphs, mock and live clients
 scripts/        install, Linux gate, macOS build, CI app fetch
 ```
 
@@ -95,6 +97,13 @@ export PATH="$HOME/.blood/bin:$PATH"
 ./scripts/linux-backend.sh
 # or:
 cd backend && blood check && blood test
+cd ../app && blood check && blood test
+```
+
+Mock window, from the repository root after the CRT is installed:
+
+```sh
+SPHYGMO_CLIENT=mock blood run sphygmo.main
 ```
 
 ## macOS app
@@ -178,6 +187,7 @@ backend/
   schema.binding            FFI symbol list
   aws/                      vendored blood-aws v1.5.0 protocol package
   aws_crt/                  vendored aws.crt v1.5.0
+app/                        Blood UI over the same backend
 macos/
   Sources/SphygmomanometerCore/   models, protocol, mock, view-model, dashboards, cost
   Sources/SphygmomanometerApp/    SwiftUI

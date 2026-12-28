@@ -20,4 +20,9 @@ OUT=${RUNNER_TEMP:-/tmp}/sphygmo-build
 mkdir -p "$OUT"
 blood build sphygmomanometer.c_api.c_entry --emit cdylib --emit-header "$OUT/sphygmo.h" -o "$OUT/libsphygmo.so"
 "$ROOT/scripts/validate-binding.sh" "$ROOT/backend/schema.binding" "$OUT/sphygmo.h"
+
+cd "$ROOT/app"
+blood check
+blood test
+blood build sphygmo.main -o "$OUT/sphygmo"
 echo "linux-backend: ok"

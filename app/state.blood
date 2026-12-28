@@ -1,0 +1,607 @@
+/// Window state and updates for the Blood CloudWatch client.
+namespace sphygmo.state
+
+@derive(Eq)
+pub enum Msg {
+    Boot
+    PickProfile(u64)
+    PickRegion(u64)
+    ToggleProfileMenu
+    ToggleRegionMenu
+    Search(str)
+    ClearSearch
+    ToggleMetric(u64)
+    CycleStat(u64)
+    ToggleAxis(u64)
+    Sort(sphygmo.model.TableSort)
+    PickPeriod(u64)
+    PickRange(u64)
+    PickRefresh(u64)
+    Refresh
+    Tick
+    ShowMetrics
+    OpenBuiltin(u64)
+    OpenCloudWatch(u64)
+    DashboardTabBuiltIn
+    DashboardTabCloudWatch
+    FocusPanel(u64)
+    ClearPanel
+    Hover(str)
+    Zoom(std.time.Timestamp, std.time.Timestamp)
+    ClearZoom
+    RefreshCreds
+}
+
+pub struct State {
+    pub mock: bool = false
+    pub catalog: Option<sphygmo.mock.Catalog> = .None
+    pub session: Option<sphygmo.live.Session> = .None
+    pub profiles: Vec<sphygmomanometer.profiles.AwsProfile> = []
+    pub regions: Vec<sphygmomanometer.profiles.AwsRegion> = []
+    pub profile_ix: Option<u64> = .None
+    pub region_ix: Option<u64> = .None
+    pub profile_menu: bool = false
+    pub region_menu: bool = false
+    pub metrics: Vec<sphygmo.model.Metric> = []
+    pub search: str = ""
+    pub selections: Vec<sphygmo.model.Selection> = []
+    pub sort: sphygmo.model.TableSort = .Namespace
+    pub ascending: bool = true
+    pub period: sphygmomanometer.query.PeriodChoice = .Auto
+    pub range: sphygmomanometer.query.TimePreset = .Days1
+    pub custom_start: Option<std.time.Timestamp> = .None
+    pub custom_end: Option<std.time.Timestamp> = .None
+    pub series: Vec<sphygmo.model.Series> = []
+    pub catalog_state: sphygmo.model.LoadState = .Idle
+    pub chart_state: sphygmo.model.LoadState = .Idle
+    pub message: str = ""
+    pub credential_message: str = ""
+    pub hover: str = ""
+    pub last_requests: u64 = 0
+    pub session_requests: u64 = 0
+    pub refresh: sphygmo.model.RefreshInterval = .FiveMinutes
+    pub dashboard_tab_cloudwatch: bool = false
+    pub dashboard_id: Option<str> = .None
+    pub opened: Option<sphygmo.catalog.Dashboard> = .None
+    pub cloudwatch_dashboards: Vec<str> = []
+    pub panels: Vec<sphygmo.catalog.PanelResult> = []
+    pub focused_panel: Option<u64> = .None
+    pub now: std.time.Timestamp = std.time.Timestamp { ns: 0 }
+}
+
+pub fn initial(mock: bool) -> State {
+    State { mock }
+}
+
+pub fn visible_metrics(s: State) -> Vec<sphygmo.model.Metric> {
+    let terms = sphygmo.model.search_terms(s.search)
+    let matched: Vec<sphygmo.model.Metric> = []
+    for m in s.metrics {
+        if sphygmo.model.matches(m, terms) { matched.push(m.clone()) }
+    }
+    let sorted = sphygmo.model.sort_metrics(matched, s.sort, s.ascending)
+    let selected: Vec<sphygmo.model.Metric> = []
+    for sel in s.selections {
+        selected.push(sel.metric.clone())
+    }
+    let (pinned, rest) = sphygmo.model.pinned(selected, sorted)
+    let out = pinned.clone()
+    for m in rest { out.push(m.clone()) }
+    out
+}
+
+pub fn selected_profile(s: State) -> Option<sphygmomanometer.profiles.AwsProfile> {
+    match s.profile_ix {
+        .Some(i) => if i < s.profiles.len() { .Some(s.profiles[i].clone()) } else { .None },
+        .None => .None,
+    }
+}
+
+pub fn selected_region(s: State) -> Option<sphygmomanometer.profiles.AwsRegion> {
+    match s.region_ix {
+        .Some(i) => if i < s.regions.len() { .Some(s.regions[i].clone()) } else { .None },
+        .None => .None,
+    }
+}
+
+pub fn handle(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.Host, aws.crt.Native } {
+    match move msg {
+        .Boot => boot(mut s),
+        .PickProfile(i) => pick_profile(mut s, i),
+        .PickRegion(i) => pick_region(mut s, i),
+        .ToggleProfileMenu => s.profile_menu = !s.profile_menu,
+        .ToggleRegionMenu => s.region_menu = !s.region_menu,
+        .Search(text) => s.search = text,
+        .ClearSearch => s.search = "",
+        .ToggleMetric(i) => toggle_metric(mut s, i),
+        .CycleStat(i) => cycle_stat(mut s, i),
+        .ToggleAxis(i) => toggle_axis(mut s, i),
+        .Sort(col) => {
+            if s.sort == col { s.ascending = !s.ascending } else { s.sort = col; s.ascending = true }
+        },
+        .PickPeriod(i) => {
+            let all = sphygmo.model.all_periods()
+            if i < all.len() { s.period = all[i]; reload_chart(mut s) }
+        },
+        .PickRange(i) => {
+            let all = sphygmo.model.all_presets()
+            if i < all.len() {
+                s.range = all[i]
+                s.custom_start = .None
+                s.custom_end = .None
+                reload_view(mut s)
+            }
+        },
+        .PickRefresh(i) => {
+            let all = sphygmo.model.all_refresh()
+            if i < all.len() { s.refresh = all[i]; schedule(s, mut cmds) }
+        },
+        .Refresh => reload_view(mut s),
+        .Tick => { reload_view(mut s); schedule(s, mut cmds) },
+        .ShowMetrics => {
+            s.dashboard_id = .None
+            s.opened = .None
+            s.panels = []
+            s.focused_panel = .None
+        },
+        .OpenBuiltin(i) => open_builtin(mut s, i),
+        .OpenCloudWatch(i) => open_cloudwatch(mut s, i),
+        .DashboardTabBuiltIn => s.dashboard_tab_cloudwatch = false,
+        .DashboardTabCloudWatch => {
+            s.dashboard_tab_cloudwatch = true
+            if s.cloudwatch_dashboards.is_empty() { load_dashboards(mut s) }
+            if !s.cloudwatch_dashboards.is_empty() { open_cloudwatch(mut s, 0) }
+        },
+        .FocusPanel(i) => s.focused_panel = .Some(i),
+        .ClearPanel => s.focused_panel = .None,
+        .Hover(text) => s.hover = text,
+        .Zoom(a, b) => zoom(mut s, a, b),
+        .ClearZoom => {
+            s.range = .Days1
+            s.custom_start = .None
+            s.custom_end = .None
+            reload_view(mut s)
+        },
+        .RefreshCreds => refresh_creds(mut s),
+    }
+}
+
+fn schedule(s: State, mut cmds: ui.Cmds<Msg>) {
+    match s.refresh.seconds() {
+        .Some(secs) => cmds.after(std.time.seconds(secs.to_i64()), .Tick),
+        .None => {},
+    }
+}
+
+pub fn boot(mut s: State) needs { std.sys.Host, aws.crt.Native } {
+    s.now = std.sys.Clock.wall()
+    s.catalog_state = .Loading
+    s.message = ""
+    if s.mock {
+        match (try { sphygmo.mock.load()? }) {
+            .Ok(cat) => {
+                s.profiles = cat.profiles.clone()
+                s.regions = sphygmomanometer.profiles.known_regions()
+                s.catalog = .Some(cat)
+            },
+            .Err(e) => {
+                s.catalog_state = .Failed
+                s.message = e.message.clone()
+                return
+            },
+        }
+    } else {
+        match (try { sphygmomanometer.profiles.load_profiles()? }) {
+            .Ok(list) => s.profiles = list,
+            .Err(e) => {
+                s.catalog_state = .Failed
+                s.message = e.message.clone()
+                return
+            },
+        }
+        s.regions = sphygmomanometer.profiles.known_regions()
+    }
+    if s.profile_ix is .None && !s.profiles.is_empty() { s.profile_ix = .Some(0) }
+    if s.region_ix is .None {
+        let fallback = if s.regions.is_empty() { "" } else { s.regions[0].id.clone() }
+        let picked = match selected_profile(s) {
+            .Some(p) => p.region ?? fallback,
+            .None => fallback,
+        }
+        s.region_ix = region_index(s, picked)
+    }
+    open_session(mut s)
+    reload_metrics(mut s)
+    load_dashboards(mut s)
+}
+
+fn region_index(s: State, id: str) -> Option<u64> {
+    let i: u64 = 0
+    for r in s.regions {
+        if r.id == id { return .Some(i) }
+        i += 1
+    }
+    if s.regions.is_empty() { .None } else { .Some(0) }
+}
+
+fn pick_profile(mut s: State, i: u64) needs { std.sys.Host, aws.crt.Native } {
+    if i >= s.profiles.len() { return }
+    s.profile_ix = .Some(i)
+    s.profile_menu = false
+    if s.profiles[i].region is .Some(picked) {
+        s.region_ix = region_index(s, picked)
+    }
+    s.selections = []
+    s.series = []
+    s.chart_state = .Idle
+    open_session(mut s)
+    reload_metrics(mut s)
+    load_dashboards(mut s)
+    if s.dashboard_id is .Some(_) { reload_dashboard(mut s) }
+}
+
+fn pick_region(mut s: State, i: u64) needs { std.sys.Host, aws.crt.Native } {
+    if i >= s.regions.len() { return }
+    s.region_ix = .Some(i)
+    s.region_menu = false
+    s.selections = []
+    s.series = []
+    s.chart_state = .Idle
+    open_session(mut s)
+    reload_metrics(mut s)
+    load_dashboards(mut s)
+    if s.dashboard_id is .Some(_) { reload_dashboard(mut s) }
+}
+
+fn open_session(mut s: State) needs { std.sys.Host, aws.crt.Native } {
+    if s.mock { return }
+    if s.session is .Some(old) { sphygmo.live.close(old) }
+    s.session = .None
+    let .Some(profile) = selected_profile(s) else { return }
+    let .Some(picked) = selected_region(s) else { return }
+    match (try { sphygmo.live.open(profile.name, picked.id)? }) {
+        .Ok(session) => s.session = .Some(session),
+        .Err(e) => {
+            s.credential_message = e.message.clone()
+            s.message = e.message.clone()
+        },
+    }
+}
+
+fn reload_metrics(mut s: State) needs { std.sys.Host, aws.crt.Native } {
+    s.catalog_state = .Loading
+    s.credential_message = ""
+    let result: Result<Vec<sphygmo.model.Metric>, aws.Error> = if s.mock {
+        match s.catalog {
+            .Some(cat) => .Ok(sphygmo.mock.list_metrics(cat, .None)),
+            .None => .Err(aws.Error { kind: .Config, code: "NoCatalog", message: "fixtures are not loaded" }),
+        }
+    } else {
+        match (s.session, selected_region(s)) {
+            (.Some(session), .Some(picked)) => try { sphygmo.live.list_metrics(session, picked.id, .None)? },
+            _ => .Err(aws.Error { kind: .Config, code: "NoSession", message: "select a profile and region" }),
+        }
+    }
+    match result {
+        .Ok(list) => {
+            s.metrics = list
+            s.catalog_state = if s.metrics.is_empty() { .Empty } else { .Loaded }
+        },
+        .Err(e) => fail_load(mut s, e, true),
+    }
+}
+
+fn toggle_metric(mut s: State, i: u64) needs { std.sys.Host, aws.crt.Native } {
+    let rows = visible_metrics(s)
+    if i >= rows.len() { return }
+    let metric = rows[i]
+    let id = sphygmo.model.Metric.id(metric)
+    let next: Vec<sphygmo.model.Selection> = []
+    let removed = false
+    for sel in s.selections {
+        if sphygmo.model.Selection.id(sel) == id { removed = true } else { next.push(sel.clone()) }
+    }
+    if !removed { next.push(sphygmo.model.Selection { metric: metric.clone() }) }
+    s.selections = next
+    reload_chart(mut s)
+}
+
+fn cycle_stat(mut s: State, i: u64) needs { std.sys.Host, aws.crt.Native } {
+    if i >= s.selections.len() { return }
+    let all = sphygmo.model.Statistic.all()
+    let current = s.selections[i].statistic
+    let at: u64 = 0
+    let n: u64 = 0
+    for st in all {
+        if st == current { at = n }
+        n += 1
+    }
+    s.selections[i].statistic = all[(at + 1) % all.len()]
+    reload_chart(mut s)
+}
+
+fn toggle_axis(mut s: State, i: u64) {
+    if i >= s.selections.len() { return }
+    s.selections[i].axis = if s.selections[i].axis is .Left { .Right } else { .Left }
+    let id = "q${i}"
+    let j: u64 = 0
+    while j < s.series.len() {
+        if s.series[j].id == id { s.series[j].axis = s.selections[i].axis }
+        j += 1
+    }
+}
+
+fn reload_view(mut s: State) needs { std.sys.Host, aws.crt.Native } {
+    s.now = std.sys.Clock.wall()
+    if s.dashboard_id is .Some(_) { reload_dashboard(mut s) } else { reload_chart(mut s) }
+}
+
+fn reload_chart(mut s: State) needs { std.sys.Host, aws.crt.Native } {
+    if s.selections.is_empty() {
+        s.series = []
+        s.chart_state = .Empty
+        return
+    }
+    s.chart_state = .Loading
+    let req = sphygmo.query.make_request(s.selections, s.period, s.range, s.custom_start, s.custom_end, s.now)
+    s.last_requests = req.queries.len()
+    s.session_requests += req.queries.len()
+    let result = fetch_series(s, current_region(s), req.clone())
+    match result {
+        .Ok(rows) => {
+            let with_units = sphygmo.present.applying(rows, req.queries)
+            s.series = sphygmo.present.present(with_units, req.queries, s.selections)
+            s.chart_state = if empty_series(s.series) { .Empty } else { .Loaded }
+            s.message = ""
+        },
+        .Err(e) => fail_load(mut s, e, false),
+    }
+}
+
+fn fetch_series(s: State, r#region: str, req: sphygmo.query.Request) -> Result<Vec<sphygmo.model.Series>, aws.Error> needs { std.sys.Host, aws.crt.Native } {
+    if s.mock {
+        match s.catalog {
+            .Some(cat) => .Ok(sphygmo.mock.get_metric_data(cat, req)),
+            .None => .Err(aws.Error { kind: .Config, code: "NoCatalog", message: "fixtures are not loaded" }),
+        }
+    } else {
+        match s.session {
+            .Some(session) => try { sphygmo.live.get_metric_data(session, r#region, req)? },
+            .None => .Err(aws.Error { kind: .Config, code: "NoSession", message: "select a profile and region" }),
+        }
+    }
+}
+
+fn current_region(s: State) -> str {
+    match selected_region(s) {
+        .Some(r) => r.id.clone(),
+        .None => "us-east-1",
+    }
+}
+
+fn empty_series(series: Vec<sphygmo.model.Series>) -> bool {
+    for item in series {
+        if !item.datapoints.is_empty() { return false }
+    }
+    true
+}
+
+fn open_builtin(mut s: State, i: u64) needs { std.sys.Host, aws.crt.Native } {
+    let all = sphygmo.catalog.all()
+    if i >= all.len() { return }
+    s.dashboard_id = .Some(all[i].id.clone())
+    s.opened = .Some(all[i].clone())
+    s.focused_panel = .None
+    reload_dashboard(mut s)
+}
+
+fn open_cloudwatch(mut s: State, i: u64) needs { std.sys.Host, aws.crt.Native } {
+    if i >= s.cloudwatch_dashboards.len() { return }
+    let name = s.cloudwatch_dashboards[i].clone()
+    s.dashboard_id = .Some(sphygmo.dashboard.dashboard_id(name))
+    s.focused_panel = .None
+    let body = if s.mock {
+        match s.catalog {
+            .Some(cat) => sphygmo.mock.get_dashboard(cat, name) ?? "",
+            .None => "",
+        }
+    } else {
+        match s.session {
+            .Some(session) => match (try { sphygmo.live.get_dashboard(session, name)? }) {
+                .Ok(text) => text,
+                .Err(e) => { fail_load(mut s, e, false); return },
+            },
+            .None => "",
+        }
+    }
+    match (try { sphygmo.dashboard.definition(name, body)? }) {
+        .Ok(dash) => s.opened = .Some(dash),
+        .Err(e) => {
+            s.opened = .None
+            s.message = e.message.clone()
+            return
+        },
+    }
+    reload_dashboard(mut s)
+}
+
+fn load_dashboards(mut s: State) needs { std.sys.Host, aws.crt.Native } {
+    let result: Result<Vec<str>, aws.Error> = if s.mock {
+        match s.catalog {
+            .Some(cat) => .Ok(sphygmo.mock.list_dashboards(cat)),
+            .None => .Ok([]),
+        }
+    } else {
+        match s.session {
+            .Some(session) => try { sphygmo.live.list_dashboards(session)? },
+            .None => .Ok([]),
+        }
+    }
+    match result {
+        .Ok(list) => s.cloudwatch_dashboards = list,
+        .Err(e) => s.message = e.message.clone(),
+    }
+}
+
+fn reload_dashboard(mut s: State) needs { std.sys.Host, aws.crt.Native } {
+    let .Some(dash) = s.opened else { return }
+    s.panels = []
+    s.last_requests = 0
+    let i: u64 = 0
+    for panel in dash.panels {
+        if panel.body_text is .Some(text) {
+            s.panels.push(sphygmo.catalog.PanelResult {
+                id: panel.id.clone(),
+                title: panel.title.clone(),
+                state: .Loaded,
+                body_text: .Some(text.clone()),
+            })
+            i += 1
+            continue
+        }
+        let planned = planned_queries(s, panel)
+        if planned.is_empty() {
+            s.panels.push(sphygmo.catalog.PanelResult {
+                id: panel.id.clone(),
+                title: panel.title.clone(),
+                statistic_title: panel.statistic_title.clone(),
+                state: .Empty,
+                note: panel.note.clone(),
+            })
+            i += 1
+            continue
+        }
+        let selections: Vec<sphygmo.model.Selection> = []
+        for q in planned {
+            selections.push(sphygmo.model.Selection {
+                metric: q.metric.clone(),
+                statistic: sphygmo.model.Statistic.parse(q.statistic) ?? .Average,
+                axis: q.axis,
+            })
+        }
+        let req = sphygmo.query.make_request(selections, s.period, s.range, s.custom_start, s.custom_end, s.now)
+        // Keep dashboard statistic strings, including percentiles the picker does not offer.
+        let j: u64 = 0
+        for q in planned {
+            if j < req.queries.len() { req.queries[j].stat = q.statistic.clone() }
+            j += 1
+        }
+        let picked = panel_region(s, panel, planned)
+        s.last_requests += req.queries.len()
+        s.session_requests += req.queries.len()
+        match fetch_series(s, picked, req.clone()) {
+            .Ok(rows) => {
+                let labeled = label_panel(rows, req.queries, planned)
+                s.panels.push(sphygmo.catalog.PanelResult {
+                    id: panel.id.clone(),
+                    title: panel.title.clone(),
+                    statistic_title: panel.statistic_title.clone(),
+                    series: sphygmo.present.applying(labeled, req.queries),
+                    state: if empty_series(labeled) { .Empty } else { .Loaded },
+                    note: panel.note.clone(),
+                })
+            },
+            .Err(e) => {
+                fail_load(mut s, e, false)
+                return
+            },
+        }
+        i += 1
+    }
+}
+
+fn planned_queries(s: State, panel: sphygmo.catalog.Panel) -> Vec<sphygmo.catalog.PanelQuery> needs { std.sys.Host, aws.crt.Native } {
+    if !panel.queries.is_empty() { return panel.queries.clone() }
+    let catalog = if panel.namespace == "AWS/CloudFront" {
+        let partition = match selected_region(s) { .Some(r) => r.partition.clone(), .None => "aws" }
+        let picked = sphygmo.model.cloudfront_region(partition)
+        list_region_metrics(s, picked, .Some(panel.namespace.clone()))
+    } else {
+        s.metrics.clone()
+    }
+    let out: Vec<sphygmo.catalog.PanelQuery> = []
+    for m in sphygmo.catalog.metrics_for(panel, catalog) {
+        out.push(sphygmo.catalog.PanelQuery {
+            metric: m.clone(),
+            statistic: sphygmo.model.Statistic.wire(panel.statistic),
+        })
+    }
+    out
+}
+
+fn list_region_metrics(s: State, r#region: str, r#namespace: Option<str>) -> Vec<sphygmo.model.Metric> needs { std.sys.Host, aws.crt.Native } {
+    if s.mock {
+        match s.catalog {
+            .Some(cat) => sphygmo.mock.list_metrics(cat, r#namespace),
+            .None => [],
+        }
+    } else {
+        match s.session {
+            .Some(session) => match (try { sphygmo.live.list_metrics(session, r#region, r#namespace)? }) {
+                .Ok(list) => list,
+                .Err(_) => [],
+            },
+            .None => [],
+        }
+    }
+}
+
+fn panel_region(s: State, panel: sphygmo.catalog.Panel, planned: Vec<sphygmo.catalog.PanelQuery>) -> str {
+    if !planned.is_empty() {
+        if planned[0].region is .Some(picked) { return picked.clone() }
+    }
+    if panel.region is .Some(picked) { return picked.clone() }
+    if panel.namespace == "AWS/CloudFront" {
+        let partition = match selected_region(s) { .Some(r) => r.partition.clone(), .None => "aws" }
+        return sphygmo.model.cloudfront_region(partition)
+    }
+    current_region(s)
+}
+
+fn label_panel(series: Vec<sphygmo.model.Series>, queries: Vec<sphygmo.query.MetricQuery>, planned: Vec<sphygmo.catalog.PanelQuery>) -> Vec<sphygmo.model.Series> {
+    let out: Vec<sphygmo.model.Series> = []
+    for item in series {
+        let copy = item.clone()
+        let i: u64 = 0
+        for q in queries {
+            if q.id == copy.id && i < planned.len() {
+                copy.axis = planned[i].axis
+                if planned[i].label is .Some(label) { copy.label = label.clone() }
+            }
+            i += 1
+        }
+        out.push(copy)
+    }
+    out
+}
+
+fn zoom(mut s: State, a: std.time.Timestamp, b: std.time.Timestamp) needs { std.sys.Host, aws.crt.Native } {
+    let lo = if a.ns <= b.ns { a } else { b }
+    let hi = if a.ns <= b.ns { b } else { a }
+    if hi.ns - lo.ns < 60_000_000_000 { return }
+    s.range = .Custom
+    s.custom_start = .Some(lo)
+    s.custom_end = .Some(hi)
+    reload_view(mut s)
+}
+
+fn refresh_creds(mut s: State) needs { std.sys.Host, aws.crt.Native } {
+    if !s.mock {
+        if s.session is .Some(session) {
+            match (try { sphygmo.live.refresh(session)? }) {
+                .Ok(_) => s.credential_message = "",
+                .Err(e) => { fail_load(mut s, e, true); return },
+            }
+        } else {
+            open_session(mut s)
+        }
+    }
+    reload_metrics(mut s)
+    reload_view(mut s)
+}
+
+fn fail_load(mut s: State, e: aws.Error, catalog: bool) {
+    if e.kind == .Credentials { s.credential_message = e.message.clone() }
+    s.message = e.message.clone()
+    if catalog { s.catalog_state = .Failed } else { s.chart_state = .Failed }
+}

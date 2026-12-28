@@ -1,0 +1,44 @@
+Package {
+    name: "sphygmo"
+    version: "0.4.0"
+    entry: "sphygmo.main"
+    ffi: Ffi {
+        symbols: ["sphygmo_*"]
+    }
+    caps: [.Clock, .Env, .Random, .Fs, .Net, .Scheduler, .Process, .Tty, .Stdio]
+    test_caps: [.Clock, .Env, .Random, .Fs, .Net, .Scheduler, .Process, .Tty, .Stdio]
+    deps: [
+        Dep {
+            name: "sphygmomanometer"
+            source: .Path { path: "../backend" }
+            caps: [.Clock, .Env, .Random, .Fs, .Net, .Scheduler]
+            allow_ffi: true
+        }
+        Dep {
+            name: "aws"
+            source: .Path { path: "../backend/aws" }
+            caps: [.Clock, .Env, .Random]
+        }
+        Dep {
+            name: "aws.crt"
+            source: .Path { path: "../backend/aws_crt" }
+            caps: [.Clock, .Env, .Random]
+            allow_ffi: true
+        }
+        Dep {
+            name: "aws.cloudwatch"
+            source: .Path { path: "../backend/aws_cloudwatch" }
+            caps: [.Clock, .Env, .Random]
+        }
+        Dep {
+            name: "ui"
+            source: .Blood
+            allow_ffi: true
+            allow_callbacks: ["blood_ui_live_relayout_cb"]
+        }
+        Dep { name: "ui.app", source: .Blood, allow_ffi: true }
+        Dep { name: "hemocharts", source: .Git { url: "https://github.com/fcaravaca/hemocharts.git", tag: "v0.4.1-blood0.0.25", path: "packages/core" } }
+        Dep { name: "hemocharts.svg", source: .Git { url: "https://github.com/fcaravaca/hemocharts.git", tag: "v0.4.1-blood0.0.25", path: "packages/svg" } }
+        Dep { name: "hemocharts.ui", source: .Git { url: "https://github.com/fcaravaca/hemocharts.git", tag: "v0.4.1-blood0.0.25", path: "packages/ui" }, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+    ]
+}
