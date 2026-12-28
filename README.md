@@ -126,8 +126,8 @@ That exception lasts until the app is replaced. A later download of the same
 build opens normally.
 
 Until a release exists, download `Sphygmomanometer-app` from the macOS CI job,
-unzip it, and open `Sphygmomanometer.app`. CI already builds the Blood library
-into that app.
+unzip it, and open `Sphygmomanometer.app`. That CI app is the Blood window.
+Pass `--mock` to the executable, or set `SPHYGMO_CLIENT=mock`, to open the fixture data.
 An SSO profile needs a session the user has already started. The app reads that
 cached session and does not start a login.
 
@@ -148,15 +148,12 @@ A local rebuild is only needed while changing the app:
 
 ```sh
 ./scripts/macos-run.sh
+./scripts/macos-run.sh --mock
 ```
 
-`swift test` stays on the fixture mock. `SPHYGMO_CLIENT=mock swift run Sphygmomanometer`
-opens the fixture window.
+`swift test` stays on the fixture mock.
 
-`swift run` starts a bare executable. On launch the app sets a regular
-activation policy so the window takes keyboard focus and appears in Cmd-Tab.
-
-Full CI-style macOS build (Blood cdylib + Swift + `.app`):
+Full CI-style macOS build (Blood UI `.app`, plus the Swift tests):
 
 ```sh
 ./scripts/macos-build.sh

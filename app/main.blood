@@ -2,9 +2,18 @@ namespace sphygmo
 
 fn wants_mock() -> bool needs { std.sys.Env } {
     match std.sys.Env.var("SPHYGMO_CLIENT") {
-        .Some(v) => v == "mock",
-        .None => false,
+        .Some(v) => if v == "mock" { return true },
+        .None => {},
     }
+    let i: u64 = 0
+    loop {
+        match std.sys.Env.arg(i) {
+            .Some(arg) => if arg == "--mock" { return true },
+            .None => break,
+        }
+        i += 1
+    }
+    false
 }
 
 pub fn main() -> u8 needs { std.sys.Host } {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# macOS arm64 build: CRT, Blood cdylib + header, Swift package generate, swift test, .app bundle.
+# macOS arm64 build: CRT, Blood UI app, and the Swift tests that still cover the old window.
 set -euo pipefail
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
 export PATH="${HOME}/.blood/bin:${PATH}"
@@ -13,6 +13,9 @@ fi
 
 # Reuse an existing CRT install or the local cache. Protocol sources stay vendored.
 "$ROOT/scripts/ensure-crt.sh"
+
+# The Blood UI fetches ui and hemocharts from the workspace lock.
+(cd "$ROOT" && blood pkg fetch)
 
 cd "$ROOT/backend"
 blood check
@@ -121,6 +124,55 @@ cp -R "$OUT/snapshots" "$OUT/ui-snapshots" 2>/dev/null || true
 if command -v codesign >/dev/null; then
   codesign --force --sign - "$APP/Contents/MacOS/libsphygmo.dylib"
   codesign --force --sign - "$APP/Contents/Frameworks/libsphygmo.dylib"
+  codesign --force --deep --sign - "$APP"
+fi
+ditto -c -k --keepParent "$APP" "$OUT/Sphygmomanometer-swift.app.zip"
+
+# The downloadable Mac app is the Blood window.
+cd "$ROOT/app"
+blood check
+blood test
+blood build sphygmo.main --target arm64-apple-macos15.0 --release -o "$OUT/sphygmo"
+
+APP="$OUT/Sphygmomanometer.app"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Fixtures"
+cp "$OUT/sphygmo" "$APP/Contents/MacOS/Sphygmomanometer"
+chmod +x "$APP/Contents/MacOS/Sphygmomanometer"
+cp "$ROOT/macos/Sources/SphygmomanometerCore/Fixtures/"*.json "$APP/Contents/Resources/Fixtures/"
+cat > "$APP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleExecutable</key>
+  <string>Sphygmomanometer</string>
+  <key>CFBundleIdentifier</key>
+  <string>app.sphygmomanometer.blood</string>
+  <key>CFBundleName</key>
+  <string>Sphygmomanometer</string>
+  <key>CFBundleDisplayName</key>
+  <string>Sphygmomanometer</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>0.4.0</string>
+  <key>CFBundleVersion</key>
+  <string>0.4.0</string>
+  <key>SphygmoBuildCommit</key>
+  <string>${COMMIT}</string>
+  <key>SphygmoBuildTimestamp</key>
+  <string>${BUILT_AT}</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>LSMinimumSystemVersion</key>
+  <string>15.0</string>
+</dict>
+</plist>
+PLIST
+if command -v codesign >/dev/null; then
   codesign --force --deep --sign - "$APP"
 fi
 ditto -c -k --keepParent "$APP" "$OUT/Sphygmomanometer.app.zip"

@@ -12,6 +12,9 @@ fi
 # CRT must be installed for aws.crt (cdylib link). Reuse the install when present.
 "$ROOT/scripts/ensure-crt.sh"
 
+# The Blood UI fetches ui and hemocharts from the workspace lock.
+(cd "$ROOT" && blood pkg fetch)
+
 cd "$ROOT/backend"
 blood check
 blood test

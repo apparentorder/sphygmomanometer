@@ -50,17 +50,26 @@ pub struct Catalog {
     pub dashboards: Vec<(str, str)>
 }
 
-pub fn fixtures_dir() -> str needs { std.sys.Env, std.sys.Fs } {
+pub fn fixtures_dir() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     match std.sys.Env.var("SPHYGMOMANOMETER_FIXTURES") {
         .Some(p) => return p,
         .None => {},
     }
-    let candidates: [str; 4] = [
+    let candidates: Vec<str> = [
         "macos/Sources/SphygmomanometerCore/Fixtures",
         "../macos/Sources/SphygmomanometerCore/Fixtures",
         "app/fixtures",
         "fixtures",
     ]
+    try {
+        let exe = std.sys.Process.self_path()?
+        let macos = std.path.parent(exe)?
+        candidates.push(std.path.join(macos, "Fixtures"))
+        let contents = std.path.parent(macos)?
+        candidates.push(std.path.join(contents, "Resources/Fixtures"))
+    } catch {
+        _ => {},
+    }
     for path in candidates {
         if file_exists("${path}/metrics.json") { return path.clone() }
     }
@@ -71,7 +80,7 @@ priv fn file_exists(path: str) -> bool needs { std.sys.Fs } {
     try { let _ = std.sys.Fs.read_text(path)?; true } catch { _ => false }
 }
 
-pub fn load() -> Catalog needs { std.sys.Env, std.sys.Fs } fails { aws.Error } {
+pub fn load() -> Catalog needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { aws.Error } {
     let dir = fixtures_dir()
     let profiles_text = read("${dir}/profiles.json")?
     let metrics_text = read("${dir}/metrics.json")?
