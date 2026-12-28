@@ -254,7 +254,8 @@ priv fn discover(req: Request) -> (str, u64) needs { Call } fails { Error } {
         ],
         body: std.bytes.of_str("{}"),
     }
-    let resp = Call.send(asked)?
+    // Part of the call it is asked for: it carries the trace of that call (`sent_for`).
+    let resp = Call.send(sent_for(req, asked))?
     let doc = try { std.json.Doc.parse_bytes(resp.body)? } catch {
         std.json.Bad { .. } => fail discovery_failed(req, "answered with what is not JSON"),
     }

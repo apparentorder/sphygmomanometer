@@ -44,6 +44,7 @@
 #include <aws/auth/signing_result.h>
 #include <aws/cal/ecc.h>
 #include <aws/cal/hash.h>
+#include <aws/cal/rsa.h>
 #include <aws/common/atomics.h>
 #include <aws/common/byte_buf.h>
 #include <aws/common/clock.h>
@@ -6390,6 +6391,681 @@ int32_t blood_aws_sigv4a_verify(
         alloc, key, s_cur(string_to_sign, string_to_sign_len), s_cur(signature, signature_len));
     aws_ecc_key_pair_release(key);
     return verified == AWS_OP_SUCCESS ? BA_OK : BA_ERR_SIGNING;
+}
+
+/*
+ * For the checks of this shim and of aws.crt, like blood_aws_sigv4a_verify: whether `signature`,
+ * a DER document as blood_aws_key_sign writes one for a key of ECDSA, is a signature of
+ * `message` over the hash `hash` names (1 for SHA-1, 256 for SHA-256) under the P-256 public key
+ * whose coordinates are `pub_x` and `pub_y`, in hex. Such a signature is different each time it
+ * is made, so a check verifies it, with the public key another program wrote out for the test
+ * key. BA_OK when it is, BA_ERR_SIGNING when it is not, BA_ERR_INVALID_ARG for a hash that is
+ * neither and for coordinates that are no point of the curve.
+ */
+int32_t blood_aws_p256_verify(
+    const uint8_t *message,
+    size_t message_len,
+    uint32_t hash,
+    const uint8_t *signature,
+    size_t signature_len,
+    const uint8_t *pub_x,
+    size_t pub_x_len,
+    const uint8_t *pub_y,
+    size_t pub_y_len) {
+
+    if (hash != 1u && hash != 256u) {
+        return BA_ERR_INVALID_ARG;
+    }
+    struct aws_allocator *alloc = aws_default_allocator();
+    aws_mutex_lock(&s_init_lock);
+    s_init_locked(alloc);
+    aws_mutex_unlock(&s_init_lock);
+    struct aws_ecc_key_pair *key = aws_ecc_key_new_from_hex_coordinates(
+        alloc, AWS_CAL_ECDSA_P256, s_cur(pub_x, pub_x_len), s_cur(pub_y, pub_y_len));
+    if (key == NULL) {
+        return BA_ERR_INVALID_ARG;
+    }
+    uint8_t digest_bytes[AWS_SHA256_LEN];
+    struct aws_byte_buf digest = aws_byte_buf_from_empty_array(digest_bytes, hash == 1u ? AWS_SHA1_LEN : AWS_SHA256_LEN);
+    struct aws_byte_cursor text = s_cur(message, message_len);
+    struct aws_byte_cursor signed_as = s_cur(signature, signature_len);
+    int32_t code = BA_ERR_SIGNING;
+    int hashed = hash == 1u ? aws_sha1_compute(alloc, &text, &digest, 0) : aws_sha256_compute(alloc, &text, &digest, 0);
+    if (hashed == AWS_OP_SUCCESS && signed_as.len != 0) {
+        struct aws_byte_cursor hashed_message = aws_byte_cursor_from_buf(&digest);
+        if (aws_ecc_key_pair_verify_signature(key, &hashed_message, &signed_as) == AWS_OP_SUCCESS) {
+            code = BA_OK;
+        }
+    }
+    aws_ecc_key_pair_release(key);
+    return code;
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* A signature with a private key: RSA or ECDSA                                                 */
+/* ------------------------------------------------------------------------------------------ */
+
+/* How blood_aws_key_sign is handed its key. */
+#define BA_KEY_RSA_PKCS1 1u /* RSAPrivateKey of RFC 8017, the body of "BEGIN RSA PRIVATE KEY" */
+#define BA_KEY_RSA_PKCS8 8u /* PrivateKeyInfo of RFC 5208 that holds a key of RSA, the body of "BEGIN PRIVATE KEY" */
+#define BA_KEY_EC_SEC1 2u   /* ECPrivateKey of RFC 5915, the body of "BEGIN EC PRIVATE KEY" */
+#define BA_KEY_EC_PKCS8 3u  /* PrivateKeyInfo that holds an ECPrivateKey, the body of "BEGIN PRIVATE KEY" */
+
+/* Which hash of the message is signed. */
+#define BA_HASH_SHA1 1u
+#define BA_HASH_SHA256 256u
+
+/* Room for an ECDSA signature on P-256 in DER: two integers of 33 bytes at most, and 6 of framing. */
+#define BA_EC_P256_SIGNATURE_MAX 72
+
+/* A number of P-256, a coordinate or a private key, is 32 bytes. */
+#define BA_P256_LEN 32
+
+/* The tags of DER that a private key is made of. */
+#define BA_DER_INTEGER 0x02
+#define BA_DER_BIT_STRING 0x03
+#define BA_DER_OCTET_STRING 0x04
+#define BA_DER_OID 0x06
+#define BA_DER_SEQUENCE 0x30
+#define BA_DER_CONTEXT_0 0xa0
+#define BA_DER_CONTEXT_1 0xa1
+
+/*
+ * Takes the first element off `in`: its tag and its content. DER and nothing wider: a tag of
+ * one byte, a length that is definite and written the shortest way, of 65535 bytes at most
+ * (a private key of RSA of 16384 bits is under 10000), and content that is all there. False,
+ * with `in` as it was, for anything else.
+ */
+static bool s_der_take(struct aws_byte_cursor *in, uint8_t *tag, struct aws_byte_cursor *content) {
+    if (in->len < 2 || (in->ptr[0] & 0x1f) == 0x1f) {
+        return false;
+    }
+    size_t head = 2;
+    size_t len = in->ptr[1];
+    if (len == 0x81) {
+        if (in->len < 3 || in->ptr[2] < 0x80) {
+            return false;
+        }
+        len = in->ptr[2];
+        head = 3;
+    } else if (len == 0x82) {
+        if (in->len < 4 || in->ptr[2] == 0) {
+            return false;
+        }
+        len = ((size_t)in->ptr[2] << 8) | (size_t)in->ptr[3];
+        head = 4;
+    } else if (len >= 0x80) {
+        return false;
+    }
+    if (in->len - head < len) {
+        return false;
+    }
+    *tag = in->ptr[0];
+    content->ptr = in->ptr + head;
+    content->len = len;
+    in->ptr += head + len;
+    in->len -= head + len;
+    return true;
+}
+
+/* The first element of `in` when its tag is `tag`: s_der_take, and false for another tag. */
+static bool s_der_expect(struct aws_byte_cursor *in, uint8_t tag, struct aws_byte_cursor *content) {
+    struct aws_byte_cursor rest = *in;
+    uint8_t found = 0;
+    if (!s_der_take(&rest, &found, content) || found != tag) {
+        return false;
+    }
+    *in = rest;
+    return true;
+}
+
+/*
+ * How many bytes the document at the head of `key` says it is long, from its first tag to the
+ * end of its content, when that is fewer than there are; 0 otherwise, and for a head that is
+ * read no further. It takes any definite length, written the shortest way or not: a key of RSA
+ * is read by aws-c-cal, and this only finds what comes after it.
+ */
+static size_t s_der_shorter_than_given(struct aws_byte_cursor key) {
+    if (key.len < 2) {
+        return 0;
+    }
+    size_t head = 2;
+    size_t len = key.ptr[1];
+    if (len >= 0x80) {
+        size_t count = len & 0x7f;
+        if (count == 0 || count > 4 || key.len < 2 + count) {
+            return 0;
+        }
+        len = 0;
+        for (size_t i = 0; i < count; ++i) {
+            len = (len << 8) | (size_t)key.ptr[2 + i];
+        }
+        head = 2 + count;
+    }
+    return len < key.len - head ? head + len : 0;
+}
+
+/* id-ecPublicKey (1.2.840.10045.2.1): what the algorithm of a key of ECDSA in PKCS#8 is. */
+static const uint8_t s_oid_ec_public_key[] = {0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01};
+
+/* The curves a key says by name. The first is the one that is signed on. */
+static const struct {
+    const char *name;
+    uint8_t oid[8];
+    size_t oid_len;
+} s_named_curves[] = {
+    {"P-256 (prime256v1)", {0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07}, 8},
+    {"P-384 (secp384r1)", {0x2b, 0x81, 0x04, 0x00, 0x22}, 5},
+    {"P-521 (secp521r1)", {0x2b, 0x81, 0x04, 0x00, 0x23}, 5},
+    {"P-224 (secp224r1)", {0x2b, 0x81, 0x04, 0x00, 0x21}, 5},
+    {"secp256k1", {0x2b, 0x81, 0x04, 0x00, 0x0a}, 5},
+};
+
+/* The order of P-256 (FIPS 186-4, D.1.2.3): a private key is a number from 1 to it less one. */
+static const uint8_t s_p256_order[BA_P256_LEN] = {
+    0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xbc, 0xe6, 0xfa, 0xad, 0xa7, 0x17, 0x9e, 0x84, 0xf3, 0xb9, 0xca, 0xc2, 0xfc, 0x63, 0x25, 0x51,
+};
+
+/* What a document says of its curve. */
+enum ba_curve_said {
+    BA_CURVE_P256,
+    BA_CURVE_OTHER,   /* another curve, named in `*name` when it is one of s_named_curves */
+    BA_CURVE_UNREAD,  /* no object identifier there, or more than one thing */
+};
+
+/* Reads ECParameters, the content `said`: the object identifier of a named curve and no more. */
+static enum ba_curve_said s_ec_curve(struct aws_byte_cursor said, const char **name) {
+    struct aws_byte_cursor oid;
+    *name = NULL;
+    if (!s_der_expect(&said, BA_DER_OID, &oid) || said.len != 0) {
+        return BA_CURVE_UNREAD;
+    }
+    for (size_t i = 0; i < AWS_ARRAY_SIZE(s_named_curves); ++i) {
+        if (oid.len == s_named_curves[i].oid_len && memcmp(oid.ptr, s_named_curves[i].oid, oid.len) == 0) {
+            if (i == 0) {
+                return BA_CURVE_P256;
+            }
+            *name = s_named_curves[i].name;
+            return BA_CURVE_OTHER;
+        }
+    }
+    return BA_CURVE_OTHER;
+}
+
+/* Says that a key is on another curve, by its name when it has one here. Always BA_ERR_INVALID_ARG. */
+static int32_t s_ec_other_curve(const char *name, uint8_t *err_buf, size_t err_cap, size_t *err_len) {
+    if (name != NULL) {
+        s_set_err(
+            err_buf, err_cap, err_len,
+            "the ECDSA key is not on the curve P-256 (prime256v1), the one curve this signer signs on: it is on %s", name);
+    } else {
+        s_set_err(
+            err_buf, err_cap, err_len,
+            "the ECDSA key is not on the curve P-256 (prime256v1), the one curve this signer signs on");
+    }
+    return BA_ERR_INVALID_ARG;
+}
+
+/* What s_ec_p256_read found in a document. */
+struct ba_ec_p256_key {
+    uint8_t d[BA_P256_LEN];          /* the private number, 32 bytes with its leading zeros */
+    bool has_public;                 /* whether the document holds the public key as well */
+    uint8_t public_x[BA_P256_LEN];
+    uint8_t public_y[BA_P256_LEN];
+};
+
+/*
+ * Reads ECPrivateKey of RFC 5915, the bytes `sec1`, into `*found`:
+ *
+ *   ECPrivateKey ::= SEQUENCE {
+ *     version        INTEGER { ecPrivkeyVer1(1) },
+ *     privateKey     OCTET STRING,
+ *     parameters [0] ECParameters {{ NamedCurve }} OPTIONAL,
+ *     publicKey  [1] BIT STRING OPTIONAL }
+ *
+ * `curve_known` says that what holds the document has named P-256 already, as the algorithm
+ * of a key in PKCS#8 does: the parameters may then be left out, and have to say P-256 when
+ * they are there. Without it they have to be there, as OpenSSL asks too (3.0.13 refuses an
+ * "EC PRIVATE KEY" that names no curve, with its public key or without).
+ *
+ * The private number is read at any length from 1 to 33 bytes. RFC 5915 asks for 32, and
+ * documents exist that leave the leading zeros out or put one in front, as an INTEGER would
+ * have it; the number has to be from 1 to the order of the curve less one. The public key is
+ * read when it is there, as the point it is, not compressed: whether it is the public key of
+ * the private one is for the caller to find out (s_ec_p256_sign).
+ *
+ * Every byte of the document is accounted for: nothing may follow a part, or the whole.
+ * BA_OK, or BA_ERR_INVALID_ARG with a message that says which rule was broken and no byte of
+ * the document: words of this file, and lengths.
+ */
+static int32_t s_ec_p256_read_sec1(
+    struct aws_byte_cursor sec1,
+    bool curve_known,
+    struct ba_ec_p256_key *found,
+    uint8_t *err_buf,
+    size_t err_cap,
+    size_t *err_len) {
+
+    const char *held_in = curve_known ? "PKCS#8" : "SEC1 (`EC PRIVATE KEY`)";
+    struct aws_byte_cursor rest = sec1;
+    struct aws_byte_cursor body;
+    if (!s_der_expect(&rest, BA_DER_SEQUENCE, &body)) {
+        s_set_err(err_buf, err_cap, err_len, "the private key is no ECDSA key in %s: its document is no ECPrivateKey of RFC 5915", held_in);
+        return BA_ERR_INVALID_ARG;
+    }
+    if (rest.len != 0) {
+        s_set_err(
+            err_buf, err_cap, err_len,
+            "the private key is no ECDSA key in %s: %zu more bytes follow its document, which is %zu bytes long. A PEM block holds one key and nothing after it",
+            held_in, rest.len, sec1.len - rest.len);
+        return BA_ERR_INVALID_ARG;
+    }
+    struct aws_byte_cursor version;
+    struct aws_byte_cursor number;
+    if (!s_der_expect(&body, BA_DER_INTEGER, &version)) {
+        /* SubjectPublicKeyInfo, what `openssl ec -pubout` writes: an algorithm, then the point. */
+        struct aws_byte_cursor algorithm;
+        struct aws_byte_cursor point;
+        if (s_der_expect(&body, BA_DER_SEQUENCE, &algorithm) && s_der_expect(&body, BA_DER_BIT_STRING, &point)) {
+            s_set_err(err_buf, err_cap, err_len, "the ECDSA key is a public key: there is no private key in it to sign with");
+            return BA_ERR_INVALID_ARG;
+        }
+        s_set_err(err_buf, err_cap, err_len, "the private key is no ECDSA key in %s: its document is no ECPrivateKey of RFC 5915", held_in);
+        return BA_ERR_INVALID_ARG;
+    }
+    if (version.len != 1 || version.ptr[0] != 1 || !s_der_expect(&body, BA_DER_OCTET_STRING, &number)) {
+        s_set_err(err_buf, err_cap, err_len, "the private key is no ECDSA key in %s: its document is no ECPrivateKey of RFC 5915", held_in);
+        return BA_ERR_INVALID_ARG;
+    }
+
+    struct aws_byte_cursor part;
+    bool curve_said = false;
+    if (s_der_expect(&body, BA_DER_CONTEXT_0, &part)) {
+        const char *name = NULL;
+        switch (s_ec_curve(part, &name)) {
+            case BA_CURVE_P256:
+                break;
+            case BA_CURVE_OTHER:
+                return s_ec_other_curve(name, err_buf, err_cap, err_len);
+            default:
+                s_set_err(
+                    err_buf, err_cap, err_len,
+                    "the ECDSA key in %s does not say its curve by name: a key is read when it names P-256 (prime256v1), as `openssl ecparam -name prime256v1 -genkey -noout` writes it",
+                    held_in);
+                return BA_ERR_INVALID_ARG;
+        }
+        curve_said = true;
+    }
+    if (!curve_said && !curve_known) {
+        s_set_err(
+            err_buf, err_cap, err_len,
+            "the ECDSA key in %s names no curve, so there is no telling which curve its number is of: OpenSSL does not read such a key either. `openssl ecparam -name prime256v1 -genkey -noout` writes one that names P-256",
+            held_in);
+        return BA_ERR_INVALID_ARG;
+    }
+
+    found->has_public = false;
+    if (s_der_expect(&body, BA_DER_CONTEXT_1, &part)) {
+        struct aws_byte_cursor point;
+        if (!s_der_expect(&part, BA_DER_BIT_STRING, &point) || part.len != 0 || point.len < 2 || point.ptr[0] != 0) {
+            s_set_err(err_buf, err_cap, err_len, "the private key is no ECDSA key in %s: the public key in its document is no BIT STRING of whole bytes", held_in);
+            return BA_ERR_INVALID_ARG;
+        }
+        if (point.len != 2 + 2 * BA_P256_LEN || point.ptr[1] != 0x04) {
+            s_set_err(
+                err_buf, err_cap, err_len,
+                "the public key in the document of the ECDSA key is not a point of P-256 written in full (65 bytes that begin with 04): it is %zu bytes long. A compressed point is not read: `openssl ec -conv_form uncompressed -in key.pem -out full.pem` writes the key with the point in full",
+                point.len - 1);
+            return BA_ERR_INVALID_ARG;
+        }
+        memcpy(found->public_x, point.ptr + 2, BA_P256_LEN);
+        memcpy(found->public_y, point.ptr + 2 + BA_P256_LEN, BA_P256_LEN);
+        found->has_public = true;
+    }
+    if (body.len != 0) {
+        s_set_err(
+            err_buf, err_cap, err_len,
+            "the private key is no ECDSA key in %s: its document holds %zu bytes that are no part of an ECPrivateKey of RFC 5915", held_in,
+            body.len);
+        return BA_ERR_INVALID_ARG;
+    }
+
+    /* The number: one zero in front is an INTEGER's sign, and zeros that are missing are put back. */
+    if (number.len == BA_P256_LEN + 1 && number.ptr[0] == 0) {
+        aws_byte_cursor_advance(&number, 1);
+    }
+    if (number.len == 0 || number.len > BA_P256_LEN) {
+        s_set_err(
+            err_buf, err_cap, err_len,
+            "the private number of the ECDSA key is %zu bytes long: one of P-256 is 32 bytes, or fewer when its leading zeros were left out, or 33 with one zero in front",
+            number.len);
+        return BA_ERR_INVALID_ARG;
+    }
+    memset(found->d, 0, BA_P256_LEN);
+    memcpy(found->d + (BA_P256_LEN - number.len), number.ptr, number.len);
+    /* From 1 to the order less one. The first byte that differs from the order decides. */
+    bool zero = true;
+    int against_order = 0;
+    for (size_t i = 0; i < BA_P256_LEN; ++i) {
+        zero = zero && found->d[i] == 0;
+        if (against_order == 0 && found->d[i] != s_p256_order[i]) {
+            against_order = found->d[i] < s_p256_order[i] ? -1 : 1;
+        }
+    }
+    if (zero || against_order >= 0) {
+        aws_secure_zero(found->d, BA_P256_LEN);
+        s_set_err(
+            err_buf, err_cap, err_len,
+            "the private number of the ECDSA key is %s: a private key of P-256 is a number from 1 to the order of the curve less one",
+            zero ? "zero" : "the order of the curve or more");
+        return BA_ERR_INVALID_ARG;
+    }
+    return BA_OK;
+}
+
+/*
+ * Reads a key of ECDSA on P-256 from PrivateKeyInfo of RFC 5208, the bytes `pkcs8`, into
+ * `*found`:
+ *
+ *   PrivateKeyInfo ::= SEQUENCE {
+ *     version                   INTEGER (0),
+ *     privateKeyAlgorithm       SEQUENCE { id-ecPublicKey, the named curve },
+ *     privateKey                OCTET STRING,  -- an ECPrivateKey
+ *     attributes           [0]  IMPLICIT Attributes OPTIONAL }
+ *
+ * The attributes are stepped over. As s_ec_p256_read_sec1, which reads what the OCTET STRING
+ * holds, in what it returns and in what its messages say.
+ */
+static int32_t s_ec_p256_read_pkcs8(
+    struct aws_byte_cursor pkcs8,
+    struct ba_ec_p256_key *found,
+    uint8_t *err_buf,
+    size_t err_cap,
+    size_t *err_len) {
+
+    static const char *const no_key = "the private key is no ECDSA key in PKCS#8: its document is no PrivateKeyInfo of RFC 5208 that holds one";
+    struct aws_byte_cursor rest = pkcs8;
+    struct aws_byte_cursor body;
+    if (!s_der_expect(&rest, BA_DER_SEQUENCE, &body)) {
+        s_set_err(err_buf, err_cap, err_len, "%s", no_key);
+        return BA_ERR_INVALID_ARG;
+    }
+    if (rest.len != 0) {
+        s_set_err(
+            err_buf, err_cap, err_len,
+            "the private key is no ECDSA key in PKCS#8: %zu more bytes follow its document, which is %zu bytes long. A PEM block holds one key and nothing after it",
+            rest.len, pkcs8.len - rest.len);
+        return BA_ERR_INVALID_ARG;
+    }
+    struct aws_byte_cursor version;
+    struct aws_byte_cursor algorithm;
+    struct aws_byte_cursor kind;
+    struct aws_byte_cursor inner;
+    if (!s_der_expect(&body, BA_DER_INTEGER, &version) || version.len != 1 || version.ptr[0] != 0 ||
+        !s_der_expect(&body, BA_DER_SEQUENCE, &algorithm) || !s_der_expect(&algorithm, BA_DER_OID, &kind) ||
+        kind.len != sizeof(s_oid_ec_public_key) || memcmp(kind.ptr, s_oid_ec_public_key, kind.len) != 0) {
+        s_set_err(err_buf, err_cap, err_len, "%s", no_key);
+        return BA_ERR_INVALID_ARG;
+    }
+    const char *name = NULL;
+    switch (s_ec_curve(algorithm, &name)) {
+        case BA_CURVE_P256:
+            break;
+        case BA_CURVE_OTHER:
+            return s_ec_other_curve(name, err_buf, err_cap, err_len);
+        default:
+            s_set_err(
+                err_buf, err_cap, err_len,
+                "the ECDSA key in PKCS#8 does not say its curve by name: a key is read when it names P-256 (prime256v1)");
+            return BA_ERR_INVALID_ARG;
+    }
+    if (!s_der_expect(&body, BA_DER_OCTET_STRING, &inner)) {
+        s_set_err(err_buf, err_cap, err_len, "%s", no_key);
+        return BA_ERR_INVALID_ARG;
+    }
+    struct aws_byte_cursor attributes;
+    if (body.len != 0 && (!s_der_expect(&body, BA_DER_CONTEXT_0, &attributes) || body.len != 0)) {
+        s_set_err(
+            err_buf, err_cap, err_len,
+            "the private key is no ECDSA key in PKCS#8: after the key its document holds %zu bytes that are no attributes of RFC 5208", body.len);
+        return BA_ERR_INVALID_ARG;
+    }
+    return s_ec_p256_read_sec1(inner, true, found, err_buf, err_cap, err_len);
+}
+
+/*
+ * The signature of `digest` under the key of ECDSA on P-256 in `key`, DER as it is in the body
+ * of a PEM block: ECPrivateKey (BA_KEY_EC_SEC1) or PrivateKeyInfo (BA_KEY_EC_PKCS8). Called by
+ * blood_aws_key_sign, which says what the codes mean.
+ *
+ * The document is read here (s_ec_p256_read_sec1, s_ec_p256_read_pkcs8), by the same lines on
+ * every system, and aws-c-cal is handed numbers, never a document:
+ *
+ * - the key that signs is made from the private number, 32 bytes, with
+ *   aws_ecc_key_pair_new_from_private_key. That is the way aws-c-auth makes the key of
+ *   Signature Version 4A, on every system;
+ * - when the document holds the public key too, the signature is verified under it before it
+ *   is handed back, with aws_ecc_key_pair_new_from_public_key and
+ *   aws_ecc_key_pair_verify_signature. A document whose two halves are not one pair, where a
+ *   bit of the private number flipped or the halves came from two keys, is refused so, and no
+ *   signature of it leaves this function. aws_ecc_key_pair_derive_public_key would say the
+ *   same with less work, and is not used: on macOS it answers "unsupported"
+ *   (securityframework_ecc.c, s_derive_public_key).
+ *
+ * aws_ecc_key_pair_new_from_asn1 is not called, for what aws-c-cal v1.0.0 does there differs
+ * from one system to the next. For a document without the public key, which RFC 5915 allows:
+ * on Linux it refuses an ECPrivateKey, and for a PrivateKeyInfo it calls EC_KEY_generate_key
+ * (opensslcrypto_ecc.c, "if pub is missing, generate it"), which makes a new private key, so
+ * the pair it returns signs with a key of chance; on macOS and on Windows it takes both
+ * (securityframework_ecc.c, bcrypt_ecc.c), which the tests of this package met in CI. On Linux
+ * it also forgets to free the EC_KEY it began (176 bytes, seen by LeakSanitizer) when the
+ * private number is no number of the curve and when the public key is no point of it, which
+ * one changed byte of a PEM text is enough for. On no system does it compare the two halves;
+ * it takes a private number of exactly 32 bytes only, and it does not mind what follows the
+ * document.
+ */
+static int32_t s_ec_p256_sign(
+    struct aws_allocator *alloc,
+    uint32_t format,
+    struct aws_byte_cursor key,
+    struct aws_byte_cursor digest,
+    uint8_t *out,
+    size_t out_cap,
+    size_t *out_len,
+    uint8_t *err_buf,
+    size_t err_cap,
+    size_t *err_len) {
+
+    struct ba_ec_p256_key found;
+    AWS_ZERO_STRUCT(found);
+    int32_t code = format == BA_KEY_EC_SEC1
+        ? s_ec_p256_read_sec1(key, false, &found, err_buf, err_cap, err_len)
+        : s_ec_p256_read_pkcs8(key, &found, err_buf, err_cap, err_len);
+    if (code != BA_OK) {
+        aws_secure_zero(&found, sizeof(found));
+        return code;
+    }
+    struct aws_byte_cursor number = aws_byte_cursor_from_array(found.d, BA_P256_LEN);
+    struct aws_ecc_key_pair *signer = aws_ecc_key_pair_new_from_private_key(alloc, AWS_CAL_ECDSA_P256, &number);
+    if (signer == NULL) {
+        s_set_err(
+            err_buf, err_cap, err_len, "the private key is no ECDSA key on P-256 that the CRT signs with: %s",
+            aws_error_str(aws_last_error()));
+        code = BA_ERR_INVALID_ARG;
+    } else if (out_cap < BA_EC_P256_SIGNATURE_MAX || aws_ecc_key_pair_signature_length(signer) > BA_EC_P256_SIGNATURE_MAX) {
+        s_set_err(
+            err_buf, err_cap, err_len, "the signature of this key is up to %d bytes, and there is room for %zu",
+            BA_EC_P256_SIGNATURE_MAX, out_cap);
+        code = BA_ERR_INVALID_ARG;
+    } else {
+        /* Into a buffer of this function, so that `out` holds nothing unless the signing went well. */
+        uint8_t made[BA_EC_P256_SIGNATURE_MAX];
+        struct aws_byte_buf signature = aws_byte_buf_from_empty_array(made, sizeof(made));
+        if (aws_ecc_key_pair_sign_message(signer, &digest, &signature) != AWS_OP_SUCCESS || signature.len == 0) {
+            s_set_err(err_buf, err_cap, err_len, "signing with the ECDSA key: %s", aws_error_str(aws_last_error()));
+            code = BA_ERR_SIGNING;
+        } else if (found.has_public) {
+            /* A point that is none of the curve makes no key, or a key nothing verifies under:
+             * one refusal for both, so that it reads the same whichever library says it. */
+            struct aws_byte_cursor x = aws_byte_cursor_from_array(found.public_x, BA_P256_LEN);
+            struct aws_byte_cursor y = aws_byte_cursor_from_array(found.public_y, BA_P256_LEN);
+            struct aws_byte_cursor signed_as = aws_byte_cursor_from_buf(&signature);
+            struct aws_ecc_key_pair *verifier = aws_ecc_key_pair_new_from_public_key(alloc, AWS_CAL_ECDSA_P256, &x, &y);
+            if (verifier == NULL || aws_ecc_key_pair_verify_signature(verifier, &digest, &signed_as) != AWS_OP_SUCCESS) {
+                s_set_err(
+                    err_buf, err_cap, err_len,
+                    "the public key in the document of the ECDSA key is not the public key of its private key: the document is damaged, or its two halves are of two keys. No signature of it is handed out");
+                code = BA_ERR_INVALID_ARG;
+            }
+            if (verifier != NULL) {
+                aws_ecc_key_pair_release(verifier);
+            }
+        }
+        if (code == BA_OK) {
+            memcpy(out, made, signature.len);
+            *out_len = signature.len;
+        }
+        aws_secure_zero(made, sizeof(made));
+    }
+    if (signer != NULL) {
+        aws_ecc_key_pair_release(signer);
+    }
+    aws_secure_zero(&found, sizeof(found));
+    return code;
+}
+
+/*
+ * Signs `message` with the private key `key`, a DER document of the kind `format` names, over
+ * the hash of the message that `hash` names: SHA-1 (1) or SHA-256 (256). It is what Amazon
+ * CloudFront takes for a signed URL or cookie, which is signed with a key of RSA or of ECDSA
+ * on P-256, over SHA-1 unless the URL or a cookie says SHA-256.
+ *
+ * A key of RSA (BA_KEY_RSA_PKCS1, BA_KEY_RSA_PKCS8) signs RSASSA-PKCS1-v1_5. Such a signature
+ * holds no random number: the same key, hash and message give the same bytes. It is as long as
+ * the modulus of the key, and `out` has to hold it. aws-c-cal's header names 1024 and 4096
+ * bits as the shortest and the longest key it takes, and it holds to them on macOS
+ * (securityframework_rsa.c): with AWS-LC a key of 512 bits signs. Which lengths a program may
+ * sign with is for the caller to say (crt.blood: 2048 to 4096).
+ *
+ * A key of ECDSA (BA_KEY_EC_SEC1, BA_KEY_EC_PKCS8) has to be on P-256, and signs ECDSA: the
+ * signature is the DER document of X9.62, a SEQUENCE of the two integers r and s, 70 to 72
+ * bytes as a rule and sometimes fewer, which is what `openssl dgst -sign` writes for such a
+ * key. `out` has to hold 72 bytes. It holds a random number: the same key and message give
+ * other bytes each time, and a signature is checked by verifying it, not by comparing it. The
+ * document of such a key is read by this file and not by aws-c-cal (s_ec_p256_sign says why),
+ * so the same documents are read and refused on every system: with its public key or without
+ * it, a private number of 1 to 33 bytes, and nothing after the document. A document whose
+ * public key is not the one of its private key is refused.
+ *
+ * Nothing may follow the document of a key of RSA either: aws-c-cal alone reads the key at
+ * the head of `key` and looks no further.
+ *
+ * aws-c-cal does the arithmetic, with AWS-LC on Linux and with the system's own library on
+ * macOS (Security framework) and Windows (BCrypt). Nothing here needs a runtime, and nothing
+ * waits: the call takes as long as the arithmetic. The key is read where it is and no copy of
+ * it is kept behind the call. No message ever holds a byte of it: each is words of this file,
+ * a length, or the text the CRT has for one of its error codes.
+ *
+ * BA_OK with the signature in `out` / `*out_len`; BA_ERR_INVALID_ARG for a format or a hash
+ * that is none of these, a key that does not parse as that format or that something follows,
+ * a key of ECDSA on another curve, without its private part or with a public key of another,
+ * or an `out` that is too small; BA_ERR_SIGNING when the key was read and the signing failed.
+ */
+int32_t blood_aws_key_sign(
+    const uint8_t *key,
+    size_t key_len,
+    uint32_t format,
+    uint32_t hash,
+    const uint8_t *message,
+    size_t message_len,
+    uint8_t *out,
+    size_t out_cap,
+    size_t *out_len,
+    uint8_t *err_buf,
+    size_t err_cap,
+    size_t *err_len) {
+
+    if (out_len != NULL) {
+        *out_len = 0;
+    }
+    if (err_len != NULL) {
+        *err_len = 0;
+    }
+    if (out_len == NULL || (out == NULL && out_cap != 0)) {
+        s_set_err(err_buf, err_cap, err_len, "nowhere to write the signature");
+        return BA_ERR_INVALID_ARG;
+    }
+    if (format != BA_KEY_RSA_PKCS1 && format != BA_KEY_RSA_PKCS8 && format != BA_KEY_EC_SEC1 && format != BA_KEY_EC_PKCS8) {
+        s_set_err(
+            err_buf, err_cap, err_len,
+            "a private key is handed over as RSA in PKCS#1 (1), as RSA in PKCS#8 (8), as ECDSA in SEC1 (2) or as ECDSA in PKCS#8 (3), not as %u",
+            format);
+        return BA_ERR_INVALID_ARG;
+    }
+    if (hash != BA_HASH_SHA1 && hash != BA_HASH_SHA256) {
+        s_set_err(err_buf, err_cap, err_len, "a message is signed over its SHA-1 (1) or its SHA-256 (256), not over %u", hash);
+        return BA_ERR_INVALID_ARG;
+    }
+    struct aws_allocator *alloc = aws_default_allocator();
+    aws_mutex_lock(&s_init_lock);
+    s_init_locked(alloc);
+    aws_mutex_unlock(&s_init_lock);
+
+    uint8_t digest_bytes[AWS_SHA256_LEN];
+    struct aws_byte_buf digest = aws_byte_buf_from_empty_array(digest_bytes, hash == BA_HASH_SHA1 ? AWS_SHA1_LEN : AWS_SHA256_LEN);
+    struct aws_byte_cursor text = s_cur(message, message_len);
+    int hashed = hash == BA_HASH_SHA1 ? aws_sha1_compute(alloc, &text, &digest, 0) : aws_sha256_compute(alloc, &text, &digest, 0);
+    if (hashed != AWS_OP_SUCCESS) {
+        s_set_err(
+            err_buf, err_cap, err_len, "%s of the message: %s", hash == BA_HASH_SHA1 ? "SHA-1" : "SHA-256",
+            aws_error_str(aws_last_error()));
+        return BA_ERR_SIGNING;
+    }
+    if (format == BA_KEY_EC_SEC1 || format == BA_KEY_EC_PKCS8) {
+        return s_ec_p256_sign(
+            alloc, format, s_cur(key, key_len), aws_byte_cursor_from_buf(&digest), out, out_cap, out_len, err_buf, err_cap,
+            err_len);
+    }
+
+    size_t document_len = s_der_shorter_than_given(s_cur(key, key_len));
+    if (document_len != 0) {
+        s_set_err(
+            err_buf, err_cap, err_len,
+            "the private key is no RSA key in %s: %zu more bytes follow its document, which is %zu bytes long. A PEM block holds one key and nothing after it",
+            format == BA_KEY_RSA_PKCS1 ? "PKCS#1" : "PKCS#8", key_len - document_len, document_len);
+        return BA_ERR_INVALID_ARG;
+    }
+
+    struct aws_rsa_key_pair *pair = format == BA_KEY_RSA_PKCS1
+        ? aws_rsa_key_pair_new_from_private_key_pkcs1(alloc, s_cur(key, key_len))
+        : aws_rsa_key_pair_new_from_private_key_pkcs8(alloc, s_cur(key, key_len));
+    if (pair == NULL) {
+        int error = aws_last_error();
+        s_set_err(
+            err_buf, err_cap, err_len, "the private key is no RSA key in %s that the CRT reads: %s",
+            format == BA_KEY_RSA_PKCS1 ? "PKCS#1" : "PKCS#8", aws_error_str(error));
+        return BA_ERR_INVALID_ARG;
+    }
+
+    int32_t code = BA_OK;
+    size_t needed = aws_rsa_key_pair_signature_length(pair);
+    if (needed > out_cap) {
+        s_set_err(err_buf, err_cap, err_len, "the signature of this key is %zu bytes, and there is room for %zu", needed, out_cap);
+        code = BA_ERR_INVALID_ARG;
+    } else {
+        struct aws_byte_buf signature = aws_byte_buf_from_empty_array(out, out_cap);
+        if (aws_rsa_key_pair_sign_message(
+                pair, hash == BA_HASH_SHA1 ? AWS_CAL_RSA_SIGNATURE_PKCS1_5_SHA1 : AWS_CAL_RSA_SIGNATURE_PKCS1_5_SHA256,
+                aws_byte_cursor_from_buf(&digest), &signature) != AWS_OP_SUCCESS) {
+            s_set_err(err_buf, err_cap, err_len, "signing with the RSA key: %s", aws_error_str(aws_last_error()));
+            code = BA_ERR_SIGNING;
+        } else {
+            *out_len = signature.len;
+        }
+    }
+    aws_rsa_key_pair_release(pair);
+    return code;
 }
 
 /* ------------------------------------------------------------------------------------------ */

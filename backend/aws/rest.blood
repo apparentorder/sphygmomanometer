@@ -212,6 +212,8 @@ impl RestOutput for NoOutput {
 /// it is of every call; so is an end before the length that was said. An upload answers once.
 pub fn Upload.finish<O: RestOutput>(mut u: Upload<O>) -> O needs { Call } fails { Error } {
     let resp = u.finish_response()?
+    // An upload on no wire (`Upload.discarding`) answers with the output it was given.
+    if upload_discarded<O>(mut u) is .Some(output) { return output }
     aws.internal.rest_output<O>(resp)?
 }
 

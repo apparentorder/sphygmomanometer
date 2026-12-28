@@ -1,0 +1,460 @@
+/// Signed URLs and signed cookies of Amazon CloudFront: what a distribution that restricts
+/// viewer access takes as proof that a viewer may read a file. They are not signed with
+/// Signature Version 4 and not with the credentials of an account: the signature is one of a
+/// policy statement, with RSA (RSASSA-PKCS1-v1_5) or with ECDSA on P-256, over SHA-1 or over
+/// SHA-256 (`Hash`), under the private key of a key pair whose public key CloudFront holds: in
+/// a trusted key group, which its Developer Guide recommends, or as a CloudFront key pair of
+/// the AWS account
+/// (https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-trusted-signers.html).
+///
+///     let url = aws.cloudfront_signer.url("https://d111111abcdef8.cloudfront.net/a.jpg", expires)?
+///
+/// Nothing is sent to make one. The `KeyPair` in scope signs: `aws.crt.CloudFrontKey` is the
+/// one over the AWS Common Runtime, from a private key of RSA or of ECDSA in PEM. A URL or a
+/// set of cookies is made with a canned policy, which says one URL and when access ends, or
+/// with a custom policy (`Policy`), which may say a pattern of URLs, when access starts and
+/// from which addresses.
+///
+/// With SHA-1, which is what every function signs over unless it is asked for `.Sha256`, what
+/// is written is what `CloudFrontSigner` of botocore writes, byte for byte: the policy
+/// statements, CloudFront's own form of Base64, and the parameters `Expires` or `Policy`,
+/// `Signature` and `Key-Pair-Id`. With SHA-256 a URL also ends with `Hash-Algorithm=SHA256`
+/// and cookies have a fourth one, `CloudFront-Hash-Algorithm`, as the Developer Guide asks:
+/// botocore has no counterpart for those.
+///
+/// What the comments here say CloudFront does with a URL, a policy or a cookie is from the
+/// pages of its Developer Guide under "Serve private content with signed URLs and signed
+/// cookies", as they read on 2026-12-28, starting at
+/// https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-signed-urls.html and
+/// https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-signed-cookies.html.
+/// Nothing made here has been shown to CloudFront.
+namespace aws.cloudfront_signer
+
+/// The key pair signed URLs and signed cookies are made with: the id CloudFront knows its
+/// public key by, and signatures under its private key. `aws.crt.CloudFrontKey` provides it. A
+/// test provides one of its own, which is two operations.
+pub shareable service KeyPair {
+    /// The id of the public key in CloudFront, as `K2JCJMDEHXQW5F`: what `Key-Pair-Id` says.
+    fn id() -> str fails { aws.Error }
+
+    /// The signature of `message` over the hash `hash` names. With a key of RSA it is
+    /// RSASSA-PKCS1-v1_5, as many bytes as the modulus of the key has, and the same message
+    /// gives the same signature. With a key of ECDSA it is the DER document of the two numbers
+    /// of the signature (a SEQUENCE of two INTEGERs, 72 bytes at most on P-256), which is what
+    /// `openssl dgst -sign` writes and the Developer Guide signs with, and the same message
+    /// gives another signature each time.
+    fn sign(message: Vec<u8>, hash: Hash) -> Vec<u8> fails { aws.Error }
+}
+
+/// The hash a policy statement is signed over. CloudFront's Developer Guide documents two:
+/// "Supported values are `SHA1` and `SHA256`. If you don't specify this parameter, CloudFront
+/// defaults to `SHA1`", and "If you use SHA-256, you must include `&Hash-Algorithm=SHA256` in
+/// the signed URL", or the cookie `CloudFront-Hash-Algorithm=SHA256` with signed cookies
+/// (https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-creating-signed-url-canned-policy.html,
+/// https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-linux-openssl.html).
+/// Every function here takes one as its last argument and signs over SHA-1 unless it is said,
+/// with a key of RSA and with one of ECDSA alike.
+pub enum Hash {
+    /// SHA-1: what CloudFront takes a signature for when nothing says otherwise. Nothing is
+    /// added to the URL or the cookies, which are then the ones botocore writes.
+    Sha1,
+    /// SHA-256. A signed URL ends with `Hash-Algorithm=SHA256`, and signed cookies have a
+    /// fourth one, `CloudFront-Hash-Algorithm` with the value `SHA256`.
+    Sha256,
+}
+
+/// A custom policy: what a signed URL or signed cookies allow, where a canned policy does not
+/// say enough.
+pub struct Policy {
+    /// The URL that may be read, or a pattern of URLs, as in
+    /// `https://d111111abcdef8.cloudfront.net/images/*`. It is written into the statement as
+    /// it is. The Developer Guide says CloudFront reads `*` as zero or more characters and
+    /// `?` as exactly one, and matches the pattern against the URL of the request as it was
+    /// sent, not decoded, its query string included. A wildcard matches within one part of
+    /// the URL (protocol, domain, path, query string), except that a `*` at the end of the
+    /// path also covers the query string, and one at the end of the domain the path and the
+    /// query string too. `*` alone is any URL.
+    ///
+    /// The resource begins with `http://`, `https://` or `*`, and one that begins otherwise
+    /// is refused. The guide says of it: "The value must begin with `http://`, `https://`, or
+    /// `*://`", and also that "a URL in the policy can omit the protocol section and start
+    /// with an asterisk in the domain section", as `*example.com`, and that "an asterisk by
+    /// itself (`"Resource": "*"`) matches any URL". Its page for signed cookies names
+    /// `http://` and `https://` alone and has `https://*` among its examples; the same three
+    /// beginnings are taken here for both. The scheme is written in small letters, as the
+    /// guide writes it. The guide lets a policy leave `Resource` out, which allows every
+    /// file of every distribution that trusts the key; this library always writes one, and
+    /// refuses an empty one
+    /// (https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-creating-signed-url-custom-policy.html,
+    /// https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-setting-signed-cookie-custom-policy.html).
+    pub resource: str
+    /// When access ends: `DateLessThan`, in whole seconds.
+    pub expires: std.time.Timestamp
+    /// When access starts, where that is not at once: `DateGreaterThan`. The Developer Guide
+    /// says access is not allowed "on or before" that second.
+    pub starts: Option<std.time.Timestamp> = .None
+    /// The addresses a request may come from, where that is not any: `IpAddress`, one address
+    /// of IP version 4 or a range in CIDR form, as `203.0.113.0/24`. An address without a
+    /// length is that one address (`/32`), which is what botocore writes for it. The four
+    /// numbers are 0 to 255 and the length 0 to 32, each without a zero in front. An address
+    /// of IP version 6 is refused here: the Developer Guide says that they "are not
+    /// supported" in a policy, that a policy takes one address or one range, and that a
+    /// distribution whose policies name `IpAddress` should not have IPv6 on
+    /// (https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-creating-signed-url-custom-policy.html).
+    pub source_ip: str = ""
+}
+
+priv fn bad(message: str) -> aws.Error {
+    aws.Error { kind: .Signing, code: aws.error.INVALID_REQUEST, message: message.clone() }
+}
+
+/// Fails unless `text` can stand in a policy statement and in a URL as it is: visible ASCII
+/// without a quotation mark or a backslash. A statement is written without escapes, so one
+/// of them would end the string it is in, and the URL a viewer asks for holds none of them
+/// unencoded.
+priv fn check_plain(what: str, text: str) fails { aws.Error } {
+    if text.is_empty() { fail bad("${what} is empty") }
+    for b in std.bytes.of_str(text) {
+        if b <= 0x20 || b >= 0x7f || b == 0x22 || b == 0x5c {
+            fail bad("${what} holds a space, a quotation mark, a backslash or a character that is not visible ASCII: percent-encode it, as the viewer's request will")
+        }
+    }
+}
+
+/// Fails unless `url` begins with `http://` or `https://`, in small letters: what a viewer
+/// asks CloudFront for. The Developer Guide says of the resource of a canned policy, which
+/// is that URL: "The value must begin with `http://` or `https://`"
+/// (https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-creating-signed-url-canned-policy.html).
+/// A URL without its scheme, as `d111111abcdef8.cloudfront.net/a.jpg`, would be signed and
+/// would match no request.
+priv fn check_scheme(url: str) fails { aws.Error } {
+    if url.starts_with("http://") || url.starts_with("https://") { return }
+    fail bad("the URL does not begin with `http://` or `https://`, in small letters: the Developer Guide of CloudFront says the URL of a signed URL or of signed cookies must begin with one of them, and a URL signed without its scheme matches no request")
+}
+
+/// Fails unless the resource of a custom policy begins as the Developer Guide lets it:
+/// `Policy.resource` says with what, and where the guide says it.
+priv fn check_resource_scheme(resource: str) fails { aws.Error } {
+    if resource.starts_with("http://") || resource.starts_with("https://") || resource.starts_with("*") { return }
+    fail bad("the resource of the policy does not begin with `http://`, `https://` or `*`: the Developer Guide of CloudFront says it must begin with `http://`, `https://` or `*://`, or leave the protocol out and begin with a `*` in the domain, and that `*` alone is any URL. A resource that begins otherwise matches no request")
+}
+
+/// The latest second a policy may name: 2147483647, which is 2038-01-19T03:14:07Z. The
+/// bound is this library's own, and a careful one: the most a signed 32-bit number of
+/// seconds holds. CloudFront documents more: its Developer Guide says `Expires` is a 64-bit
+/// integer of seconds, "no later than 9223372036854775807"
+/// (https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-creating-signed-url-canned-policy.html).
+priv const SECONDS_MAX: i64 = 2_147_483_647
+
+/// The second a time is in, as a policy says it: seconds since 1970. Fails for a time before
+/// 1970-01-01T00:00:01Z, which is a `Timestamp` that was never set, and for one after
+/// `SECONDS_MAX`.
+priv fn seconds(what: str, t: std.time.Timestamp) -> i64 fails { aws.Error } {
+    let s = aws.epoch_seconds(t)
+    if s <= 0 { fail bad("${what} is not a time after 1970-01-01T00:00:00Z") }
+    if s > SECONDS_MAX { fail bad("${what} is after 2038-01-19T03:14:07Z (second ${SECONDS_MAX}), the latest time this library writes into a policy of CloudFront") }
+    s
+}
+
+/// `ip` as a policy states it: with the length of its range. Fails for what is no address of
+/// IP version 4, alone or with a length from 0 to 32: four numbers from 0 to 255, none with
+/// a zero in front, which some programs read as octal.
+priv fn cidr(ip: str) -> str fails { aws.Error } {
+    let refused = bad("the source address of a policy is one address of IP version 4 or a range in CIDR form, as `203.0.113.0/24`, and `${ip}` is neither")
+    let address = ip.clone()
+    let length = "32"
+    let slash: Option<u64> = try ip.find("/")
+    if slash is .Some(at) {
+        address = ip[0..at].clone()
+        length = ip[at + 1..].clone()
+    }
+    if !digits_up_to(length, 32) { fail refused }
+    let parts = std.text.split(address, ".")
+    if parts.len() != 4 { fail refused }
+    for part in parts {
+        if !digits_up_to(part, 255) { fail refused }
+    }
+    "${address}/${length}"
+}
+
+/// Whether `text` is one to three digits that say a number of `most` at most, as a number is
+/// written: without a zero in front of another digit.
+priv fn digits_up_to(text: str, most: u64) -> bool {
+    if text.is_empty() || text.len() > 3 { return false }
+    if text.len() > 1 && text.byte(0) == 0x30 { return false }
+    let n: u64 = 0
+    for b in std.bytes.of_str(text) {
+        if b < 0x30 || b > 0x39 { return false }
+        n = n * 10 + (b - 0x30).to_u64()
+    }
+    n <= most
+}
+
+/// The statement of a canned policy for `url`: the URL and the second access ends. `url` and
+/// `cookies` sign it. It is not sent: the Developer Guide says CloudFront "constructs one"
+/// when a canned policy is used, from the URL of the request without the parameters of
+/// CloudFront and from `Expires`, so its `Resource` is the URL the viewer asks for and its
+/// `DateLessThan` the value of `Expires`.
+///
+/// Fails as `InvalidRequest` for what `url` refuses of a URL with a canned policy: one that
+/// does not begin with `http://` or `https://`, an unencoded `*`, a second `?`, and a `?`
+/// with nothing behind it. The guide says of the resource of a canned policy: "The value must
+/// begin with `http://` or `https://`". It says of the
+/// resource of a canned policy: "If the URL for your resource contains an asterisk (`*`) or
+/// question mark (`?`) character (for instance, in the object key name), you must URL-encode
+/// those characters (`%2A` for `*` and `%3F` for `?`). This is because CloudFront interprets
+/// unencoded `*` and `?` characters as wildcard characters in the resource path. If these
+/// characters are not URL-encoded, the signed URL might grant broader access than intended";
+/// and "If you have no query string parameters, omit the question mark"
+/// (https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-creating-signed-url-canned-policy.html).
+/// The first `?` of a URL begins its query string and is no wildcard: the example resource of
+/// the guide has one. A pattern of URLs is what a custom policy (`Policy`) is for.
+pub fn canned_policy(url: str, expires: std.time.Timestamp) -> str fails { aws.Error } {
+    check_plain("the URL", url)?
+    check_scheme(url)?
+    check_no_wildcard(url)?
+    let until = seconds("the end of access", expires)?
+    "{\"Statement\":[{\"Resource\":\"${url}\",\"Condition\":{\"DateLessThan\":{\"AWS:EpochTime\":${until}}}}]}"
+}
+
+/// The statement of the policy, as it is signed and sent: JSON without a space, its members
+/// in the order botocore writes them. Fails as `InvalidRequest` for a resource that is empty,
+/// holds what a URL holds only encoded or does not begin with `http://`, `https://` or `*`
+/// (see `Policy.resource`), for a time that is not after 1970 or is after
+/// 2038-01-19T03:14:07Z, for a start that is not before the end, and for a source address
+/// that is none.
+pub fn Policy.statement(p: Policy) -> str fails { aws.Error } {
+    check_plain("the resource of the policy", p.resource)?
+    check_resource_scheme(p.resource)?
+    let until = seconds("the end of access", p.expires)?
+    let out = "{\"Statement\":[{\"Resource\":\"${p.resource}\",\"Condition\":{\"DateLessThan\":{\"AWS:EpochTime\":${until}}"
+    if !p.source_ip.is_empty() {
+        out.push(",\"IpAddress\":{\"AWS:SourceIp\":\"${cidr(p.source_ip)?}\"}")
+    }
+    if p.starts is .Some(t) {
+        let from = seconds("the start of access", t)?
+        if from >= until { fail bad("the policy lets access start at second ${from} and end at second ${until}: no request is ever in between") }
+        out.push(",\"DateGreaterThan\":{\"AWS:EpochTime\":${from}}")
+    }
+    out.push("}}]}")
+    out
+}
+
+/// Support. Base64 as CloudFront asks for it in a URL or a cookie: the standard alphabet and
+/// padding, with `-` for `+`, `_` for `=` and `~` for `/`, which is the table of its
+/// Developer Guide.
+pub fn encode(bytes: [u8]) -> str {
+    let standard = std.enc.base64_str(bytes, .Standard)
+    std.text.replace(std.text.replace(std.text.replace(standard, "+", "-"), "=", "_"), "/", "~")
+}
+
+/// The id of the key pair in scope, which is written into a URL as it is.
+priv fn key_pair_id() -> str needs { KeyPair } fails { aws.Error } {
+    let id = KeyPair.id()?
+    let odd = id.is_empty()
+    for b in std.bytes.of_str(id) {
+        let letter = (b >= 0x41 && b <= 0x5a) || (b >= 0x61 && b <= 0x7a)
+        let digit = b >= 0x30 && b <= 0x39
+        if !letter && !digit && b != 0x2d && b != 0x5f { odd = true }
+    }
+    if odd { fail bad("the id of a key pair of CloudFront is letters and digits, as `K2JCJMDEHXQW5F`, and the one given is not") }
+    id
+}
+
+/// The signature of `statement` under the key pair in scope, as it is written.
+priv fn signature(statement: str, hash: Hash) -> str needs { KeyPair } fails { aws.Error } {
+    let raw = KeyPair.sign(std.bytes.of_str(statement), hash)?
+    if raw.is_empty() {
+        fail aws.Error { kind: .Signing, code: aws.error.SIGNING_FAILED, message: "the key pair in scope gave a signature of no bytes" }
+    }
+    encode(raw)
+}
+
+/// The names CloudFront reads in the query string of a signed URL. The Developer Guide says
+/// of a URL with a canned policy: "Your query string parameters can't be named `Expires`,
+/// `Signature`, `Key-Pair-Id`, or `Hash-Algorithm`"
+/// (https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-creating-signed-url-canned-policy.html),
+/// and of one with a custom policy: "can't be named `Policy`, `Signature`, `Key-Pair-Id`, or
+/// `Hash-Algorithm`"
+/// (https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-creating-signed-url-custom-policy.html).
+/// All five are refused here for both: which of `Expires` and `Policy` a URL has is how it
+/// says which policy it was signed with, so one of the caller's own would say the other.
+priv const RESERVED_PARAMETERS: [str; 5] = ["Expires", "Policy", "Signature", "Key-Pair-Id", "Hash-Algorithm"]
+
+/// The value of a hexadecimal digit, or 16 for a byte that is none.
+priv fn hex_value(b: u8) -> u8 {
+    if b >= 0x30 && b <= 0x39 { return b - 0x30 }
+    if b >= 0x41 && b <= 0x46 { return b - 0x41 + 10 }
+    if b >= 0x61 && b <= 0x66 { return b - 0x61 + 10 }
+    16
+}
+
+/// The name of a query parameter as it is compared with the names of CloudFront: each
+/// `%XX` as the byte it stands for, and each capital letter as the small one.
+priv fn folded_name(name: str) -> Vec<u8> {
+    let bytes = std.bytes.of_str(name)
+    let out: Vec<u8> = []
+    let at: u64 = 0
+    while at < bytes.len() {
+        let b = bytes[at]
+        if b == 0x25 && at + 2 < bytes.len() && hex_value(bytes[at + 1]) < 16 && hex_value(bytes[at + 2]) < 16 {
+            b = hex_value(bytes[at + 1]) * 16 + hex_value(bytes[at + 2])
+            at = at + 2
+        }
+        if b >= 0x41 && b <= 0x5a { b = b + 0x20 }
+        out.push(b)
+        at = at + 1
+    }
+    out
+}
+
+/// Fails unless parameters can be written behind `url`: for a URL that does not begin with
+/// `http://` or `https://` (`check_scheme`), for a fragment, and for a parameter of the
+/// caller's own that is named as one of CloudFront's (`RESERVED_PARAMETERS`).
+///
+/// A name is compared more widely than the guide writes it. The guide writes the five names
+/// with their capitals and says nothing of another spelling: it documents no rule on the
+/// case of a name, and none on a name with a percent-encoded letter in it. Refusing more
+/// than it forbids is this library's caution, not a rule of CloudFront: a name is refused
+/// when it is one of the five whatever its capitals (`expires`, `KEY-PAIR-ID`), when it is
+/// one once its `%XX` are decoded (`%45xpires`, `Key%2DPair%2DId`), and when it stands
+/// behind a `;` instead of an `&` (`a=1;Signature=x`). If CloudFront took such a name for
+/// its own, a signed URL with it would say two things; if it does not, the caller loses a
+/// parameter whose name is easy to change.
+priv fn check_url(url: str) fails { aws.Error } {
+    check_plain("the URL", url)?
+    check_scheme(url)?
+    if url.contains("#") { fail bad("the URL has a fragment (`#`), which no viewer sends to CloudFront: the parameters of a signed URL would be written into it, and a policy for it covers no request") }
+    let mark: Option<u64> = try url.find("?")
+    let .Some(at) = mark else { return }
+    let query = url[at + 1..].clone()
+    for part in std.text.split(query, "&") {
+        for pair in std.text.split(part, ";") {
+            let equals: Option<u64> = try pair.find("=")
+            let name = match equals {
+                .Some(end) => pair[0..end].clone(),
+                .None => pair.clone(),
+            }
+            let folded = folded_name(name)
+            for reserved in RESERVED_PARAMETERS {
+                if folded == folded_name(reserved) {
+                    fail bad("the URL has a query parameter named as `${reserved}`, which is one of the names CloudFront reads in a signed URL (`Expires`, `Policy`, `Signature`, `Key-Pair-Id`, `Hash-Algorithm`): its Developer Guide says a parameter of your own cannot have it. The name is refused in any capitals, with percent-encoded letters and behind a `;` too, which is this library's caution. Sign the URL without it: this function writes the ones of CloudFront")
+                }
+            }
+        }
+    }
+}
+
+/// Fails for what the URL of a canned policy may not hold, by the Developer Guide: see
+/// `canned_policy`, which says what and where the guide says it.
+priv fn check_no_wildcard(url: str) fails { aws.Error } {
+    if url.contains("*") {
+        fail bad("the URL has a `*`, which CloudFront reads as a wildcard in the resource of a canned policy too, so the signed URL might allow more than this URL: where it is a character of the URL, write it `%2A`, as the Developer Guide asks; for a pattern of URLs, use a custom policy")
+    }
+    let mark: Option<u64> = try url.find("?")
+    let .Some(at) = mark else { return }
+    if at + 1 == url.len() {
+        fail bad("the URL ends with a `?` and no query string: the Developer Guide says to leave the question mark out of the resource of a canned policy that has no query string, so sign the URL without it")
+    }
+    if url[at + 1..].contains("?") {
+        fail bad("the URL has a second `?`, behind the one that begins its query string: CloudFront reads an unencoded `?` as a wildcard in the resource of a canned policy, so write it `%3F`, as the Developer Guide asks")
+    }
+}
+
+/// What a signed URL ends with, behind `Key-Pair-Id`, to say which hash it was signed over:
+/// nothing for SHA-1, which CloudFront takes it for unless told.
+priv fn hash_parameter(hash: Hash) -> str {
+    match hash {
+        .Sha1 => "",
+        .Sha256 => "&Hash-Algorithm=SHA256",
+    }
+}
+
+/// `cookies` with the fourth one, where the hash is not the one CloudFront takes it for.
+priv fn with_hash_cookie(cookies: Vec<aws.Header>, hash: Hash) -> Vec<aws.Header> {
+    let out = cookies.clone()
+    if hash is .Sha256 { out.push(aws.Header { name: "CloudFront-Hash-Algorithm", value: "SHA256" }) }
+    out
+}
+
+/// `url` with `parameters` behind it, as its query string or as more of the one it has.
+priv fn with_parameters(url: str, parameters: str) -> str {
+    let joint = if url.contains("?") { "&" } else { "?" }
+    "${url}${joint}${parameters}"
+}
+
+/// `url`, signed with a canned policy: it can be read until `expires`, by anyone who has it.
+/// `url` is the whole URL a viewer asks for, its query string included, and the result is
+/// that URL with `Expires`, `Signature` and `Key-Pair-Id` behind it, and with
+/// `Hash-Algorithm=SHA256` last when `hash` is `.Sha256`: the order of the Developer Guide's
+/// example.
+///
+/// Signed over SHA-1, it is what `CloudFrontSigner.generate_presigned_url(url,
+/// date_less_than=..)` of botocore gives. Fails as `InvalidRequest` for a URL that is empty,
+/// does not begin with `http://` or `https://`, has a fragment or holds a character a URL
+/// holds only encoded; for a query parameter of your own that is named `Expires`, `Policy`,
+/// `Signature`, `Key-Pair-Id` or `Hash-Algorithm`, which the guide forbids, in any capitals,
+/// with percent-encoded letters or behind a `;` (that width is this library's caution: the
+/// guide documents no rule on the case of a name); for an unencoded `*`, a second `?` or a `?`
+/// with nothing behind it, which the guide forbids in the resource of a canned policy (see
+/// `canned_policy`); and for a time that is not after 1970 or is after 2038-01-19T03:14:07Z
+/// (the bound is this library's own); and as the key pair fails.
+pub fn url(url: str, expires: std.time.Timestamp, hash: Hash = .Sha1) -> str needs { KeyPair } fails { aws.Error } {
+    check_url(url)?
+    let statement = canned_policy(url, expires)?
+    let id = key_pair_id()?
+    with_parameters(url, "Expires=${aws.epoch_seconds(expires)}&Signature=${signature(statement, hash)?}&Key-Pair-Id=${id}${hash_parameter(hash)}")
+}
+
+/// `url`, signed with the custom policy `policy`: the result is that URL with `Policy`,
+/// `Signature` and `Key-Pair-Id` behind it, and with `Hash-Algorithm=SHA256` last when `hash`
+/// is `.Sha256`. Whether the policy allows this URL is not looked at here: that is
+/// CloudFront's to refuse.
+///
+/// Signed over SHA-1, it is what `generate_presigned_url(url, policy=build_policy(..))` of
+/// botocore gives. Fails as `url` does for a URL that does not begin with `http://` or
+/// `https://`, with a fragment, with a character a URL holds only encoded or with a query
+/// parameter named as one of CloudFront's, and as
+/// `Policy.statement` does. A `*` or a second `?` in `url` is not refused here: the policy,
+/// not this URL, is what says what may be read.
+pub fn url_with_policy(url: str, policy: Policy, hash: Hash = .Sha1) -> str needs { KeyPair } fails { aws.Error } {
+    check_url(url)?
+    let statement = policy.statement()?
+    let id = key_pair_id()?
+    with_parameters(url, "Policy=${encode(std.bytes.of_str(statement))}&Signature=${signature(statement, hash)?}&Key-Pair-Id=${id}${hash_parameter(hash)}")
+}
+
+/// The cookies that let a viewer read `url` until `expires`, with a canned policy:
+/// `CloudFront-Expires`, `CloudFront-Signature` and `CloudFront-Key-Pair-Id`, each as a name
+/// and a value: the names of the Developer Guide. When `hash` is `.Sha256` there is a fourth,
+/// `CloudFront-Hash-Algorithm` with the value `SHA256`, which the guide asks for with a
+/// signature over SHA-256. The program sends each in a `Set-Cookie` header of its own, with
+/// the attributes it chooses (`Domain`, `Path`, `Secure`, `HttpOnly`): those are not signed.
+/// Fails as `url` does, for the same URLs and times: a URL with a fragment is one no viewer
+/// sends, so cookies for it would let nothing be read. The guide says what it says of `*` and
+/// `?` for a signed URL; the statement of canned cookies is the same one, and this library
+/// holds it to the same.
+pub fn cookies(url: str, expires: std.time.Timestamp, hash: Hash = .Sha1) -> Vec<aws.Header> needs { KeyPair } fails { aws.Error } {
+    check_url(url)?
+    let statement = canned_policy(url, expires)?
+    let id = key_pair_id()?
+    with_hash_cookie([
+        aws.Header { name: "CloudFront-Expires", value: "${aws.epoch_seconds(expires)}" },
+        aws.Header { name: "CloudFront-Signature", value: signature(statement, hash)? },
+        aws.Header { name: "CloudFront-Key-Pair-Id", value: id },
+    ], hash)
+}
+
+/// The cookies that let a viewer read what `policy` allows: `CloudFront-Policy`,
+/// `CloudFront-Signature` and `CloudFront-Key-Pair-Id`, each as a name and a value, and
+/// `CloudFront-Hash-Algorithm` as a fourth when `hash` is `.Sha256`, to be sent as those of
+/// `cookies` are. This is the usual form: one set of cookies for every file under a path.
+pub fn cookies_with_policy(policy: Policy, hash: Hash = .Sha1) -> Vec<aws.Header> needs { KeyPair } fails { aws.Error } {
+    let statement = policy.statement()?
+    let id = key_pair_id()?
+    with_hash_cookie([
+        aws.Header { name: "CloudFront-Policy", value: encode(std.bytes.of_str(statement)) },
+        aws.Header { name: "CloudFront-Signature", value: signature(statement, hash)? },
+        aws.Header { name: "CloudFront-Key-Pair-Id", value: id },
+    ], hash)
+}
