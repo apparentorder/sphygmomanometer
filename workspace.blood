@@ -1,0 +1,4 @@
+Workspace {
+    members: ["backend", "backend/aws", "backend/aws_crt", "backend/aws_cloudwatch", "app"]
+    toolchain: "0.0.25"
+}

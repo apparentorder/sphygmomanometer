@@ -33,7 +33,9 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends \
-            clang cmake ninja-build git curl ca-certificates
+            clang cmake ninja-build git curl ca-certificates \
+            libwayland-dev libxkbcommon-dev libxcb1-dev \
+            libfreetype-dev libharfbuzz-dev libfontconfig-dev
 
       - name: Install Blood
         run: ./scripts/install-blood.sh
@@ -46,7 +48,7 @@ jobs:
           ./scripts/linux-backend.sh
 
   macos:
-    name: macOS 15 (Swift + Blood)
+    name: macOS 15 (Blood UI)
     runs-on: macos-15
     timeout-minutes: 75
     steps:
@@ -58,7 +60,7 @@ jobs:
         env:
           BLOOD_VERSION: ${{ env.BLOOD_VERSION }}
 
-      - name: Build Blood FFI, Swift tests, and .app
+      - name: Build Blood UI, Swift tests, and .app
         env:
           SPHYGMO_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |

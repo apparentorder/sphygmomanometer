@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the Blood CloudWatch library and launch the SwiftUI app against live AWS.
+# Build the Blood CloudWatch window and launch it. Pass --mock for the fixture client.
 set -euo pipefail
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
 export PATH="${HOME}/.blood/bin:${PATH}"
@@ -10,15 +10,9 @@ if ! command -v blood >/dev/null; then
 fi
 
 "$ROOT/scripts/ensure-crt.sh"
+(cd "$ROOT" && blood pkg fetch)
 
 mkdir -p "$ROOT/macos/.build"
-cd "$ROOT/backend"
-blood build sphygmomanometer.c_api.c_entry \
-  --target arm64-apple-macos15.0 \
-  --emit cdylib \
-  --emit-header "$ROOT/macos/.build/sphygmo.h" \
-  -o "$ROOT/macos/.build/libsphygmo.dylib"
-
-export SPHYGMO_LIB="$ROOT/macos/.build/libsphygmo.dylib"
-cd "$ROOT/macos"
-exec swift run Sphygmomanometer
+cd "$ROOT/app"
+blood build sphygmo.main --target arm64-apple-macos15.0 -o "$ROOT/macos/.build/sphygmo"
+exec "$ROOT/macos/.build/sphygmo" "$@"

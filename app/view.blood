@@ -1,0 +1,298 @@
+/// Draw the CloudWatch window.
+namespace sphygmo.view
+
+pub fn draw(s: sphygmo.state.State, mut v: ui.View<sphygmo.state.Msg>) {
+    let t = ui.Theme.dark()
+    let root = v.style(ui.Style { bg: .Some(t.bg) })
+    v.row("root", ui.Box { h: .Fill, style: root }) { mut v =>
+        v.key(ui.KeyIn.Char { ch: '/' }, ui.Mods {}, .ClearSearch)
+        v.key(ui.KeyIn.Escape, ui.Mods {}, .ClearSearch)
+        sidebar(s, mut v)
+        v.col("main", ui.Box { w: .Fill, h: .Fill, gap: 10.0, pad: ui.Insets.all(14.0) }) { mut v =>
+            if !s.credential_message.is_empty() {
+                v.row("creds", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                    v.label(s.credential_message)
+                    v.button("retry-creds", "Retry credentials", .RefreshCreds)
+                }
+            }
+            query_bar(s, mut v)
+            chart_pane(s, mut v)
+            if s.dashboard_id is .None { metric_table(s, mut v) }
+        }
+    }
+}
+
+fn sidebar(s: sphygmo.state.State, mut v: ui.View<sphygmo.state.Msg>) {
+    let t = ui.Theme.dark()
+    let panel = v.style(ui.Style { bg: .Some(t.surface), pad: ui.Insets.all(12.0) })
+    v.col("side", ui.Box { w: .Fixed(230.0), h: .Fill, gap: 10.0, style: panel }) { mut v =>
+        v.label("Sphygmomanometer")
+        profile_picker(s, mut v)
+        region_picker(s, mut v)
+        chip(mut v, "metrics", "Metrics", s.dashboard_id is .None, false, .ShowMetrics)
+        v.row("tabs", ui.Box { gap: 6.0 }) { mut v =>
+            chip(mut v, "tab-built", "Built-in", !s.dashboard_tab_cloudwatch, false, .DashboardTabBuiltIn)
+            chip(mut v, "tab-cw", "CloudWatch", s.dashboard_tab_cloudwatch, false, .DashboardTabCloudWatch)
+        }
+        v.scroll("dash-list", ui.Box { h: .Fill }) { mut v =>
+            if s.dashboard_tab_cloudwatch {
+                let i: u64 = 0
+                for name in s.cloudwatch_dashboards {
+                    let selected = s.opened is .Some(dash) && dash.title == name
+                    chip(mut v, "cw-${i}", name, selected, false, .OpenCloudWatch(i))
+                    i += 1
+                }
+            } else {
+                let i: u64 = 0
+                for d in sphygmo.catalog.all() {
+                    let selected = s.dashboard_id == .Some(d.id.clone())
+                    chip(mut v, "bi-${i}", d.title, selected, false, .OpenBuiltin(i))
+                    i += 1
+                }
+            }
+        }
+        let mode = if s.mock { "mock fixtures" } else { "live CloudWatch" }
+        v.label(mode)
+    }
+}
+
+fn profile_picker(s: sphygmo.state.State, mut v: ui.View<sphygmo.state.Msg>) {
+    let names: Vec<str> = []
+    for p in s.profiles { names.push(p.name.clone()) }
+    ui.kit.select(mut v, "profile", "Profile", names, s.profile_ix, s.profile_menu, .Dark, .ToggleProfileMenu, |i| .PickProfile(i))
+}
+
+fn region_picker(s: sphygmo.state.State, mut v: ui.View<sphygmo.state.Msg>) {
+    let names: Vec<str> = []
+    for r in s.regions { names.push(r.id.clone()) }
+    ui.kit.select(mut v, "region", "Region", names, s.region_ix, s.region_menu, .Dark, .ToggleRegionMenu, |i| .PickRegion(i))
+}
+
+fn query_bar(s: sphygmo.state.State, mut v: ui.View<sphygmo.state.Msg>) {
+    let auto = sphygmo.query.resolved_period(.Auto, s.range, s.custom_start, s.custom_end, s.now)
+    v.col("query", ui.Box { gap: 8.0 }) { mut v =>
+        v.row("period-row", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            v.label("Period")
+            let i: u64 = 0
+            for p in sphygmo.model.all_periods() {
+                let selected = s.period == p
+                let outlined = s.period is .Auto && !(p is .Auto) && period_seconds(p) == auto
+                chip(mut v, "period-${i}", sphygmo.model.period_title(p), selected, outlined, .PickPeriod(i))
+                i += 1
+            }
+            v.spacer("period-gap", .Fixed(12.0), .Fixed(1.0))
+            let last = sphygmo.present.pricing(s.last_requests)
+            let session = sphygmo.present.pricing(s.session_requests)
+            v.label("GetMetricData ${last}")
+            v.label("Session ${session}")
+            ui.kit.button(mut v, "refresh", "Refresh", ui.kit.ButtonStyle { kind: .Primary }, .Dark, .Refresh)
+        }
+        v.row("range-row", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            v.label("Range")
+            let i: u64 = 0
+            for p in sphygmo.model.all_presets() {
+                chip(mut v, "range-${i}", sphygmo.model.preset_title(p), s.range == p, false, .PickRange(i))
+                i += 1
+            }
+            if s.range is .Custom {
+                chip(mut v, "clear-zoom", "Custom", true, false, .ClearZoom)
+            }
+            v.spacer("range-gap", .Fixed(12.0), .Fixed(1.0))
+            v.label("Auto")
+            let j: u64 = 0
+            for r in sphygmo.model.all_refresh() {
+                chip(mut v, "auto-${j}", sphygmo.model.RefreshInterval.title(r), s.refresh == r, false, .PickRefresh(j))
+                j += 1
+            }
+        }
+    }
+}
+
+fn period_seconds(p: sphygmomanometer.query.PeriodChoice) -> i32 {
+    match p {
+        .Seconds60 => 60,
+        .Seconds300 => 300,
+        .Seconds900 => 900,
+        .Seconds3600 => 3600,
+        .Seconds21600 => 21600,
+        .Seconds86400 => 86400,
+        .Auto => 0,
+    }
+}
+
+fn chip(mut v: ui.View<sphygmo.state.Msg>, key: str, label: str, selected: bool, outlined: bool, move msg: sphygmo.state.Msg) {
+    let kind = if selected { ui.kit.ButtonKind.Primary } else if outlined { ui.kit.ButtonKind.Secondary } else { ui.kit.ButtonKind.Ghost }
+    ui.kit.button(mut v, key, label, ui.kit.ButtonStyle { kind: kind, size: .Sm }, .Dark, move msg)
+}
+
+fn chart_pane(s: sphygmo.state.State, mut v: ui.View<sphygmo.state.Msg>) {
+    v.col("chart", ui.Box { h: .Fill, gap: 6.0 }) { mut v =>
+        if s.dashboard_id is .Some(_) {
+            dashboard_pane(s, mut v)
+        } else {
+            match s.chart_state {
+                .Loading => v.label("Loading metric data…"),
+                .Failed => v.label(s.message),
+                .Empty => v.label("Select metrics to graph."),
+                _ => paint_series(s, mut v, s.series, "main-chart"),
+            }
+        }
+        if !s.message.is_empty() && !(s.chart_state is .Failed) { v.label(s.message) }
+    }
+}
+
+fn dashboard_pane(s: sphygmo.state.State, mut v: ui.View<sphygmo.state.Msg>) {
+    if s.opened is .Some(dash) {
+        v.row("dash-head", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            v.label(dash.title)
+            if s.focused_panel is .Some(_) { v.button("all-panels", "All panels", .ClearPanel) }
+        }
+        v.scroll("panels", ui.Box { h: .Fill }) { mut v =>
+            let i: u64 = 0
+            for panel in s.panels {
+                if s.focused_panel is .Some(focus) {
+                    if focus != i { i += 1; continue }
+                }
+                v.col("panel-${i}", ui.Box { gap: 4.0 }) { mut v =>
+                    v.button("panel-btn-${i}", "${panel.title} · ${panel.statistic_title}", .FocusPanel(i))
+                    if panel.body_text is .Some(text) { v.label(text) }
+                    if panel.note is .Some(note) { v.label(note) }
+                    if !panel.series.is_empty() { paint_series(s, mut v, panel.series, "panel-chart-${i}") }
+                }
+                i += 1
+            }
+        }
+    } else if !s.message.is_empty() {
+        v.label(s.message)
+    } else {
+        v.label("Loading dashboard…")
+    }
+}
+
+fn paint_series(s: sphygmo.state.State, mut v: ui.View<sphygmo.state.Msg>, series: Vec<sphygmo.model.Series>, key: str) {
+    let period = sphygmo.query.resolved_period(s.period, s.range, s.custom_start, s.custom_end, s.now)
+    let drawn = sphygmo.chart.frame(series.clone(), period, sphygmo.chart.WIDTH, sphygmo.chart.HEIGHT)
+    let drawn = match (s.zoom_from, s.zoom_to) {
+        (.Some(a), .Some(b)) => sphygmo.chart.add_zoom_band(move drawn, a.to_f64(), b.to_f64()),
+        _ => drawn,
+    }
+    v.col(key, ui.Box { gap: 6.0 }) { mut v =>
+        v.stack("plot-${key}", ui.Box { w: .Fixed(sphygmo.chart.WIDTH.to_f32()), h: .Fixed(sphygmo.chart.HEIGHT.to_f32()) }) { mut v =>
+            hemocharts.ui.paint_colored(mut v, drawn, 1.0)
+        }
+        v.on_drag(|ev| drag_msg(ev))
+        v.on_input(|move ev| hover_msg(ev))
+        legend(mut v, series)
+        if !s.hover.is_empty() { tooltip(mut v, s) }
+    }
+}
+
+fn drag_msg(ev: ui.DragEvent) -> Option<sphygmo.state.Msg> {
+    match ev.kind {
+        .Start | .Move => .Some(.ZoomDrag(ev.start_x, ev.x)),
+        .End => .Some(.ZoomDragEnd(ev.start_x, ev.x)),
+        .Cancel => .Some(.ZoomDragEnd(ev.start_x, ev.start_x)),
+    }
+}
+
+fn hover_msg(move ev: ui.InputEvent) -> ui.Reply<sphygmo.state.Msg> {
+    match ev.kind {
+        .Move => .Send(.HoverAt(ev.x, ev.y)),
+        .Leave => .Send(.HoverClear),
+        _ => .Pass,
+    }
+}
+
+fn legend(mut v: ui.View<sphygmo.state.Msg>, series: Vec<sphygmo.model.Series>) {
+    v.row("legend", ui.Box { gap: 10.0, align: .Center }) { mut v =>
+        let i: u64 = 0
+        for item in series {
+            let fill = hemocharts.ui.parse_color(sphygmo.chart.color_at(i))
+            let swatch = v.style(ui.Style { bg: .Some(fill), radius: 4.0 })
+            v.rect("swatch-${i}", ui.Box { w: .Fixed(8.0), h: .Fixed(8.0), style: swatch })
+            let mark = if item.axis is .Right {
+                let label = item.label.clone()
+                "${label} · Right"
+            } else { item.label.clone() }
+            v.label(mark)
+            i += 1
+        }
+    }
+}
+
+fn tooltip(mut v: ui.View<sphygmo.state.Msg>, s: sphygmo.state.State) {
+    let t = ui.Theme.dark()
+    let box = v.style(ui.Style {
+        bg: .Some(t.surface),
+        border: .Some(t.border),
+        border_w: 1.0,
+        radius: 6.0,
+        pad: ui.Insets.all(8.0),
+    })
+    v.col("tooltip", ui.Box { style: box, w: .Hug }) { mut v =>
+        for line in s.hover.lines() {
+            v.label(line)
+        }
+    }
+}
+
+fn metric_table(s: sphygmo.state.State, mut v: ui.View<sphygmo.state.Msg>) {
+    let t = ui.Theme.dark()
+    let panel = v.style(ui.Style { bg: .Some(t.surface), pad: ui.Insets.all(8.0), radius: 8.0 })
+    v.col("table", ui.Box { h: .Fixed(240.0), gap: 6.0, style: panel }) { mut v =>
+        v.row("search", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            v.field("search-field", "Filter namespace, metric, dimension", s.search, ui.FieldSpec {}, |move text| .Search(text))
+            let shown = visible_count(s)
+            let picked = s.selections.len()
+            v.label("${shown} metrics · ${picked} on panel")
+        }
+        v.row("cols", ui.Box { gap: 8.0 }) { mut v =>
+            chip(mut v, "sort-ns", "Namespace", s.sort is .Namespace, false, .Sort(.Namespace))
+            chip(mut v, "sort-name", "Metric", s.sort is .Name, false, .Sort(.Name))
+            chip(mut v, "sort-dims", "Dimensions", s.sort is .Dimensions, false, .Sort(.Dimensions))
+        }
+        match s.catalog_state {
+            .Loading => v.label("Loading metrics…"),
+            .Failed => v.label(s.message),
+            .Empty => v.label("No metrics in this region."),
+            _ => {
+                v.scroll("rows", ui.Box { h: .Fill }) { mut v =>
+                    let rows = sphygmo.state.visible_metrics(s)
+                    let i: u64 = 0
+                    for m in rows {
+                        metric_row(s, mut v, m, i)
+                        i += 1
+                    }
+                }
+            },
+        }
+    }
+}
+
+fn metric_row(s: sphygmo.state.State, mut v: ui.View<sphygmo.state.Msg>, m: sphygmo.model.Metric, i: u64) {
+    let id = sphygmo.model.Metric.id(m)
+    let selected = selection_index(s, id)
+    v.row("row-${i}", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        v.button("pick-${i}", if selected is .Some(_) { "●" } else { "○" }, .ToggleMetric(i))
+        v.label(m.namespace)
+        v.label(m.name)
+        v.label(sphygmo.model.Metric.dimension_label(m))
+        if selected is .Some(ix) {
+            v.button("stat-${ix}", sphygmo.model.Statistic.mark(s.selections[ix].statistic), .CycleStat(ix))
+            v.button("axis-${ix}", sphygmo.model.AxisSide.title(s.selections[ix].axis), .ToggleAxis(ix))
+        }
+    }
+}
+
+fn selection_index(s: sphygmo.state.State, id: str) -> Option<u64> {
+    let i: u64 = 0
+    for sel in s.selections {
+        if sphygmo.model.Selection.id(sel) == id { return .Some(i) }
+        i += 1
+    }
+    .None
+}
+
+fn visible_count(s: sphygmo.state.State) -> u64 {
+    sphygmo.state.visible_metrics(s).len()
+}

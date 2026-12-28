@@ -1,0 +1,134 @@
+/// Live CloudWatch calls that keep one CRT runtime per profile.
+namespace sphygmo.live
+
+pub struct Session {
+    pub profile: str
+    pub r#region: str
+    pub runtime: u64
+}
+
+pub fn open(profile: str, r#region: str) -> Session needs { std.sys.Host, aws.crt.Native } fails { aws.Error } {
+    if profile.is_empty() || r#region.is_empty() {
+        fail aws.Error { kind: .Config, code: "BadInput", message: "profile and region are required" }
+    }
+    if !aws.region_ok(r#region) {
+        fail aws.Error { kind: .Config, code: "InvalidRegion", message: "`${r#region}` is not a region name" }
+    }
+    let runtime = aws.crt.hold(runtime_options(profile.clone(), 0))?
+    try {
+        resolve(profile.clone(), runtime)?
+    } catch {
+        e => {
+            aws.crt.release(runtime)
+            fail credential_failure(profile.clone(), e)
+        },
+    }
+    Session { profile: profile.clone(), r#region: r#region.clone(), runtime }
+}
+
+pub fn close(session: Session) needs { aws.crt.Native } {
+    if session.runtime != 0 { aws.crt.release(session.runtime) }
+}
+
+pub fn refresh(session: Session) -> () needs { std.sys.Host, aws.crt.Native } fails { aws.Error } {
+    resolve(session.profile.clone(), session.runtime)?
+}
+
+pub fn list_metrics(session: Session, r#region: str, r#namespace: Option<str>) -> Vec<sphygmo.model.Metric> needs { std.sys.Host, aws.crt.Native } fails { aws.Error } {
+    let config = sphygmomanometer.endpoints.cloudwatch_config(r#region)?
+    provide {
+        aws.crt.Live(runtime_options(session.profile.clone(), session.runtime)),
+        aws.Call.Live(config),
+        aws.Call.Retry(aws.RetryPolicy {}),
+        aws.cloudwatch.CloudWatch.Live,
+    } {
+        let input = aws.cloudwatch.ListMetricsInput { r#namespace: r#namespace.clone() }
+        let raw = sphygmomanometer.cloudwatch.list_metrics_all(input)?
+        let out: Vec<sphygmo.model.Metric> = []
+        for m in raw {
+            out.push(sphygmo.query.metric_from_aws(m))
+        }
+        out
+    }
+}
+
+pub fn get_metric_data(session: Session, r#region: str, req: sphygmo.query.Request) -> Vec<sphygmo.model.Series> needs { std.sys.Host, aws.crt.Native } fails { aws.Error } {
+    let config = sphygmomanometer.endpoints.cloudwatch_config(r#region)?
+    provide {
+        aws.crt.Live(runtime_options(session.profile.clone(), session.runtime)),
+        aws.Call.Live(config),
+        aws.Call.Retry(aws.RetryPolicy {}),
+        aws.cloudwatch.CloudWatch.Live,
+    } {
+        let input = sphygmo.query.to_input(req)?
+        let out = sphygmomanometer.cloudwatch.get_metric_data_all(input)?
+        sphygmo.query.from_output(out)
+    }
+}
+
+pub fn list_dashboards(session: Session) -> Vec<str> needs { std.sys.Host, aws.crt.Native } fails { aws.Error } {
+    let config = sphygmomanometer.endpoints.cloudwatch_config(session.region)?
+    provide {
+        aws.crt.Live(runtime_options(session.profile.clone(), session.runtime)),
+        aws.Call.Live(config),
+        aws.Call.Retry(aws.RetryPolicy {}),
+        aws.cloudwatch.CloudWatch.Live,
+    } {
+        let raw = sphygmomanometer.cloudwatch.list_dashboards_all(aws.cloudwatch.ListDashboardsInput {})?
+        let out: Vec<str> = []
+        for d in raw {
+            if d.dashboard_name is .Some(name) { out.push(name.clone()) }
+        }
+        out
+    }
+}
+
+pub fn get_dashboard(session: Session, name: str) -> str needs { std.sys.Host, aws.crt.Native } fails { aws.Error } {
+    let config = sphygmomanometer.endpoints.cloudwatch_config(session.region)?
+    provide {
+        aws.crt.Live(runtime_options(session.profile.clone(), session.runtime)),
+        aws.Call.Live(config),
+        aws.Call.Retry(aws.RetryPolicy {}),
+        aws.cloudwatch.CloudWatch.Live,
+    } {
+        let out = aws.cloudwatch.CloudWatch.get_dashboard(aws.cloudwatch.GetDashboardInput {
+            dashboard_name: .Some(name.clone()),
+        })?
+        out.dashboard_body.clone() ?? ""
+    }
+}
+
+priv fn runtime_options(profile: str, runtime: u64) -> aws.crt.Options needs { std.sys.Env } {
+    let options = aws.crt.Options.from_env()
+    options.profile = profile.clone()
+    options.held_runtime = runtime
+    options
+}
+
+priv fn resolve(profile: str, runtime: u64) -> () needs { aws.crt.Native, std.sys.Env, std.sys.Clock, std.sys.Poll } fails { aws.Error } {
+    try {
+        provide { aws.crt.Live(runtime_options(profile.clone(), runtime)) } {
+            let _ = aws.CredentialsProvider.credentials()?
+        }
+    } catch {
+        e => fail credential_failure(profile.clone(), e),
+    }
+}
+
+priv fn credential_failure(profile: str, e: aws.Error) -> aws.Error {
+    if e.kind == .Credentials {
+        let detail = credential_detail(e.message.clone())
+        return aws.Error {
+            kind: .Credentials,
+            code: e.code.clone(),
+            message: "profile `${profile}` has no usable credentials: ${detail}",
+        }
+    }
+    e.clone()
+}
+
+priv fn credential_detail(message: str) -> str {
+    try { std.text.split_once(message, ": run `aws sso login")?.before } catch {
+        _ => message.clone(),
+    }
+}

@@ -1,0 +1,101 @@
+test "search matches namespace metric and dimension terms" {
+    let metric = sphygmo.model.Metric {
+        r#namespace: "AWS/EC2",
+        name: "CPUUtilization",
+        dimensions: [sphygmo.model.Dimension { name: "InstanceId", value: "i-abc" }],
+    }
+    assert sphygmo.model.matches(metric, sphygmo.model.search_terms("ec2 cpu"))
+    assert !sphygmo.model.matches(metric, sphygmo.model.search_terms("lambda"))
+}
+
+test "envelope and rate expand into GetMetricData queries" {
+    let metric = sphygmo.model.Metric { r#namespace: "AWS/S3", name: "BytesDownloaded" }
+    let selections: Vec<sphygmo.model.Selection> = [
+        sphygmo.model.Selection { metric: metric.clone(), statistic: .Envelope },
+        sphygmo.model.Selection { metric: metric.clone(), statistic: .Rate },
+    ]
+    let now = std.time.Timestamp { ns: 1_774_000_000_000_000_000 }
+    let req = sphygmo.query.make_request(selections, .Auto, .Days1, .None, .None, now)
+    assert req.queries.len() == 4
+    assert req.queries[0].stat == "Average"
+    assert req.queries[1].id == "q0_min"
+    assert req.queries[2].id == "q0_max"
+    assert req.queries[3].stat == "Sum"
+}
+
+test "rate divides sum by the period" {
+    let points: Vec<sphygmo.model.Datapoint> = [sphygmo.model.Datapoint { at: std.time.Timestamp { ns: 0 }, value: 120.0 }]
+    let rated = sphygmo.present.rate(points, 60)
+    assert rated[0].value == 2.0
+    assert sphygmo.present.rate_unit(.Some("Bytes")) == .Some("Bytes/Second")
+}
+
+test "built-in catalog includes ALB and CloudFront" {
+    assert sphygmo.catalog.dashboard("alb") is .Some(_)
+    assert sphygmo.catalog.dashboard("cloudfront") is .Some(_)
+    assert sphygmo.catalog.all().len() == 10
+}
+
+test "CloudWatch dashboard parser keeps metric widgets and skips expressions" {
+    let body = "{\"widgets\":[{\"type\":\"metric\",\"x\":0,\"y\":0,\"properties\":{\"title\":\"CPU\",\"metrics\":[[\"AWS/EC2\",\"CPUUtilization\",\"InstanceId\",\"i-1\"],[{\"expression\":\"m1\",\"label\":\"nope\"}]]}},{\"type\":\"text\",\"x\":0,\"y\":6,\"properties\":{\"markdown\":\"hello\"}}]}"
+    let dash = sphygmo.dashboard.definition("ward", body)?
+    assert dash.panels.len() == 2
+    assert dash.panels[0].queries.len() == 1
+    assert dash.panels[0].note is .Some(_)
+    assert dash.panels[1].body_text == .Some("hello")
+}
+
+test "mock fixtures load and answer GetMetricData" {
+    provide { std.sys.Host } {
+    let catalog = sphygmo.mock.load()?
+    assert !catalog.profiles.is_empty()
+    assert !catalog.metrics.is_empty()
+    let metric = catalog.metrics[0].clone()
+    let selections: Vec<sphygmo.model.Selection> = [sphygmo.model.Selection { metric }]
+    let req = sphygmo.query.make_request(
+        selections,
+        .Seconds60,
+        .Hours1,
+        .None,
+        .None,
+        catalog.anchor,
+    )
+    let series = sphygmo.mock.get_metric_data(catalog, req)
+    assert !series.is_empty()
+    assert !series[0].datapoints.is_empty()
+    }
+}
+
+test "cost text uses a dollar amount" {
+    let text = sphygmo.present.pricing(3)
+    assert text == "3 metrics · $0.00003"
+    assert !text.contains("fixed")
+}
+
+test "chart frame paints a time series" {
+    let points: Vec<sphygmo.model.Datapoint> = [
+        sphygmo.model.Datapoint { at: std.time.Timestamp { ns: 1_735_689_600_000_000_000 }, value: 1.0 },
+        sphygmo.model.Datapoint { at: std.time.Timestamp { ns: 1_735_689_900_000_000_000 }, value: 2.0 },
+    ]
+    let series: Vec<sphygmo.model.Series> = [sphygmo.model.Series { id: "q0", label: "CPU", unit: .Some("Percent"), datapoints: points }]
+    let frame = sphygmo.chart.frame(series.clone(), 300, 640, 240)
+    assert frame.prims.len() > 0
+    assert frame.x_map is .Some(_)
+    assert frame.legend_items.is_empty()
+    let svg = hemocharts.svg.svg(frame)
+    assert !svg.contains(">Left<")
+    assert svg.contains("Percent")
+    let hover = sphygmo.chart.hover_text(series, frame, 80.0)
+    assert hover.contains("CPU")
+}
+
+test "headless window draws the mock metrics shell" {
+    provide { std.sys.Host, aws.crt.Native } {
+        let state = sphygmo.state.initial(true)
+        sphygmo.state.boot(mut state)
+        assert state.catalog_state is .Loaded
+        let w = ui.Scene.open(1, 1280.0, 840.0)
+        let sh = ui.FakeShell {}
+        let _ = w.step_with(state, mut sh, ui.OutlineText {}, sphygmo.view.draw)
+    }
+}

@@ -1,0 +1,288 @@
+/// Units, rate, envelope bands, and gap breaks for plotted series.
+namespace sphygmo.present
+
+pub fn unit(r#namespace: str, metric_name: str) -> Option<str> {
+    match r#namespace {
+        "AWS/ApiGateway" => match metric_name {
+            "4XXError" | "4xx" | "5XXError" | "5xx" | "ClientError" | "ConnectCount" | "Count" | "ExecutionError" | "IntegrationError" | "MessageCount" => .Some("Count"),
+            "DataProcessed" => .Some("Bytes"),
+            "IntegrationLatency" | "Latency" => .Some("Milliseconds"),
+            _ => .None,
+        },
+        "AWS/ApplicationELB" => match metric_name {
+            "HTTPCode_ELB_5XX_Count" | "HTTPCode_Target_4XX_Count" | "HTTPCode_Target_5XX_Count" | "HealthyHostCount" | "RequestCount" | "UnHealthyHostCount" => .Some("Count"),
+            "TargetResponseTime" => .Some("Seconds"),
+            _ => .None,
+        },
+        "AWS/AuroraDSQL" => match metric_name {
+            "ClusterConnectionCount" | "OccConflicts" | "QueryTimeouts" | "TotalTransactions" => .Some("Count"),
+            "ClusterStorageSize" => .Some("Bytes"),
+            "CommitLatency" => .Some("Milliseconds"),
+            "ComputeDPU" | "ReadDPU" | "WriteDPU" => .Some("DPU"),
+            _ => .None,
+        },
+        "AWS/CloudFront" => match metric_name {
+            "4xxErrorRate" | "5xxErrorRate" | "TotalErrorRate" => .Some("Percent"),
+            "BytesDownloaded" | "BytesUploaded" => .Some("Bytes"),
+            "Requests" => .Some("Count"),
+            _ => .None,
+        },
+        "AWS/DynamoDB" => match metric_name {
+            "ConditionalCheckFailedRequests" | "ConsumedReadCapacityUnits" | "ConsumedWriteCapacityUnits" | "ReadThrottleEvents" | "WriteThrottleEvents" => .Some("Count"),
+            _ => .None,
+        },
+        "AWS/EC2" => match metric_name {
+            "CPUUtilization" => .Some("Percent"),
+            "NetworkIn" | "NetworkOut" => .Some("Bytes"),
+            "StatusCheckFailed" => .Some("Count"),
+            _ => .None,
+        },
+        "AWS/Lambda" => match metric_name {
+            "ConcurrentExecutions" | "Errors" | "Invocations" | "Throttles" => .Some("Count"),
+            "Duration" => .Some("Milliseconds"),
+            _ => .None,
+        },
+        "AWS/RDS" => match metric_name {
+            "CPUUtilization" => .Some("Percent"),
+            "DatabaseConnections" | "DiskQueueDepth" => .Some("Count"),
+            "FreeStorageSpace" | "FreeableMemory" | "SwapUsage" => .Some("Bytes"),
+            "ReadIOPS" | "WriteIOPS" => .Some("Count/Second"),
+            "ReadLatency" | "WriteLatency" => .Some("Seconds"),
+            _ => .None,
+        },
+        "AWS/S3" => match metric_name {
+            "4xxErrors" | "5xxErrors" | "AllRequests" | "GetRequests" | "NumberOfObjects" | "PutRequests" => .Some("Count"),
+            "BucketSizeBytes" | "BytesDownloaded" | "BytesUploaded" => .Some("Bytes"),
+            "FirstByteLatency" | "TotalRequestLatency" => .Some("Milliseconds"),
+            _ => .None,
+        },
+        _ => .None,
+    }
+}
+
+pub fn applying(series: Vec<sphygmo.model.Series>, queries: Vec<sphygmo.query.MetricQuery>) -> Vec<sphygmo.model.Series> {
+    let out: Vec<sphygmo.model.Series> = []
+    for item in series {
+        let copy = item.clone()
+        for q in queries {
+            if q.id == copy.id {
+                copy.unit = unit(q.namespace, q.metric_name)
+                if copy.label.is_empty() { copy.label = q.metric_name.clone() }
+            }
+        }
+        out.push(copy)
+    }
+    out
+}
+
+pub fn present(
+    series: Vec<sphygmo.model.Series>,
+    queries: Vec<sphygmo.query.MetricQuery>,
+    selections: Vec<sphygmo.model.Selection>,
+) -> Vec<sphygmo.model.Series> {
+    let out: Vec<sphygmo.model.Series> = []
+    let i: u64 = 0
+    for s in selections {
+        let id = "q${i}"
+        let .Some(found) = find(series, id) else { i += 1; continue }
+        let item = found.clone()
+        item.axis = s.axis
+        match s.statistic {
+            .Rate => {
+                let period = period_of(queries, id)
+                item.datapoints = rate(item.datapoints, period)
+                item.unit = rate_unit(item.unit)
+            },
+            .Envelope => {
+                let minimum = find(series, "${id}_min")
+                let maximum = find(series, "${id}_max")
+                item.band_min = match minimum { .Some(v) => .Some(v.datapoints.clone()), .None => .None }
+                item.band_max = match maximum { .Some(v) => .Some(v.datapoints.clone()), .None => .None }
+                if item.status_code != .Some("PartialData") {
+                    if partial(minimum) || partial(maximum) { item.status_code = .Some("PartialData") }
+                }
+            },
+            _ => {},
+        }
+        if item.label.is_empty() { item.label = s.metric.name.clone() }
+        out.push(item)
+        i += 1
+    }
+    out
+}
+
+priv fn find(series: Vec<sphygmo.model.Series>, id: str) -> Option<sphygmo.model.Series> {
+    for item in series {
+        if item.id == id { return .Some(item.clone()) }
+    }
+    .None
+}
+
+priv fn period_of(queries: Vec<sphygmo.query.MetricQuery>, id: str) -> i32 {
+    for q in queries {
+        if q.id == id { return q.period }
+    }
+    0
+}
+
+priv fn partial(series: Option<sphygmo.model.Series>) -> bool {
+    match series {
+        .Some(s) => s.status_code == .Some("PartialData"),
+        .None => false,
+    }
+}
+
+pub fn rate(points: Vec<sphygmo.model.Datapoint>, period: i32) -> Vec<sphygmo.model.Datapoint> {
+    if period <= 0 { return points.clone() }
+    let seconds = period.to_f64()
+    let out: Vec<sphygmo.model.Datapoint> = []
+    for p in points {
+        out.push(sphygmo.model.Datapoint { at: p.at, value: p.value / seconds })
+    }
+    out
+}
+
+pub fn rate_unit(unit: Option<str>) -> Option<str> {
+    match unit {
+        .Some("Bytes") => .Some("Bytes/Second"),
+        .Some("Count") => .Some("Count/Second"),
+        .Some(value) => if value.ends_with("/Second") { .Some(value.clone()) } else { .Some("${value}/Second") },
+        .None => .None,
+    }
+}
+
+/// Split a series wherever consecutive points are more than two periods apart.
+pub fn breaks(points: Vec<sphygmo.model.Datapoint>, period: i32) -> Vec<u64> {
+    let out: Vec<u64> = []
+    if period <= 0 || points.len() < 2 { return out }
+    let step = period.to_i64() * 1_000_000_000
+    let i: u64 = 1
+    while i < points.len() {
+        let delta = points[i].at.ns - points[i - 1].at.ns
+        let apart = if step == 0 { 0 } else { (delta + step / 2) / step }
+        if apart > 2 { out.push(i) }
+        i += 1
+    }
+    out
+}
+
+pub fn format_value(value: f64, unit: Option<str>) -> str {
+    match unit {
+        .Some("Bytes") => bytes(value),
+        .Some("Bytes/Second") => {
+            let text = bytes(value)
+            "${text}/s"
+        },
+        .Some("Percent") => {
+            let text = number(value)
+            "${text}%"
+        },
+        .Some("Milliseconds") => {
+            let text = number(value)
+            "${text} ms"
+        },
+        .Some("Seconds") => {
+            let text = number(value)
+            "${text} s"
+        },
+        .Some("Count/Second") => {
+            let text = number(value)
+            "${text}/s"
+        },
+        .Some("DPU") => {
+            let text = number(value)
+            "${text} DPU"
+        },
+        .Some(u) => if u.ends_with("/Second") {
+            let text = number(value)
+            "${text}/s"
+        } else { number(value) },
+        .None => number(value),
+    }
+}
+
+fn bytes(value: f64) -> str {
+    let mag = value.abs()
+    if mag >= 1_000_000_000_000.0 {
+        let text = fixed(value / 1_000_000_000_000.0, 2)
+        return "${text} TB"
+    }
+    if mag >= 1_000_000_000.0 {
+        let text = fixed(value / 1_000_000_000.0, 2)
+        return "${text} GB"
+    }
+    if mag >= 1_000_000.0 {
+        let text = fixed(value / 1_000_000.0, 2)
+        return "${text} MB"
+    }
+    if mag >= 1_000.0 {
+        let text = fixed(value / 1_000.0, 2)
+        return "${text} kB"
+    }
+    let text = number(value)
+    "${text} B"
+}
+
+fn number(value: f64) -> str {
+    let mag = value.abs()
+    if mag >= 1_000_000_000.0 {
+        let text = fixed(value / 1_000_000_000.0, 2)
+        return "${text}G"
+    }
+    if mag >= 1_000_000.0 {
+        let text = fixed(value / 1_000_000.0, 2)
+        return "${text}M"
+    }
+    if mag >= 1_000.0 {
+        let text = fixed(value / 1_000.0, 1)
+        return "${text}k"
+    }
+    if mag >= 10.0 { return fixed(value, 1) }
+    if mag >= 1.0 { return fixed(value, 2) }
+    fixed(value, 3)
+}
+
+fn fixed(value: f64, digits: u64) -> str {
+    // Blood interpolates names, not calls.
+    let scale = pow10(digits)
+    let scaled = (value * scale.to_f64()).round()
+    let whole = (scaled / scale.to_f64()).trunc()
+    let frac = (scaled.abs() % scale.to_f64()).to_u64()
+    let sign = if value < 0.0 && whole == 0.0 { "-" } else { "" }
+    let whole_text = whole.to_i64()
+    if digits == 0 { return "${sign}${whole_text}" }
+    let frac_text = pad(frac, digits)
+    "${sign}${whole_text}.${frac_text}"
+}
+
+fn pow10(digits: u64) -> u64 {
+    let n: u64 = 1
+    let i: u64 = 0
+    while i < digits {
+        n *= 10
+        i += 1
+    }
+    n
+}
+
+fn pad(n: u64, digits: u64) -> str {
+    let text = "${n}"
+    let out = text.clone()
+    while out.len() < digits {
+        out = "0${out}"
+    }
+    out
+}
+
+pub fn pricing(metric_requests: u64) -> str {
+    let usd = metric_requests.to_f64() * 0.00001
+    let noun = if metric_requests == 1 { "metric" } else { "metrics" }
+    let cost = money(usd)
+    "${metric_requests} ${noun} · ${cost}"
+}
+
+fn money(value: f64) -> str {
+    if value == 0.0 { return "$0.00" }
+    let text = if value < 0.01 { fixed(value, 5) } else { fixed(value, 4) }
+    "$$${text}"
+}

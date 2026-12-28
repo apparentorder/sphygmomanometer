@@ -1,0 +1,28 @@
+namespace sphygmo
+
+fn wants_mock() -> bool needs { std.sys.Env } {
+    match std.sys.Env.var("SPHYGMO_CLIENT") {
+        .Some(v) => if v == "mock" { return true },
+        .None => {},
+    }
+    let i: u64 = 0
+    loop {
+        match std.sys.Env.arg(i) {
+            .Some(arg) => if arg == "--mock" { return true },
+            .None => break,
+        }
+        i += 1
+    }
+    false
+}
+
+pub fn main() -> u8 needs { std.sys.Host } {
+    provide { aws.crt.Native, ui.WindowHost } {
+        let mock = wants_mock()
+        let state = sphygmo.state.initial(mock)
+        sphygmo.state.boot(mut state)
+        ui.app.run("Sphygmomanometer", 1280.0, 840.0, state, sphygmo.view.draw, |mut s, move msg, mut cmds| {
+            sphygmo.state.handle(mut s, move msg, mut cmds)
+        })
+    }
+}

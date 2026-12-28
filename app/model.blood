@@ -1,0 +1,330 @@
+/// Metric catalog, selection, and table helpers for the Blood UI.
+namespace sphygmo.model
+
+@derive(Copy, Eq, Default)
+pub enum Statistic {
+    @std.Default(default)
+    Average
+    Minimum
+    Maximum
+    Sum
+    Rate
+    P99
+    Envelope
+}
+
+pub fn Statistic.wire(s: Statistic) -> str {
+    match s {
+        .Average | .Envelope => "Average",
+        .Minimum => "Minimum",
+        .Maximum => "Maximum",
+        .Sum | .Rate => "Sum",
+        .P99 => "p99",
+    }
+}
+
+pub fn Statistic.title(s: Statistic) -> str {
+    match s {
+        .Average => "Average",
+        .Minimum => "Minimum",
+        .Maximum => "Maximum",
+        .Sum => "Sum",
+        .Rate => "Per second",
+        .P99 => "p99",
+        .Envelope => "Envelope",
+    }
+}
+
+pub fn Statistic.mark(s: Statistic) -> str {
+    match s {
+        .Average => "avg",
+        .Minimum => "min",
+        .Maximum => "max",
+        .Sum => "sum",
+        .Rate => "/s",
+        .P99 => "p99",
+        .Envelope => "env",
+    }
+}
+
+pub fn Statistic.parse(text: str) -> Option<Statistic> {
+    match std.text.lower(text) {
+        "average" => .Some(.Average),
+        "minimum" => .Some(.Minimum),
+        "maximum" => .Some(.Maximum),
+        "sum" => .Some(.Sum),
+        "rate" | "/s" => .Some(.Rate),
+        "p99" => .Some(.P99),
+        "envelope" => .Some(.Envelope),
+        _ => .None,
+    }
+}
+
+pub fn Statistic.all() -> Vec<Statistic> {
+    [.Average, .Minimum, .Maximum, .Sum, .Rate, .P99, .Envelope]
+}
+
+@derive(Copy, Eq, Default)
+pub enum AxisSide {
+    @std.Default(default)
+    Left
+    Right
+}
+
+pub fn AxisSide.title(a: AxisSide) -> str {
+    match a {
+        .Left => "Left",
+        .Right => "Right",
+    }
+}
+
+@derive(Eq, Default)
+pub struct Dimension {
+    pub name: str
+    pub value: str
+}
+
+@derive(Eq, Default)
+pub struct Metric {
+    pub r#namespace: str
+    pub name: str
+    pub dimensions: Vec<Dimension> = []
+}
+
+pub fn Metric.id(m: Metric) -> str {
+    let dims = sorted_dims(m.dimensions)
+    let parts: Vec<str> = []
+    for d in dims {
+        parts.push("${d.name}=${d.value}")
+    }
+    "${m.namespace}|${m.name}|${std.text.join(parts, ",")}"
+}
+
+pub fn Metric.dimension_label(m: Metric) -> str {
+    let dims = sorted_dims(m.dimensions)
+    if dims.is_empty() { return "no dimensions" }
+    let parts: Vec<str> = []
+    for d in dims {
+        parts.push("${d.name}=${d.value}")
+    }
+    std.text.join(parts, ", ")
+}
+
+pub fn Metric.haystack(m: Metric) -> str {
+    let parts: Vec<str> = [m.namespace.clone(), m.name.clone()]
+    for d in m.dimensions {
+        parts.push(d.name.clone())
+        parts.push(d.value.clone())
+    }
+    std.text.lower(std.text.join(parts, "\n"))
+}
+
+pub fn search_terms(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for part in std.text.split_whitespace(text) {
+        if !part.is_empty() { out.push(std.text.lower(part)) }
+    }
+    out
+}
+
+pub fn matches(m: Metric, terms: Vec<str>) -> bool {
+    if terms.is_empty() { return true }
+    let hay = Metric.haystack(m)
+    for t in terms {
+        if !hay.contains(t) { return false }
+    }
+    true
+}
+
+priv fn sorted_dims(dims: Vec<Dimension>) -> Vec<Dimension> {
+    let out = dims.clone()
+    let i: u64 = 1
+    while i < out.len() {
+        let j = i
+        while j > 0 && out[j].name < out[j - 1].name {
+            let tmp = out[j].clone()
+            out[j] = out[j - 1].clone()
+            out[j - 1] = tmp
+            j -= 1
+        }
+        i += 1
+    }
+    out
+}
+
+@derive(Default)
+pub struct Selection {
+    pub metric: Metric
+    pub statistic: Statistic = .Average
+    pub axis: AxisSide = .Left
+}
+
+pub fn Selection.id(s: Selection) -> str {
+    Metric.id(s.metric)
+}
+
+@derive(Copy, Eq, Default)
+pub enum TableSort {
+    @std.Default(default)
+    Namespace
+    Name
+    Dimensions
+}
+
+pub fn sort_metrics(metrics: Vec<Metric>, sort: TableSort, ascending: bool) -> Vec<Metric> {
+    let out = metrics.clone()
+    let i: u64 = 1
+    while i < out.len() {
+        let j = i
+        while j > 0 && less(out[j], out[j - 1], sort, ascending) {
+            let tmp = out[j].clone()
+            out[j] = out[j - 1].clone()
+            out[j - 1] = tmp
+            j -= 1
+        }
+        i += 1
+    }
+    out
+}
+
+priv fn less(a: Metric, b: Metric, sort: TableSort, ascending: bool) -> bool {
+    let ka = sort_key(a, sort)
+    let kb = sort_key(b, sort)
+    if ka == kb {
+        let ida = Metric.id(a)
+        let idb = Metric.id(b)
+        return if ascending { ida < idb } else { ida > idb }
+    }
+    if ascending { ka < kb } else { ka > kb }
+}
+
+priv fn sort_key(m: Metric, sort: TableSort) -> str {
+    match sort {
+        .Namespace => m.namespace.clone(),
+        .Name => m.name.clone(),
+        .Dimensions => Metric.dimension_label(m),
+    }
+}
+
+/// Selected metrics stay at the top, in selection order.
+pub fn pinned(move selected: Vec<Metric>, matches: Vec<Metric>) -> (Vec<Metric>, Vec<Metric>) {
+    let ids = std.Set.new<str>()
+    for m in selected {
+        ids.insert(Metric.id(m))
+    }
+    let rest: Vec<Metric> = []
+    for m in matches {
+        if !ids.contains(Metric.id(m)) { rest.push(m.clone()) }
+    }
+    (selected, rest)
+}
+
+@derive(Copy)
+pub struct Datapoint {
+    pub at: std.time.Timestamp
+    pub value: f64
+}
+
+@derive(Default)
+pub struct Series {
+    pub id: str
+    pub label: str
+    pub datapoints: Vec<Datapoint> = []
+    pub unit: Option<str> = .None
+    pub axis: AxisSide = .Left
+    pub status_code: Option<str> = .None
+    pub band_min: Option<Vec<Datapoint>> = .None
+    pub band_max: Option<Vec<Datapoint>> = .None
+}
+
+@derive(Copy, Eq, Default)
+pub enum LoadState {
+    @std.Default(default)
+    Idle
+    Loading
+    Loaded
+    Empty
+    Failed
+}
+
+pub fn period_title(p: sphygmomanometer.query.PeriodChoice) -> str {
+    match p {
+        .Seconds60 => "1 min",
+        .Seconds300 => "5 min",
+        .Seconds900 => "15 min",
+        .Seconds3600 => "1 hour",
+        .Seconds21600 => "6h",
+        .Seconds86400 => "1d",
+        .Auto => "Auto",
+    }
+}
+
+pub fn preset_title(p: sphygmomanometer.query.TimePreset) -> str {
+    match p {
+        .Hours1 => "1h",
+        .Hours3 => "3h",
+        .Hours6 => "6h",
+        .Hours12 => "12h",
+        .Days1 => "1d",
+        .Days3 => "3d",
+        .Weeks1 => "1w",
+        .Weeks4 => "4w",
+        .Months3 => "3mo",
+        .Months6 => "6mo",
+        .Custom => "Custom",
+    }
+}
+
+pub fn all_periods() -> Vec<sphygmomanometer.query.PeriodChoice> {
+    [.Seconds60, .Seconds300, .Seconds900, .Seconds3600, .Seconds21600, .Seconds86400, .Auto]
+}
+
+pub fn all_presets() -> Vec<sphygmomanometer.query.TimePreset> {
+    [.Hours1, .Hours3, .Hours6, .Hours12, .Days1, .Days3, .Weeks1, .Weeks4, .Months3, .Months6]
+}
+
+@derive(Copy, Eq, Default)
+pub enum RefreshInterval {
+    Off
+    TenSeconds
+    ThirtySeconds
+    OneMinute
+    @std.Default(default)
+    FiveMinutes
+    FifteenMinutes
+}
+
+pub fn RefreshInterval.title(r: RefreshInterval) -> str {
+    match r {
+        .Off => "Off",
+        .TenSeconds => "10 sec",
+        .ThirtySeconds => "30 sec",
+        .OneMinute => "1 min",
+        .FiveMinutes => "5 min",
+        .FifteenMinutes => "15 min",
+    }
+}
+
+pub fn RefreshInterval.seconds(r: RefreshInterval) -> Option<u64> {
+    match r {
+        .Off => .None,
+        .TenSeconds => .Some(10),
+        .ThirtySeconds => .Some(30),
+        .OneMinute => .Some(60),
+        .FiveMinutes => .Some(300),
+        .FifteenMinutes => .Some(900),
+    }
+}
+
+pub fn all_refresh() -> Vec<RefreshInterval> {
+    [.Off, .TenSeconds, .ThirtySeconds, .OneMinute, .FiveMinutes, .FifteenMinutes]
+}
+
+pub fn cloudfront_region(partition: str) -> str {
+    match partition {
+        "aws-cn" | "china" => "cn-north-1",
+        "aws-us-gov" | "us-gov" => "us-gov-west-1",
+        "aws-eusc" | "eusc" => "eusc-de-east-1",
+        _ => "us-east-1",
+    }
+}

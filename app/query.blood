@@ -1,0 +1,150 @@
+/// GetMetricData request builder, including rate and envelope queries.
+namespace sphygmo.query
+
+@derive(Default)
+pub struct MetricQuery {
+    pub id: str
+    pub r#namespace: str
+    pub metric_name: str
+    pub dimensions: Vec<sphygmo.model.Dimension> = []
+    pub stat: str
+    pub period: i32
+}
+
+pub struct Request {
+    pub start: std.time.Timestamp
+    pub end: std.time.Timestamp
+    pub queries: Vec<MetricQuery> = []
+    pub period: sphygmomanometer.query.PeriodChoice = .Auto
+}
+
+pub fn bounds(
+    preset: sphygmomanometer.query.TimePreset,
+    custom_start: Option<std.time.Timestamp>,
+    custom_end: Option<std.time.Timestamp>,
+    now: std.time.Timestamp,
+) -> (std.time.Timestamp, std.time.Timestamp) {
+    if preset is .Custom {
+        let start = custom_start ?? now
+        let end = custom_end ?? now
+        if start.ns <= end.ns { return (start, end) }
+        return (end, start)
+    }
+    sphygmomanometer.query.window_for_preset(preset, now)
+}
+
+pub fn resolved_period(
+    period: sphygmomanometer.query.PeriodChoice,
+    preset: sphygmomanometer.query.TimePreset,
+    custom_start: Option<std.time.Timestamp>,
+    custom_end: Option<std.time.Timestamp>,
+    now: std.time.Timestamp,
+) -> i32 {
+    let (start, end) = bounds(preset, custom_start, custom_end, now)
+    let range = (end.ns - start.ns) / 1_000_000_000
+    sphygmomanometer.query.PeriodChoice.seconds(period, range)
+}
+
+pub fn make_request(
+    selections: Vec<sphygmo.model.Selection>,
+    period: sphygmomanometer.query.PeriodChoice,
+    preset: sphygmomanometer.query.TimePreset,
+    custom_start: Option<std.time.Timestamp>,
+    custom_end: Option<std.time.Timestamp>,
+    now: std.time.Timestamp,
+) -> Request {
+    let (start, end) = bounds(preset, custom_start, custom_end, now)
+    let step = resolved_period(period, preset, custom_start, custom_end, now)
+    let queries: Vec<MetricQuery> = []
+    let i: u64 = 0
+    for s in selections {
+        let id = "q${i}"
+        queries.push(MetricQuery {
+            id: id.clone(),
+            r#namespace: s.metric.namespace.clone(),
+            metric_name: s.metric.name.clone(),
+            dimensions: s.metric.dimensions.clone(),
+            stat: sphygmo.model.Statistic.wire(s.statistic),
+            period: step,
+        })
+        if s.statistic is .Envelope {
+            queries.push(MetricQuery {
+                id: "${id}_min",
+                r#namespace: s.metric.namespace.clone(),
+                metric_name: s.metric.name.clone(),
+                dimensions: s.metric.dimensions.clone(),
+                stat: "Minimum",
+                period: step,
+            })
+            queries.push(MetricQuery {
+                id: "${id}_max",
+                r#namespace: s.metric.namespace.clone(),
+                metric_name: s.metric.name.clone(),
+                dimensions: s.metric.dimensions.clone(),
+                stat: "Maximum",
+                period: step,
+            })
+        }
+        i += 1
+    }
+    Request { start, end, queries, period }
+}
+
+pub fn to_input(req: Request) -> aws.cloudwatch.GetMetricDataInput fails { aws.Error } {
+    let selected: Vec<sphygmomanometer.query.SelectedMetric> = []
+    for q in req.queries {
+        let dims: Vec<aws.cloudwatch.Dimension> = []
+        for d in q.dimensions {
+            dims.push(aws.cloudwatch.Dimension { name: .Some(d.name.clone()), value: .Some(d.value.clone()) })
+        }
+        selected.push(sphygmomanometer.query.SelectedMetric {
+            id: q.id.clone(),
+            r#namespace: q.namespace.clone(),
+            metric_name: q.metric_name.clone(),
+            dimensions: dims,
+            stat: .Some(q.stat.clone()),
+        })
+    }
+    sphygmomanometer.query.build_get_metric_data(selected, .Average, .Seconds60, req.start, req.end)?
+}
+
+pub fn from_output(out: aws.cloudwatch.GetMetricDataOutput) -> Vec<sphygmo.model.Series> {
+    let series: Vec<sphygmo.model.Series> = []
+    for r in out.metric_data_results ?? [] {
+        let points: Vec<sphygmo.model.Datapoint> = []
+        let stamps = r.timestamps.clone() ?? []
+        let values = r.values.clone() ?? []
+        let n = if stamps.len() < values.len() { stamps.len() } else { values.len() }
+        let i: u64 = 0
+        while i < n {
+            points.push(sphygmo.model.Datapoint { at: stamps[i], value: values[i] })
+            i += 1
+        }
+        let status: Option<str> = match r.status_code {
+            .Some(code) => .Some(code.value.clone()),
+            .None => .None,
+        }
+        series.push(sphygmo.model.Series {
+            id: r.id.clone() ?? "",
+            label: r.label.clone() ?? "",
+            datapoints: points,
+            status_code: status,
+        })
+    }
+    series
+}
+
+pub fn metric_from_aws(m: aws.cloudwatch.Metric) -> sphygmo.model.Metric {
+    let dims: Vec<sphygmo.model.Dimension> = []
+    for d in m.dimensions.clone() ?? [] {
+        dims.push(sphygmo.model.Dimension {
+            name: d.name.clone() ?? "",
+            value: d.value.clone() ?? "",
+        })
+    }
+    sphygmo.model.Metric {
+        r#namespace: m.namespace.clone() ?? "",
+        name: m.metric_name.clone() ?? "",
+        dimensions: dims,
+    }
+}

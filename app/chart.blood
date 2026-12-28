@@ -1,0 +1,192 @@
+/// Build and paint CloudWatch series with hemocharts.
+namespace sphygmo.chart
+
+pub const WIDTH: u64 = 720
+pub const HEIGHT: u64 = 280
+
+pub fn frame(series: Vec<sphygmo.model.Series>, period: i32, width: u64, height: u64) -> hemocharts.Frame {
+    let chart = build(series, period, width, height)
+    let rendered = chart.render(hemocharts.Theme.dark())
+    add_envelopes(rendered, series)
+}
+
+pub fn color_at(index: u64) -> str {
+    let palette: [str; 6] = ["#93baed", "#7ccd8e", "#e0ae57", "#c4a8e8", "#ff4057", "#7ad7f0"]
+    palette[index % 6].clone()
+}
+
+fn build(series: Vec<sphygmo.model.Series>, period: i32, width: u64, height: u64) -> hemocharts.Chart {
+    let lines: Vec<hemocharts.Series> = []
+    let i: u64 = 0
+    for item in series {
+        let points: Vec<hemocharts.Point> = []
+        for p in item.datapoints {
+            points.push(hemocharts.Point { x: seconds(p.at), y: p.value })
+        }
+        lines.push(hemocharts.Series {
+            name: item.label.clone(),
+            kind: .Line,
+            color: color_at(i),
+            points,
+            secondary: item.axis is .Right,
+            breaks: sphygmo.present.breaks(item.datapoints, period),
+        })
+        i += 1
+    }
+    hemocharts.Chart {
+        series: lines,
+        x: hemocharts.Axis { kind: .Time, pad: 0.0, tick_target: 4 },
+        y: hemocharts.Axis { label: axis_label(series, .Left) },
+        y2: hemocharts.Axis { label: axis_label(series, .Right) },
+        options: hemocharts.Options { width, height },
+        legend: false,
+        background: "#15191e",
+    }
+}
+
+fn add_envelopes(move frame: hemocharts.Frame, series: Vec<sphygmo.model.Series>) -> hemocharts.Frame {
+    let .Some(xm) = frame.x_map else { return frame }
+    let i: u64 = 0
+    for item in series {
+        let ym = if item.axis is .Right {
+            match frame.y2_map { .Some(m) => Option.Some(m), .None => frame.y_map }
+        } else {
+            frame.y_map
+        }
+        let .Some(map) = ym else { i += 1; continue }
+        let .Some(lo) = item.band_min else { i += 1; continue }
+        let .Some(hi) = item.band_max else { i += 1; continue }
+        frame = ribbon(move frame, xm, map, item.datapoints, lo, hi, "#ff40572e")
+        i += 1
+    }
+    frame
+}
+
+fn ribbon(
+    move frame: hemocharts.Frame,
+    xm: hemocharts.AxisMap,
+    ym: hemocharts.AxisMap,
+    xs: Vec<sphygmo.model.Datapoint>,
+    lo: Vec<sphygmo.model.Datapoint>,
+    hi: Vec<sphygmo.model.Datapoint>,
+    fill: str,
+) -> hemocharts.Frame {
+    let n = xs.len()
+    if n == 0 || lo.len() != n || hi.len() != n { return frame }
+    let points: Vec<hemocharts.Point> = []
+    let i: u64 = 0
+    while i < n {
+        points.push(hemocharts.Point {
+            x: hemocharts.project(xm.kind, seconds(xs[i].at), xm.lo, xm.hi, xm.start, xm.end),
+            y: hemocharts.project(ym.kind, hi[i].value, ym.lo, ym.hi, ym.start, ym.end),
+        })
+        i += 1
+    }
+    let k = n
+    while k > 0 {
+        k -= 1
+        points.push(hemocharts.Point {
+            x: hemocharts.project(xm.kind, seconds(xs[k].at), xm.lo, xm.hi, xm.start, xm.end),
+            y: hemocharts.project(ym.kind, lo[k].value, ym.lo, ym.hi, ym.start, ym.end),
+        })
+    }
+    frame.prims.push(hemocharts.Prim.Polygon { points: move points, fill: fill.clone() })
+    hemocharts.reindex(mut frame)
+    frame
+}
+
+pub fn seconds(t: std.time.Timestamp) -> f64 {
+    t.ns.to_f64() / 1_000_000_000.0
+}
+
+pub fn time_at(frame: hemocharts.Frame, x: f64) -> Option<std.time.Timestamp> {
+    let .Some(xm) = frame.x_map else { return .None }
+    let span = xm.end - xm.start
+    if span == 0.0 { return .None }
+    let t = (x - xm.start) / span
+    let value = xm.lo + t * (xm.hi - xm.lo)
+    .Some(std.time.Timestamp { ns: (value * 1_000_000_000.0).to_i64() })
+}
+
+pub fn hover_text(series: Vec<sphygmo.model.Series>, frame: hemocharts.Frame, x: f64) -> str {
+    let .Some(at) = time_at(frame, x) else { return "" }
+    let lines: Vec<str> = []
+    let stamp = std.time.format_rfc3339(nearest_time(series, at) ?? at)
+    lines.push(stamp)
+    for item in series {
+        let .Some(point) = nearest_point(item, at) else { continue }
+        let value = sphygmo.present.format_value(point.value, item.unit.clone())
+        let label = item.label.clone()
+        lines.push("${label}  ${value}")
+    }
+    std.text.join(lines, "\n")
+}
+
+fn nearest_time(series: Vec<sphygmo.model.Series>, at: std.time.Timestamp) -> Option<std.time.Timestamp> {
+    let best: Option<std.time.Timestamp> = .None
+    let best_gap: i64 = 0
+    for item in series {
+        let .Some(point) = nearest_point(item, at) else { continue }
+        let gap = if point.at.ns >= at.ns { point.at.ns - at.ns } else { at.ns - point.at.ns }
+        if best is .None || gap < best_gap {
+            best = .Some(point.at)
+            best_gap = gap
+        }
+    }
+    best
+}
+
+fn nearest_point(item: sphygmo.model.Series, at: std.time.Timestamp) -> Option<sphygmo.model.Datapoint> {
+    if item.datapoints.is_empty() { return .None }
+    let best = item.datapoints[0]
+    let best_gap = gap_ns(best.at, at)
+    for point in item.datapoints {
+        let gap = gap_ns(point.at, at)
+        if gap < best_gap {
+            best = point
+            best_gap = gap
+        }
+    }
+    .Some(best)
+}
+
+fn gap_ns(a: std.time.Timestamp, b: std.time.Timestamp) -> i64 {
+    if a.ns >= b.ns { a.ns - b.ns } else { b.ns - a.ns }
+}
+
+fn axis_label(series: Vec<sphygmo.model.Series>, side: sphygmo.model.AxisSide) -> str {
+    let found: Option<str> = .None
+    for item in series {
+        if item.axis != side { continue }
+        let .Some(unit) = item.unit.clone() else { return "" }
+        match found {
+            .None => found = .Some(unit),
+            .Some(seen) => if seen != unit { return "" },
+        }
+    }
+    found ?? ""
+}
+
+pub fn add_zoom_band(move frame: hemocharts.Frame, x0: f64, x1: f64) -> hemocharts.Frame {
+    let .Some(ym) = frame.y_map else { return frame }
+    let left = if x0 < x1 { x0 } else { x1 }
+    let right = if x0 < x1 { x1 } else { x0 }
+    let top = if ym.start < ym.end { ym.start } else { ym.end }
+    let bottom = if ym.start < ym.end { ym.end } else { ym.start }
+    frame.prims.push(hemocharts.Prim.Rect {
+        x: left,
+        y: top,
+        w: right - left,
+        h: bottom - top,
+        fill: "#e8605b33",
+        stroke: "#e8605b",
+        width: 1.0,
+    })
+    hemocharts.reindex(mut frame)
+    frame
+}
+
+pub fn paint<Msg>(mut v: ui.View<Msg>, series: Vec<sphygmo.model.Series>, period: i32) {
+    let drawn = frame(series, period, WIDTH, HEIGHT)
+    hemocharts.ui.paint_colored(mut v, drawn, 1.0)
+}
