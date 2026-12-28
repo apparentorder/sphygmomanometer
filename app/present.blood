@@ -169,46 +169,90 @@ pub fn breaks(points: Vec<sphygmo.model.Datapoint>, period: i32) -> Vec<u64> {
 pub fn format_value(value: f64, unit: Option<str>) -> str {
     match unit {
         .Some("Bytes") => bytes(value),
-        .Some("Bytes/Second") => "${bytes(value)}/s",
-        .Some("Percent") => "${number(value)}%",
-        .Some("Milliseconds") => "${number(value)} ms",
-        .Some("Seconds") => "${number(value)} s",
-        .Some("Count/Second") => "${number(value)}/s",
-        .Some("DPU") => "${number(value)} DPU",
-        .Some(u) => if u.ends_with("/Second") { "${number(value)}/s" } else { number(value) },
+        .Some("Bytes/Second") => {
+            let text = bytes(value)
+            "${text}/s"
+        },
+        .Some("Percent") => {
+            let text = number(value)
+            "${text}%"
+        },
+        .Some("Milliseconds") => {
+            let text = number(value)
+            "${text} ms"
+        },
+        .Some("Seconds") => {
+            let text = number(value)
+            "${text} s"
+        },
+        .Some("Count/Second") => {
+            let text = number(value)
+            "${text}/s"
+        },
+        .Some("DPU") => {
+            let text = number(value)
+            "${text} DPU"
+        },
+        .Some(u) => if u.ends_with("/Second") {
+            let text = number(value)
+            "${text}/s"
+        } else { number(value) },
         .None => number(value),
     }
 }
 
 fn bytes(value: f64) -> str {
     let mag = value.abs()
-    if mag >= 1_000_000_000_000.0 { return "${fixed(value / 1_000_000_000_000.0, 2)} TB" }
-    if mag >= 1_000_000_000.0 { return "${fixed(value / 1_000_000_000.0, 2)} GB" }
-    if mag >= 1_000_000.0 { return "${fixed(value / 1_000_000.0, 2)} MB" }
-    if mag >= 1_000.0 { return "${fixed(value / 1_000.0, 2)} kB" }
-    "${number(value)} B"
+    if mag >= 1_000_000_000_000.0 {
+        let text = fixed(value / 1_000_000_000_000.0, 2)
+        return "${text} TB"
+    }
+    if mag >= 1_000_000_000.0 {
+        let text = fixed(value / 1_000_000_000.0, 2)
+        return "${text} GB"
+    }
+    if mag >= 1_000_000.0 {
+        let text = fixed(value / 1_000_000.0, 2)
+        return "${text} MB"
+    }
+    if mag >= 1_000.0 {
+        let text = fixed(value / 1_000.0, 2)
+        return "${text} kB"
+    }
+    let text = number(value)
+    "${text} B"
 }
 
 fn number(value: f64) -> str {
     let mag = value.abs()
-    if mag >= 1_000_000_000.0 { return "${fixed(value / 1_000_000_000.0, 2)}G" }
-    if mag >= 1_000_000.0 { return "${fixed(value / 1_000_000.0, 2)}M" }
-    if mag >= 1_000.0 { return "${fixed(value / 1_000.0, 1)}k" }
+    if mag >= 1_000_000_000.0 {
+        let text = fixed(value / 1_000_000_000.0, 2)
+        return "${text}G"
+    }
+    if mag >= 1_000_000.0 {
+        let text = fixed(value / 1_000_000.0, 2)
+        return "${text}M"
+    }
+    if mag >= 1_000.0 {
+        let text = fixed(value / 1_000.0, 1)
+        return "${text}k"
+    }
     if mag >= 10.0 { return fixed(value, 1) }
     if mag >= 1.0 { return fixed(value, 2) }
     fixed(value, 3)
 }
 
 fn fixed(value: f64, digits: u64) -> str {
-    // Blood has no printf; keep a short decimal form.
+    // Blood interpolates names, not calls.
     let scale = pow10(digits)
     let scaled = (value * scale.to_f64()).round()
     let whole = (scaled / scale.to_f64()).trunc()
     let frac = (scaled.abs() % scale.to_f64()).to_u64()
     let sign = if value < 0.0 && whole == 0.0 { "-" } else { "" }
-    if digits == 0 { return "${sign}${whole.to_i64()}" }
+    let whole_text = whole.to_i64()
+    if digits == 0 { return "${sign}${whole_text}" }
     let frac_text = pad(frac, digits)
-    "${sign}${whole.to_i64()}.${frac_text}"
+    "${sign}${whole_text}.${frac_text}"
 }
 
 fn pow10(digits: u64) -> u64 {
@@ -233,11 +277,12 @@ fn pad(n: u64, digits: u64) -> str {
 pub fn pricing(metric_requests: u64) -> str {
     let usd = metric_requests.to_f64() * 0.00001
     let noun = if metric_requests == 1 { "metric" } else { "metrics" }
-    "${metric_requests} ${noun} · ${money(usd)}"
+    let cost = money(usd)
+    "${metric_requests} ${noun} · ${cost}"
 }
 
 fn money(value: f64) -> str {
     if value == 0.0 { return "$0.00" }
-    if value < 0.01 { return "$${fixed(value, 5)}" }
-    "$${fixed(value, 4)}"
+    let text = if value < 0.01 { fixed(value, 5) } else { fixed(value, 4) }
+    "$$${text}"
 }

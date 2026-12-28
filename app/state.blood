@@ -26,7 +26,10 @@ pub enum Msg {
     DashboardTabCloudWatch
     FocusPanel(u64)
     ClearPanel
-    Hover(str)
+    HoverAt(f32, f32)
+    HoverClear
+    ZoomDrag(f32, f32)
+    ZoomDragEnd(f32, f32)
     Zoom(std.time.Timestamp, std.time.Timestamp)
     ClearZoom
     RefreshCreds
@@ -57,6 +60,10 @@ pub struct State {
     pub message: str = ""
     pub credential_message: str = ""
     pub hover: str = ""
+    pub hover_x: f32 = 0.0
+    pub hover_y: f32 = 0.0
+    pub zoom_from: Option<f32> = .None
+    pub zoom_to: Option<f32> = .None
     pub last_requests: u64 = 0
     pub session_requests: u64 = 0
     pub refresh: sphygmo.model.RefreshInterval = .FiveMinutes
@@ -154,7 +161,23 @@ pub fn handle(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.s
         },
         .FocusPanel(i) => s.focused_panel = .Some(i),
         .ClearPanel => s.focused_panel = .None,
-        .Hover(text) => s.hover = text,
+        .HoverAt(x, y) => {
+            s.hover_x = x
+            s.hover_y = y
+            s.hover = hover_label(s, x)
+        },
+        .HoverClear => {
+            s.hover = ""
+        },
+        .ZoomDrag(a, b) => {
+            s.zoom_from = .Some(a)
+            s.zoom_to = .Some(b)
+        },
+        .ZoomDragEnd(a, b) => {
+            s.zoom_from = .None
+            s.zoom_to = .None
+            zoom_pixels(mut s, a, b)
+        },
         .Zoom(a, b) => zoom(mut s, a, b),
         .ClearZoom => {
             s.range = .Days1
@@ -573,6 +596,22 @@ fn label_panel(series: Vec<sphygmo.model.Series>, queries: Vec<sphygmo.query.Met
         out.push(copy)
     }
     out
+}
+
+fn hover_label(s: State, x: f32) -> str {
+    if s.series.is_empty() { return "" }
+    let period = sphygmo.query.resolved_period(s.period, s.range, s.custom_start, s.custom_end, s.now)
+    let drawn = sphygmo.chart.frame(s.series.clone(), period, sphygmo.chart.WIDTH, sphygmo.chart.HEIGHT)
+    sphygmo.chart.hover_text(s.series.clone(), drawn, x.to_f64())
+}
+
+fn zoom_pixels(mut s: State, a: f32, b: f32) needs { std.sys.Host, aws.crt.Native } {
+    let period = sphygmo.query.resolved_period(s.period, s.range, s.custom_start, s.custom_end, s.now)
+    let drawn = sphygmo.chart.frame(s.series.clone(), period, sphygmo.chart.WIDTH, sphygmo.chart.HEIGHT)
+    let .Some(start) = sphygmo.chart.time_at(drawn, a.to_f64()) else { return }
+    let drawn = sphygmo.chart.frame(s.series.clone(), period, sphygmo.chart.WIDTH, sphygmo.chart.HEIGHT)
+    let .Some(end) = sphygmo.chart.time_at(drawn, b.to_f64()) else { return }
+    zoom(mut s, start, end)
 }
 
 fn zoom(mut s: State, a: std.time.Timestamp, b: std.time.Timestamp) needs { std.sys.Host, aws.crt.Native } {
